@@ -144,17 +144,24 @@ test('registration validates full name letters only and country phone digits', a
 });
 
 test('registration reports backend failures as server errors for offline fallback', async () => {
-  const res = await call('/api/auth/register', {
-    method: 'POST',
-    body: JSON.stringify({
-      fullName: 'Browser Check',
-      email: `offline-${Date.now()}@example.com`,
-      password: 'Password123!',
-      countryCode: '+91',
-      phone: '+91 9876543210'
-    })
-  });
-  assert.equal(res.status, 500);
+  const { realMysqlPool } = await import('../db.js');
+  const originalExecute = realMysqlPool.execute;
+  realMysqlPool.execute = async () => { throw new Error('Simulated database failure'); };
+  try {
+    const res = await call('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: 'Browser Check',
+        email: 'offline-fallback@example.com',
+        password: 'Password123!',
+        countryCode: '+91',
+        phone: '+91 9876543210'
+      })
+    });
+    assert.equal(res.status, 500);
+  } finally {
+    realMysqlPool.execute = originalExecute;
+  }
 });
 
 test('packages endpoint returns complete package details with itinerary and hotel', async () => {
