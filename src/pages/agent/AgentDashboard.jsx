@@ -32,6 +32,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
 import { useCurrency } from '../../context/useCurrency';
+import { formatDate } from '../../utils/dateFormat';
+import { removeRecordById } from '../../utils/recordOperations';
 import dashboardService from '../../services/dashboardDataService';
 import { generateBookingPDF } from '../../utils/pdfVoucher';
 import SmartImage from '../../components/common/SmartImage';
@@ -57,12 +59,7 @@ const AgentDashboard = () => {
 
   // Notifications State
   const [showNotifications, setShowNotifications] = useState(false);
-  const [notifications, setNotifications] = useState([
-    { id: 1, text: 'New custom inquiry from Robert Vance regarding Kyoto Sakura Tour', time: '10 mins ago', unread: true },
-    { id: 2, text: 'Booking #TS-BK-1049 confirmed by Alice Walker ($1,910.00)', time: '45 mins ago', unread: true },
-    { id: 3, text: 'Commission payout TXN-AG-7701 ($238.75) cleared to agency bank account', time: 'Yesterday', unread: false },
-    { id: 4, text: 'Customer Sophia Reed requested a custom quote for Swiss Glacier Express', time: '2 days ago', unread: false }
-  ]);
+  const [notifications, setNotifications] = useState([]);
 
   // Search & Filter States
   const [bookingSearch, setBookingSearch] = useState('');
@@ -125,24 +122,15 @@ const AgentDashboard = () => {
       title: 'Senior Tour Operations Specialist',
       email: user?.email || 'agent@travelsphere.org',
       phone: user?.phone || '+1 (212) 555-0199',
-      avatarUrl: user?.avatar_url || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400&auto=format&fit=crop&q=80',
+      avatarUrl: user?.avatar_url || '/guide-avatar.svg',
       branchAssigned: 'New York Global Flagship',
-      lastLogin: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ' at 09:30 AM'
+      lastLogin: user?.last_login || ''
     };
   });
   const [passwordData, setPasswordData] = useState({ newPassword: '', confirmPassword: '' });
 
   // Payment Management & Escrow Ledger (PDF DFD Fig 5, Process 5.0)
   const [payoutRequested, setPayoutRequested] = useState(false);
-  const agentTransactions = useMemo(() => {
-    return [
-      { id: 'TXN-AG-7701', bookingRef: '#TS-BK-1049', customerName: 'Alice Walker', packageTitle: 'Kyoto Culture & Sakura Blossom Tour', grossAmount: 1910, commissionRate: 12.5, commissionAmount: 238.75, status: 'Disbursed', date: '2026-11-20' },
-      { id: 'TXN-AG-7702', bookingRef: '#TS-BK-2281', customerName: 'Robert Vance', packageTitle: 'Santorini Villa & Yacht Week', grossAmount: 2484, commissionRate: 12.5, commissionAmount: 310.50, status: 'Disbursed', date: '2026-11-18' },
-      { id: 'TXN-AG-7703', bookingRef: '#TS-BK-3394', customerName: 'Sophia Reed', packageTitle: 'Swiss Alps Scenic Glacier Express', grossAmount: 1985, commissionRate: 12.5, commissionAmount: 248.13, status: 'In Escrow', date: '2026-11-15' },
-      { id: 'TXN-AG-7704', bookingRef: '#TS-BK-4512', customerName: 'Marcus Aurelius', packageTitle: 'Maldives Overwater Luxury Escape', grossAmount: 2090, commissionRate: 12.5, commissionAmount: 261.25, status: 'In Escrow', date: '2026-11-12' }
-    ];
-  }, []);
-
   const handleSaveAgencyProfile = (e) => {
     e.preventDefault();
     if (passwordData.newPassword) {
@@ -178,6 +166,20 @@ const AgentDashboard = () => {
       setInquiries(res.inquiries || []);
       setBookings(res.bookings || []);
       setTripPlans(res.tripPlans || []);
+      setNotifications([
+        ...(res.inquiries || []).filter(inquiry => String(inquiry.status).toLowerCase() === 'pending').map(inquiry => ({
+          id: `inquiry-${inquiry.id}`,
+          text: `Inquiry from ${inquiry.customerName} about ${inquiry.packageTitle}`,
+          time: formatDate(inquiry.date),
+          unread: true
+        })),
+        ...(res.bookings || []).filter(booking => String(booking.status).toLowerCase() === 'pending').map(booking => ({
+          id: `booking-${booking.id}`,
+          text: `Booking ${booking.id} is awaiting confirmation`,
+          time: formatDate(booking.schedule),
+          unread: true
+        }))
+      ]);
     } catch (err) {
       console.error('Failed to load agent data:', err);
     } finally {
@@ -230,7 +232,7 @@ const AgentDashboard = () => {
 
   const handleOpenEditPkgModal = (pkg) => {
     setEditingPkg(pkg);
-    const hasFixed = (pkg.promo || '').includes('$');
+    const hasFixed = /\$|USD|flat discount/i.test(pkg.promo || '');
     const match = (pkg.promo || '').match(/\d+/);
     const val = match ? parseInt(match[0]) : 10;
     setPkgFormData({
@@ -264,7 +266,7 @@ const AgentDashboard = () => {
     const computedPromo = pkgFormData.discountValue > 0
       ? (pkgFormData.discountType === 'percentage'
           ? `${pkgFormData.discountValue}% OFF Promo`
-          : `$${pkgFormData.discountValue} Flat Discount`)
+          : `${pkgFormData.discountValue} USD Flat Discount`)
       : (pkgFormData.promo || '');
 
     const pkgToSave = {
@@ -284,6 +286,7 @@ const AgentDashboard = () => {
   const handleDeletePackage = async (pkgId) => {
     if (window.confirm('Are you sure you want to remove this tour package?')) {
       await dashboardService.deleteAgentPackage(pkgId);
+      setPackages(prev => removeRecordById(prev, pkgId));
       setActionMsg('Package removed from catalog.');
       setTimeout(() => setActionMsg(''), 3000);
       loadAgentData();
@@ -362,7 +365,26 @@ const AgentDashboard = () => {
   const pendingBookingsCount = bookings.filter(b => (b.status || '').toLowerCase() === 'pending').length;
   const grossSalesVolume = bookings
     .filter(b => (b.status || '').toLowerCase() !== 'cancelled')
-    .reduce((sum, b) => sum + (Number(b.amount) || 0), 0) || 8469;
+    .reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+  const commissionRate = Number(agencyProfile.commission_rate) || 0;
+  const earnedCommission = bookings
+    .filter(b => String(b.status || '').toLowerCase() === 'confirmed')
+    .reduce((sum, b) => sum + (Number(b.amount) || 0) * commissionRate / 100, 0);
+  const escrowBalance = bookings
+    .filter(b => String(b.status || '').toLowerCase() === 'pending')
+    .reduce((sum, b) => sum + (Number(b.amount) || 0) * commissionRate / 100, 0);
+  const agentTransactions = useMemo(() => bookings.map(booking => ({
+    id: booking.id,
+    bookingRef: String(booking.id).startsWith('#') ? booking.id : `#${booking.id}`,
+    customerName: booking.customerName || 'Customer',
+    packageTitle: booking.packageTitle || 'Travel booking',
+    grossAmount: Number(booking.amount) || 0,
+    commissionAmount: (Number(booking.amount) || 0) * commissionRate / 100,
+    status: String(booking.status || '').toLowerCase() === 'confirmed'
+      ? 'Booked'
+      : String(booking.status || '').toLowerCase() === 'cancelled' ? 'Cancelled' : 'Pending',
+    date: booking.schedule || ''
+  })), [bookings, commissionRate]);
 
   return (
     <div className="agent-dashboard-container">
@@ -435,6 +457,7 @@ const AgentDashboard = () => {
                     </button>
                   </div>
                   <div className="notifications-list">
+                    {notifications.length === 0 && <p className="notification-item">No pending booking or inquiry activity.</p>}
                     {notifications.map(n => (
                       <div key={n.id} className={`notification-item ${n.unread ? 'unread' : ''}`}>
                         <p>{n.text}</p>
@@ -450,13 +473,14 @@ const AgentDashboard = () => {
             <div className="agent-user-profile">
               <div className="agent-avatar">
                 {agentProfile.avatarUrl ? (
-                  <img src={agentProfile.avatarUrl} alt="Agent" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                  <SmartImage src={agentProfile.avatarUrl} alt="Agent" fallback="/guide-avatar.svg" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                 ) : null}
                 <span>{agentProfile.fullName?.charAt(0) || 'S'}</span>
               </div>
               <div className="agent-info">
                 <span className="agent-name">{agentProfile.fullName}</span>
                 <span className="agent-role-tag">{agentProfile.title}</span>
+                <span className="agent-role-tag">Last login: {formatDate(agentProfile.lastLogin) || 'Not recorded'}</span>
               </div>
               <button 
                 className="agent-logout-btn" 
@@ -571,7 +595,7 @@ const AgentDashboard = () => {
                       </div>
                     </div>
                     <div className="agent-kpi-body">
-                      <div className="agent-kpi-value">{formatPrice(1058.63, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</div>
+                      <div className="agent-kpi-value">{formatPrice(earnedCommission)}</div>
                       <div className="agent-kpi-meta">
                         <span className="agent-badge-pill gold">{agencyProfile.commission_rate}% Tier</span>
                         <span className="agent-meta-sub">{formatPrice(grossSalesVolume)} Gross Volume</span>
@@ -632,7 +656,7 @@ const AgentDashboard = () => {
                       <CreditCard size={18} className="shortcut-icon" />
                       <div>
                         <strong>Escrow & Payouts</strong>
-                        <span>{formatPrice(509.38, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })} ready for payout</span>
+                        <span>{formatPrice(escrowBalance)} eligible for review</span>
                       </div>
                       <ArrowRight size={16} className="shortcut-arrow" />
                     </button>
@@ -723,7 +747,7 @@ const AgentDashboard = () => {
                       </div>
                       <div className="ops-credential-row">
                         <span className="ops-label">Escrow Balance:</span>
-                        <strong className="ops-val" style={{ color: '#d97706', fontSize: '1.1rem' }}>{formatPrice(509.38, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</strong>
+                        <strong className="ops-val" style={{ color: '#d97706', fontSize: '1.1rem' }}>{formatPrice(escrowBalance)}</strong>
                       </div>
                     </div>
 
@@ -734,7 +758,7 @@ const AgentDashboard = () => {
                         className="btn-request-payout-banner"
                         onClick={handleRequestPayout}
                       >
-                        <DollarSign size={16} /> {payoutRequested ? 'Payout Submitted' : `Request Escrow Payout (${formatPrice(509.38, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })})`}
+                        <DollarSign size={16} /> {payoutRequested ? 'Payout Submitted' : `Request Escrow Payout (${formatPrice(escrowBalance)})`}
                       </button>
                     </div>
 
@@ -744,7 +768,7 @@ const AgentDashboard = () => {
                         <div className="mini-inquiry-item">
                           <p className="mini-inquiry-text">&quot;{inquiries[0].message}&quot;</p>
                           <div className="mini-inquiry-footer">
-                            <span>From: <strong>{inquiries[0].customerName}</strong> ({inquiries[0].date})</span>
+                            <span>From: <strong>{inquiries[0].customerName}</strong> ({formatDate(inquiries[0].date)})</span>
                             <button 
                               type="button" 
                               className="mini-reply-btn"
@@ -969,7 +993,7 @@ const AgentDashboard = () => {
                             <td><strong>{String(b.id).startsWith('#') ? b.id : `#${b.id}`}</strong></td>
                             <td>{b.customerName}</td>
                             <td>{b.packageTitle}</td>
-                            <td>{b.schedule}</td>
+                            <td>{formatDate(b.schedule)}</td>
                             <td>{b.guests} Guests</td>
                             <td>{formatPrice(b.amount, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</td>
                             <td>
@@ -1132,7 +1156,7 @@ const AgentDashboard = () => {
                           <span className={`status-pill ${String(inq.status || '').toLowerCase()}`}>{inq.status}</span>
                         </div>
                         <h4>{inq.packageTitle}</h4>
-                        <p className="inq-meta">From: <strong>{inq.customerName}</strong> • {inq.date}</p>
+                        <p className="inq-meta">From: <strong>{inq.customerName}</strong> • {formatDate(inq.date)}</p>
                         <div className="inq-message-box">&quot;{inq.message}&quot;</div>
 
                         {inq.reply ? (
@@ -1270,13 +1294,13 @@ const AgentDashboard = () => {
                   </div>
                   <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
                     <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Total Earned</span>
-                    <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#059669', marginTop: '4px' }}>{formatPrice(1058.63, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</div>
-                    <span style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600 }}>Cumulative 2026</span>
+                    <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#059669', marginTop: '4px' }}>{formatPrice(earnedCommission)}</div>
+                    <span style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600 }}>Confirmed bookings</span>
                   </div>
                   <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
                     <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Escrow Balance</span>
-                    <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#d97706', marginTop: '4px' }}>{formatPrice(509.38, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</div>
-                    <span style={{ fontSize: '0.75rem', color: '#d97706', fontWeight: 600 }}>Eligible for Payout</span>
+                    <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#d97706', marginTop: '4px' }}>{formatPrice(escrowBalance)}</div>
+                    <span style={{ fontSize: '0.75rem', color: '#d97706', fontWeight: 600 }}>From pending bookings</span>
                   </div>
                 </div>
 
@@ -1289,12 +1313,13 @@ const AgentDashboard = () => {
                         <th>Customer</th>
                         <th>Package Title</th>
                         <th>Gross Booking</th>
-                        <th>Commission (12.5%)</th>
-                        <th>Status</th>
+                        <th>Commission ({commissionRate}%)</th>
+                        <th>Booking Status</th>
                         <th>Date</th>
                       </tr>
                     </thead>
                     <tbody>
+                      {agentTransactions.length === 0 && <tr><td colSpan="8">No booking transactions are available.</td></tr>}
                       {agentTransactions.map((txn) => (
                         <tr key={txn.id}>
                           <td><strong>{txn.id}</strong></td>
@@ -1304,11 +1329,11 @@ const AgentDashboard = () => {
                           <td><strong>{formatPrice(txn.grossAmount)}</strong></td>
                           <td><strong style={{ color: '#059669' }}>+{formatPrice(txn.commissionAmount, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</strong></td>
                           <td>
-                            <span className={`status-pill ${txn.status === 'Disbursed' ? 'status-active' : 'status-pending'}`}>
+                            <span className={`status-pill ${txn.status === 'Booked' ? 'status-active' : txn.status === 'Cancelled' ? 'status-inactive' : 'status-pending'}`}>
                               {txn.status}
                             </span>
                           </td>
-                          <td style={{ fontSize: '0.85rem', color: '#64748b' }}>{txn.date}</td>
+                          <td style={{ fontSize: '0.85rem', color: '#64748b' }}>{formatDate(txn.date)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1342,7 +1367,7 @@ const AgentDashboard = () => {
                       <div className="profile-avatar-row">
                         <div className="profile-avatar-preview">
                           {agentProfile.avatarUrl ? (
-                            <img src={agentProfile.avatarUrl} alt="Preview" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                            <SmartImage src={agentProfile.avatarUrl} alt="Preview" fallback="/guide-avatar.svg" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                           ) : null}
                           <span>{agentProfile.fullName?.charAt(0) || 'S'}</span>
                         </div>
@@ -1665,7 +1690,7 @@ const AgentDashboard = () => {
                     onChange={e => setPkgFormData({ ...pkgFormData, discountType: e.target.value })}
                   >
                     <option value="percentage">Percentage Discount (%)</option>
-                    <option value="fixed">Fixed Flat Discount ($)</option>
+                    <option value="fixed">Fixed Flat Discount (USD)</option>
                   </select>
                 </div>
 

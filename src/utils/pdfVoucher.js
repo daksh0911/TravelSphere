@@ -1,4 +1,5 @@
 import { formatCurrencyPrice, getStoredCurrency } from './currencyFormat';
+import { formatDate } from './dateFormat';
 
 /**
  * Generates an official, print-ready TravelSphere Booking Voucher & Boarding Pass.
@@ -44,7 +45,7 @@ export async function generateBookingPDF(booking) {
   doc.setTextColor(...darkColor);
   doc.setFontSize(10);
   doc.text(`Booking Reference: #${booking.id || 'TS-BK-9821'}`, 20, 52);
-  doc.text(`Issue Date: ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}`, 140, 52);
+  doc.text(`Issue Date: ${formatDate(new Date())}`, 140, 52);
 
   doc.setDrawColor(226, 232, 240);
   doc.setLineWidth(0.5);

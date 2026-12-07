@@ -41,6 +41,7 @@ import { BUILT_IN_DEMO_ACCOUNTS, changePassword } from '../../../services/authSe
 import api from '../../../services/api';
 import './Dashboard.css';
 import SmartImage from '../../../components/common/SmartImage';
+import { formatDate } from '../../../utils/dateFormat';
 import { generateBookingPDF } from '../../../utils/pdfVoucher';
 import { COUNTRIES, sanitizeFullName, sanitizePhoneDigits } from '../../../utils/countryPhoneConfig';
 import CheckoutModal from '../../../components/common/CheckoutModal/CheckoutModal';
@@ -598,8 +599,6 @@ const CustomerDashboard = () => {
   })();
 
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [showReviewModal, setShowReviewModal] = useState(false);
-  const [selectedBooking, setSelectedBooking] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchRecs, setShowSearchRecs] = useState(false);
 
@@ -941,7 +940,12 @@ const CustomerDashboard = () => {
   };
 
   const handleDeleteTripPlan = (planId) => {
-    const updated = savedTripPlans.filter(p => (p.plan_id !== planId && p.id !== planId));
+    if (planId == null) return;
+    const updated = savedTripPlans.filter(p => {
+      const pid = p.plan_id ?? p.id;
+      if (pid == null) return true;
+      return String(pid) !== String(planId);
+    });
     setSavedTripPlans(updated);
     try {
       localStorage.setItem(plansKey, JSON.stringify(updated));
@@ -1197,7 +1201,7 @@ const CustomerDashboard = () => {
     } finally {
       // Completed loading
     }
-  }, [user, userPhone, formatPrice]);
+  }, [user, userPhone, formatPrice, isDemoUser, reviewsKey, tripKey, userEmail, wishKey, setProfileCountryCode, setProfileData]);
 
   useEffect(() => {
     if (!user) {
@@ -1450,6 +1454,7 @@ const CustomerDashboard = () => {
         });
         if (data.success) {
           const newRev = {
+            // eslint-disable-next-line react-hooks/purity
             review_id: data.reviewId || Date.now(),
             user_id: liveUser?.user_id || liveUser?.id,
             rating: reviewForm.rating,
@@ -1745,7 +1750,7 @@ const CustomerDashboard = () => {
                             <span>{notif.title}</span>
                           </div>
                           <span className="ts-notif-time">
-                            {notif.created_at ? new Date(notif.created_at).toLocaleDateString() : 'Recent'}
+                            {notif.created_at ? formatDate(notif.created_at) : 'Recent'}
                           </span>
                         </div>
                         <div className="ts-notif-msg">{notif.message}</div>
@@ -2311,7 +2316,7 @@ const CustomerDashboard = () => {
                         <div className="ts-details-4grid">
                           <div className="ts-detail-box">
                             <div className="ts-detail-label">Dates</div>
-                            <div className="ts-detail-val">{liveBookings[0].start_date ? new Date(liveBookings[0].start_date).toLocaleDateString() : (liveBookings[0].travel_date || 'Nov 18, 2026')}</div>
+                            <div className="ts-detail-val">{liveBookings[0].start_date ? formatDate(liveBookings[0].start_date) : (liveBookings[0].travel_date || '18-11-2026')}</div>
                           </div>
                           <div className="ts-detail-box">
                             <div className="ts-detail-label">Status</div>
@@ -2545,7 +2550,7 @@ const CustomerDashboard = () => {
                                 {getBookingType(b) === 'flight' ? '✈ Flight' : getBookingType(b) === 'train' ? '🚆 Train' : getBookingType(b) === 'bus' ? '🚌 Bus' : getBookingType(b) === 'car' ? '🚗 Car Rental' : '🎫 Tour Package'}
                               </span>
                             </td>
-                            <td style={{ fontSize: '0.825rem', color: '#64748b' }}>{b.start_date ? new Date(b.start_date).toLocaleDateString() : (b.travel_date || 'Nov 18, 2026')}</td>
+                            <td style={{ fontSize: '0.825rem', color: '#64748b' }}>{b.start_date ? formatDate(b.start_date) : (b.travel_date || '18-11-2026')}</td>
                             <td style={{ fontWeight: 800 }}>{formatPrice(b.total_amount)}</td>
                             <td>
                               <span className={`ts-status-badge ${getBookingStatusDisplay(b).className}`}>
@@ -2644,7 +2649,7 @@ const CustomerDashboard = () => {
                           <div className="ts-card-info-item">
                             <span className="ts-card-info-label">Travel Date</span>
                             <span className="ts-card-info-val">
-                              {b.start_date ? new Date(b.start_date).toLocaleDateString() : (b.travel_date || 'Nov 18, 2026')}
+                              {b.start_date ? formatDate(b.start_date) : (b.travel_date || '18-11-2026')}
                             </span>
                           </div>
                           <div className="ts-card-info-item">
@@ -2907,7 +2912,7 @@ const CustomerDashboard = () => {
                             </span>
                           </td>
                           <td style={{ fontSize: '0.825rem', color: '#64748b' }}>
-                            {b.start_date ? new Date(b.start_date).toLocaleDateString() : (b.travel_date || 'Nov 18, 2026')}
+                            {b.start_date ? formatDate(b.start_date) : (b.travel_date || '18-11-2026')}
                           </td>
                           <td style={{ fontWeight: 800 }}>{formatPrice(b.total_amount)}</td>
                           <td>
@@ -3052,7 +3057,7 @@ const CustomerDashboard = () => {
                         <div className="ts-card-info-item">
                           <span className="ts-card-info-label">Travel Date</span>
                           <span className="ts-card-info-val">
-                            {b.start_date ? new Date(b.start_date).toLocaleDateString() : (b.travel_date || 'Nov 18, 2026')}
+                            {b.start_date ? formatDate(b.start_date) : (b.travel_date || '18-11-2026')}
                           </span>
                         </div>
                         <div className="ts-card-info-item">
@@ -3422,10 +3427,10 @@ const CustomerDashboard = () => {
                       </div>
 
                       <div className="ts-review-card-footer">
-                        <span>Submitted: {rev.created_at ? new Date(rev.created_at).toLocaleDateString() : 'Recent'}</span>
+                        <span>Submitted: {rev.created_at ? formatDate(rev.created_at) : 'Recent'}</span>
                         {rev.updated_at && (
                           <span style={{ color: '#2563eb', fontWeight: 600 }}>
-                            Updated: {new Date(rev.updated_at).toLocaleDateString()}
+                            Updated: {formatDate(rev.updated_at)}
                           </span>
                         )}
                       </div>
@@ -3813,7 +3818,7 @@ const CustomerDashboard = () => {
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                               <span style={{ color: '#64748b' }}>Service Date:</span>
-                              <strong>{b.start_date ? new Date(b.start_date).toLocaleDateString() : (b.travel_date || 'Upcoming')}</strong>
+                              <strong>{b.start_date ? formatDate(b.start_date) : (b.travel_date || 'Upcoming')}</strong>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                               <span style={{ color: '#64748b' }}>Travelers:</span>
@@ -3872,7 +3877,7 @@ const CustomerDashboard = () => {
                   <div key={guide.id} style={{ background: '#fff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '1.5rem', boxShadow: '0 4px 16px rgba(0,0,0,0.04)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                     <div>
                       <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1rem' }}>
-                        <img src={guide.avatarUrl} alt={guide.name} style={{ width: 60, height: 60, borderRadius: '50%', objectFit: 'cover', border: '2px solid #a3704c' }} />
+                        <SmartImage src={guide.avatarUrl} alt={guide.name} fallback="/destination-images/swiss-alps.webp" style={{ width: 60, height: 60, borderRadius: '50%', objectFit: 'cover', border: '2px solid #a3704c' }} />
                         <div>
                           <h4 style={{ margin: 0, fontSize: '1.15rem', color: '#0f172a' }}>{guide.name}</h4>
                           <div style={{ fontSize: '0.82rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
@@ -4009,9 +4014,10 @@ const CustomerDashboard = () => {
                       Profile Photo
                     </label>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginTop: '0.4rem', flexWrap: 'wrap' }}>
-                      <img 
+                      <SmartImage 
                         src={profileData.avatar_url || liveUser?.avatar_url || '/destination-images/swiss-alps.webp'} 
                         alt="Avatar Preview" 
+                        fallback="/destination-images/swiss-alps.webp"
                         style={{ width: 56, height: 56, borderRadius: '50%', objectFit: 'cover', border: '2px solid #a3704c' }} 
                       />
                       <div style={{ flex: 1, minWidth: '220px' }}>

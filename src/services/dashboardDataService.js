@@ -1,4 +1,6 @@
 import api from './api';
+import { removeRecordById } from '../utils/recordOperations';
+import { formatCurrencyPrice, getStoredCurrency } from '../utils/currencyFormat';
 
 // Unified service layer for all 5 Provider & Admin + Customer Dashboards
 // Synchronized with TravelSphere's official public media catalog (packages, hotels, vehicles, destinations)
@@ -357,6 +359,30 @@ const SEED_TRANSPORT_COMPANY = {
   address: 'Bahnhofstrasse 45, 8001 Zurich, Switzerland'
 };
 
+const SEED_ADMIN_DESTINATIONS = [
+  { id: 1, name: 'Kyoto', country: 'Japan', description: 'Ancient temples, bamboo groves, and traditional tea ceremonies.', best_time_to_visit: 'March - May (Sakura)', image_url: '/destination-images/kyoto.webp', price: 1250, is_active: true },
+  { id: 2, name: 'Santorini', country: 'Greece', description: 'Whitewashed cliffside villas, blue domes, and caldera sunsets.', best_time_to_visit: 'May - October', image_url: '/destination-images/santorini.webp', price: 1450, is_active: true },
+  { id: 3, name: 'Swiss Alps', country: 'Switzerland', description: 'Majestic glacier peaks, alpine lakes, and world-class ski trails.', best_time_to_visit: 'June - September / Dec - March', image_url: '/destination-images/swiss-alps.webp', price: 1680, is_active: true },
+  { id: 4, name: 'Maldives', country: 'Maldives', description: 'Private overwater bungalows, coral reefs, and sunset cruises.', best_time_to_visit: 'November - April', image_url: '/destination-images/maldives.webp', price: 1850, is_active: true }
+];
+
+const SEED_ADMIN_COUPONS = [
+  { id: 1, code: 'TRAVEL20', discount_type: 'percentage', discount_value: 20, min_amount: 100, max_uses: 500, used_count: 14, expires_at: '2027-12-31', is_active: true },
+  { id: 2, code: 'EXPLORE50', discount_type: 'fixed', discount_value: 50, min_amount: 200, max_uses: 200, used_count: 8, expires_at: '2027-12-31', is_active: true }
+];
+
+const SEED_ADMIN_FAQS = [
+  { id: 1, question: 'What payment methods does TravelSphere accept?', answer: 'We accept Credit/Debit Cards, UPI, Net Banking with major institutions, and Digital Wallets (Apple Pay, Google Pay).', category: 'Payments', sort_order: 1, is_active: true },
+  { id: 2, question: 'How do I obtain my official travel booking voucher?', answer: 'Immediately after confirming your booking or checkout, you can download a verified PDF voucher complete with official QR manifest.', category: 'Bookings', sort_order: 2, is_active: true },
+  { id: 3, question: 'Can I cancel or reschedule my reservation?', answer: 'Yes, cancellations and date rescheduling can be requested via your User Dashboard under the Trips section.', category: 'Cancellations', sort_order: 3, is_active: true }
+];
+
+const SEED_ADMIN_REVIEWS = [
+  { id: 1, userName: 'Alice Walker', rating: 5, comment: 'Exceptional journey to Kyoto! The ryokan and certified guide Kenji were extraordinary.', created_at: '2026-10-18' },
+  { id: 2, userName: 'Robert Vance', rating: 5, comment: 'First class Swiss Glacier Express was breathtaking from start to finish.', created_at: '2026-10-22' },
+  { id: 3, userName: 'Sophia Reed', rating: 4, comment: 'Santorini villa views were unreal. Highly recommend the sunset catamaran excursion.', created_at: '2026-11-02' }
+];
+
 // LocalStorage Helper functions
 const getStored = (key, fallback) => {
   try {
@@ -364,24 +390,40 @@ const getStored = (key, fallback) => {
     if (!data) return fallback;
     const parsed = JSON.parse(data);
     // Only migrate legacy broken external image assets if needed; never wipe user-created or user-deleted records
-    if (key === 'ts_hotel_rooms' && Array.isArray(parsed) && parsed.some(r => r.roomType?.includes('Canaves') || r.roomType?.includes('Al Maha'))) {
-      localStorage.setItem(key, JSON.stringify(fallback));
-      return fallback;
-    }
     if (key === 'ts_hotel_rooms') {
-      const normalizedRooms = normalizeHotelRooms(parsed, fallback);
+      const fallbackRooms = Array.isArray(fallback) ? fallback : SEED_HOTEL_ROOMS;
+      const roomsWithMigratedImages = Array.isArray(parsed)
+        ? parsed.map((room, index) => {
+            if (!room?.roomType?.includes('Canaves') && !room?.roomType?.includes('Al Maha')) return room;
+            const fallbackRoom = fallbackRooms.find(candidate =>
+              String(candidate.id) === String(room.id) || candidate.roomType === room.roomType
+            ) || fallbackRooms[index];
+            return { ...room, imageUrl: fallbackRoom?.imageUrl || '/travel-image-placeholder.svg' };
+          })
+        : parsed;
+      const normalizedRooms = normalizeHotelRooms(roomsWithMigratedImages, fallbackRooms);
       if (JSON.stringify(normalizedRooms) !== JSON.stringify(parsed)) {
         localStorage.setItem(key, JSON.stringify(normalizedRooms));
       }
       return normalizedRooms;
     }
-    if (key === 'ts_hotel_reservations' && Array.isArray(parsed) && parsed.some(r => r.roomType?.includes('Canaves') || r.roomType?.includes('Al Maha'))) {
-      localStorage.setItem(key, JSON.stringify(fallback));
-      return fallback;
-    }
-    if (key === 'ts_admin_destinations' && Array.isArray(parsed) && parsed.some(d => !d.image_url || d.image_url.includes('unsplash') || d.image_url.includes('images.unsplash'))) {
-      localStorage.setItem(key, JSON.stringify(fallback));
-      return fallback;
+    if (key === 'ts_admin_destinations' && Array.isArray(parsed)) {
+      const fallbackDestinations = Array.isArray(fallback) ? fallback : [];
+      const normalizedDestinations = parsed.map((destination, index) => {
+        const imageUrl = String(destination?.image_url || '');
+        if (imageUrl && !imageUrl.includes('unsplash')) return destination;
+        const fallbackDestination = fallbackDestinations.find(item =>
+          String(item.id) === String(destination?.id)
+        ) || fallbackDestinations[index];
+        return {
+          ...destination,
+          image_url: fallbackDestination?.image_url || '/travel-image-placeholder.svg'
+        };
+      });
+      if (JSON.stringify(normalizedDestinations) !== JSON.stringify(parsed)) {
+        localStorage.setItem(key, JSON.stringify(normalizedDestinations));
+      }
+      return normalizedDestinations;
     }
     return parsed;
   } catch {
@@ -489,29 +531,13 @@ export const dashboardService = {
                          transportBookings.reduce((sum, t) => sum + t.totalAmount, 0) + 
                          packages.reduce((sum, p) => sum + (p.price * p.bookedCount), 0);
 
-    const destinations = getStored('ts_admin_destinations', [
-      { id: 1, name: 'Kyoto', country: 'Japan', description: 'Ancient temples, bamboo groves, and traditional tea ceremonies.', best_time_to_visit: 'March - May (Sakura)', image_url: '/destination-images/kyoto.webp', price: 1250, is_active: true },
-      { id: 2, name: 'Santorini', country: 'Greece', description: 'Whitewashed cliffside villas, blue domes, and caldera sunsets.', best_time_to_visit: 'May - October', image_url: '/destination-images/santorini.webp', price: 1450, is_active: true },
-      { id: 3, name: 'Swiss Alps', country: 'Switzerland', description: 'Majestic glacier peaks, alpine lakes, and world-class ski trails.', best_time_to_visit: 'June - September / Dec - March', image_url: '/destination-images/swiss-alps.webp', price: 1680, is_active: true },
-      { id: 4, name: 'Maldives', country: 'Maldives', description: 'Private overwater bungalows, coral reefs, and sunset cruises.', best_time_to_visit: 'November - April', image_url: '/destination-images/maldives.webp', price: 1850, is_active: true }
-    ]);
+    const destinations = getStored('ts_admin_destinations', SEED_ADMIN_DESTINATIONS);
 
-    const coupons = getStored('ts_admin_coupons', [
-      { id: 1, code: 'TRAVEL20', discount_type: 'percentage', discount_value: 20, min_amount: 100, max_uses: 500, used_count: 14, expires_at: '2027-12-31', is_active: true },
-      { id: 2, code: 'EXPLORE50', discount_type: 'fixed', discount_value: 50, min_amount: 200, max_uses: 200, used_count: 8, expires_at: '2027-12-31', is_active: true }
-    ]);
+    const coupons = getStored('ts_admin_coupons', SEED_ADMIN_COUPONS);
 
-    const faqs = getStored('ts_admin_faqs', [
-      { id: 1, question: 'What payment methods does TravelSphere accept?', answer: 'We accept Credit/Debit Cards, UPI, Net Banking with major institutions, and Digital Wallets (Apple Pay, Google Pay).', category: 'Payments', sort_order: 1, is_active: true },
-      { id: 2, question: 'How do I obtain my official travel booking voucher?', answer: 'Immediately after confirming your booking or checkout, you can download a verified PDF voucher complete with official QR manifest.', category: 'Bookings', sort_order: 2, is_active: true },
-      { id: 3, question: 'Can I cancel or reschedule my reservation?', answer: 'Yes, cancellations and date rescheduling can be requested via your User Dashboard under the Trips section.', category: 'Cancellations', sort_order: 3, is_active: true }
-    ]);
+    const faqs = getStored('ts_admin_faqs', SEED_ADMIN_FAQS);
 
-    const reviews = getStored('ts_admin_reviews', [
-      { id: 1, userName: 'Alice Walker', rating: 5, comment: 'Exceptional journey to Kyoto! The ryokan and certified guide Kenji were extraordinary.', created_at: '2026-10-18' },
-      { id: 2, userName: 'Robert Vance', rating: 5, comment: 'First class Swiss Glacier Express was breathtaking from start to finish.', created_at: '2026-10-22' },
-      { id: 3, userName: 'Sophia Reed', rating: 4, comment: 'Santorini villa views were unreal. Highly recommend the sunset catamaran excursion.', created_at: '2026-11-02' }
-    ]);
+    const reviews = getStored('ts_admin_reviews', SEED_ADMIN_REVIEWS);
 
     const contactMessages = getStored('ts_admin_contacts', SEED_CONTACT_MESSAGES);
 
@@ -584,7 +610,7 @@ export const dashboardService = {
 
   deleteContactMessage: async (contactId) => {
     const messages = getStored('ts_admin_contacts', SEED_CONTACT_MESSAGES);
-    const updated = messages.filter(m => m.id !== contactId);
+    const updated = removeRecordById(messages, contactId);
     setStored('ts_admin_contacts', updated);
     api.delete(`/contact/messages/${contactId}`).catch(() => {});
     return { success: true };
@@ -592,8 +618,8 @@ export const dashboardService = {
 
   // FAQ Toggle Active Status
   toggleFaqActive: async (faqId) => {
-    const faqs = getStored('ts_admin_faqs', []);
-    const updated = faqs.map(f => f.id === faqId ? { ...f, is_active: f.is_active === false ? true : false } : f);
+    const faqs = getStored('ts_admin_faqs', SEED_ADMIN_FAQS);
+    const updated = faqs.map(f => String(f.id) === String(faqId) ? { ...f, is_active: f.is_active === false ? true : false } : f);
     setStored('ts_admin_faqs', updated);
     return { success: true };
   },
@@ -601,10 +627,11 @@ export const dashboardService = {
   // Automated Payment Reminder (PDF Ch. 1.5 Future Scope)
   sendPaymentReminder: async (bookingId, customerName, amount) => {
     const notifications = getStored('ts_notifications', []);
+    const formattedAmount = formatCurrencyPrice(amount, getStoredCurrency());
     const reminder = {
       id: Date.now(),
       title: `💳 Payment Reminder: Booking #${bookingId}`,
-      message: `Dear ${customerName || 'Traveler'}, your booking #${bookingId} for $${amount} is confirmed. Please complete the remaining payment balance before departure date.`,
+      message: `Dear ${customerName || 'Traveler'}, your booking #${bookingId} for ${formattedAmount} is confirmed. Please complete the remaining payment balance before departure date.`,
       is_read: 0,
       created_at: new Date().toISOString()
     };
@@ -634,10 +661,10 @@ export const dashboardService = {
 
   // Destination Management (Task 6)
   saveDestination: async (dest) => {
-    const destinations = getStored('ts_admin_destinations', []);
+    const destinations = getStored('ts_admin_destinations', SEED_ADMIN_DESTINATIONS);
     let updated;
     if (dest.id) {
-      updated = destinations.map(d => d.id === dest.id ? { ...d, ...dest } : d);
+      updated = destinations.map(d => String(d.id) === String(dest.id) ? { ...d, ...dest } : d);
       api.put(`/destinations/${dest.id}`, dest).catch(() => {});
     } else {
       const newDest = { ...dest, id: Date.now() };
@@ -649,8 +676,8 @@ export const dashboardService = {
   },
 
   deleteDestination: async (destId) => {
-    const destinations = getStored('ts_admin_destinations', []);
-    const updated = destinations.filter(d => d.id !== destId);
+    const destinations = getStored('ts_admin_destinations', SEED_ADMIN_DESTINATIONS);
+    const updated = removeRecordById(destinations, destId);
     setStored('ts_admin_destinations', updated);
     api.delete(`/destinations/${destId}`).catch(() => {});
     return { success: true };
@@ -658,7 +685,7 @@ export const dashboardService = {
 
   // Coupon Management (Task 6)
   saveCoupon: async (coupon) => {
-    const coupons = getStored('ts_admin_coupons', []);
+    const coupons = getStored('ts_admin_coupons', SEED_ADMIN_COUPONS);
     const newCoupon = { ...coupon, id: Date.now(), used_count: 0, is_active: true };
     setStored('ts_admin_coupons', [...coupons, newCoupon]);
     api.post('/coupons', coupon).catch(() => {});
@@ -666,8 +693,8 @@ export const dashboardService = {
   },
 
   deleteCoupon: async (couponId) => {
-    const coupons = getStored('ts_admin_coupons', []);
-    const updated = coupons.filter(c => c.id !== couponId);
+    const coupons = getStored('ts_admin_coupons', SEED_ADMIN_COUPONS);
+    const updated = removeRecordById(coupons, couponId);
     setStored('ts_admin_coupons', updated);
     api.delete(`/coupons/${couponId}`).catch(() => {});
     return { success: true };
@@ -675,10 +702,10 @@ export const dashboardService = {
 
   // FAQ Management (Task 6)
   saveFaq: async (faq) => {
-    const faqs = getStored('ts_admin_faqs', []);
+    const faqs = getStored('ts_admin_faqs', SEED_ADMIN_FAQS);
     let updated;
     if (faq.id) {
-      updated = faqs.map(f => f.id === faq.id ? { ...f, ...faq } : f);
+      updated = faqs.map(f => String(f.id) === String(faq.id) ? { ...f, ...faq } : f);
     } else {
       updated = [...faqs, { ...faq, id: Date.now() }];
       api.post('/faqs', faq).catch(() => {});
@@ -688,8 +715,8 @@ export const dashboardService = {
   },
 
   deleteFaq: async (faqId) => {
-    const faqs = getStored('ts_admin_faqs', []);
-    const updated = faqs.filter(f => f.id !== faqId);
+    const faqs = getStored('ts_admin_faqs', SEED_ADMIN_FAQS);
+    const updated = removeRecordById(faqs, faqId);
     setStored('ts_admin_faqs', updated);
     api.delete(`/faqs/${faqId}`).catch(() => {});
     return { success: true };
@@ -697,8 +724,8 @@ export const dashboardService = {
 
   // Review Management (Task 6)
   deleteReview: async (reviewId) => {
-    const reviews = getStored('ts_admin_reviews', []);
-    const updated = reviews.filter(r => r.id !== reviewId);
+    const reviews = getStored('ts_admin_reviews', SEED_ADMIN_REVIEWS);
+    const updated = removeRecordById(reviews, reviewId);
     setStored('ts_admin_reviews', updated);
     api.delete(`/reviews/${reviewId}`).catch(() => {});
     return { success: true };
@@ -799,7 +826,7 @@ export const dashboardService = {
 
   deleteAgentPackage: async (pkgId) => {
     const packages = getStored('ts_agent_packages', SEED_AGENT_PACKAGES);
-    const updated = packages.filter(p => p.id !== pkgId);
+    const updated = removeRecordById(packages, pkgId);
     setStored('ts_agent_packages', updated);
     api.delete(`/packages/${pkgId}`).catch(() => {});
     return { success: true };
@@ -876,7 +903,7 @@ export const dashboardService = {
 
   deleteHotelRoom: async (roomId) => {
     const rooms = getStored('ts_hotel_rooms', SEED_HOTEL_ROOMS);
-    const updated = rooms.filter(r => r.id !== roomId);
+    const updated = removeRecordById(rooms, roomId);
     setStored('ts_hotel_rooms', updated);
     return { success: true };
   },
@@ -934,7 +961,7 @@ export const dashboardService = {
 
   deleteTransportService: async (serviceId) => {
     const services = getStored('ts_transport_services', SEED_TRANSPORT_SERVICES);
-    const updated = services.filter(s => s.id !== serviceId);
+    const updated = removeRecordById(services, serviceId);
     setStored('ts_transport_services', updated);
     return { success: true };
   },
@@ -1009,20 +1036,15 @@ export const dashboardService = {
   },
 
   toggleDestinationActive: async (destId) => {
-    const destinations = getStored('ts_admin_destinations', [
-      { id: 1, name: 'Kyoto', country: 'Japan', description: 'Ancient temples, bamboo groves, and traditional tea ceremonies.', best_time_to_visit: 'March - May (Sakura)', image_url: '/destination-images/kyoto.webp', price: 1250, is_active: true },
-      { id: 2, name: 'Santorini', country: 'Greece', description: 'Whitewashed cliffside villas, blue domes, and caldera sunsets.', best_time_to_visit: 'May - October', image_url: '/destination-images/santorini.webp', price: 1450, is_active: true },
-      { id: 3, name: 'Swiss Alps', country: 'Switzerland', description: 'Majestic glacier peaks, alpine lakes, and world-class ski trails.', best_time_to_visit: 'June - September / Dec - March', image_url: '/destination-images/swiss-alps.webp', price: 1680, is_active: true },
-      { id: 4, name: 'Maldives', country: 'Maldives', description: 'Private overwater bungalows, coral reefs, and sunset cruises.', best_time_to_visit: 'November - April', image_url: '/destination-images/maldives.webp', price: 1850, is_active: true }
-    ]);
-    const updated = destinations.map(d => d.id === destId ? { ...d, is_active: d.is_active === false } : d);
+    const destinations = getStored('ts_admin_destinations', SEED_ADMIN_DESTINATIONS);
+    const updated = destinations.map(d => String(d.id) === String(destId) ? { ...d, is_active: d.is_active === false } : d);
     setStored('ts_admin_destinations', updated);
     return { success: true };
   },
 
   togglePackageActive: async (pkgId) => {
     const packages = getStored('ts_agent_packages', SEED_AGENT_PACKAGES);
-    const updated = packages.map(p => p.id === pkgId ? { ...p, is_active: p.is_active === false, availability: p.is_active === false ? 'Available' : 'Unavailable' } : p);
+    const updated = packages.map(p => String(p.id) === String(pkgId) ? { ...p, is_active: p.is_active === false, availability: p.is_active === false ? 'Available' : 'Unavailable' } : p);
     setStored('ts_agent_packages', updated);
     return { success: true };
   },

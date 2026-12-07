@@ -1,10 +1,10 @@
 export const EXCHANGE_RATES = {
-  USD: { symbol: '$', pdfPrefix: '$', rate: 1.0, label: 'USD ($)', decimals: 0 },
-  EUR: { symbol: '€', pdfPrefix: 'EUR ', rate: 0.92, label: 'EUR (€)', decimals: 0 },
-  GBP: { symbol: '£', pdfPrefix: 'GBP ', rate: 0.79, label: 'GBP (£)', decimals: 0 },
+  USD: { symbol: '$', pdfPrefix: '$', rate: 1.0, label: 'USD ($)', decimals: 2 },
+  EUR: { symbol: '€', pdfPrefix: 'EUR ', rate: 0.92, label: 'EUR (€)', decimals: 2 },
+  GBP: { symbol: '£', pdfPrefix: 'GBP ', rate: 0.79, label: 'GBP (£)', decimals: 2 },
   INR: { symbol: '₹', pdfPrefix: 'INR ', rate: 83.5, label: 'INR (₹)', decimals: 0 },
   JPY: { symbol: '¥', pdfPrefix: 'JPY ', rate: 155.0, label: 'JPY (¥)', decimals: 0 },
-  AED: { symbol: 'AED ', pdfPrefix: 'AED ', rate: 3.67, label: 'AED (د.إ)', decimals: 0 },
+  AED: { symbol: 'AED ', pdfPrefix: 'AED ', rate: 3.67, label: 'AED (د.إ)', decimals: 2 },
 };
 
 export const CURRENCY_STORAGE_KEY = 'travelsphere_currency';
@@ -37,7 +37,7 @@ export function formatCurrencyPrice(amountInUSD, currencyCode = 'USD', options =
   const info = getRateInfo(currencyCode);
   const useDecimals = typeof options.decimals === 'number'
     ? options.decimals
-    : 0;
+    : info.decimals;
   const converted = convertUsdAmount(amountInUSD, currencyCode, useDecimals);
   const formatted = converted.toLocaleString(undefined, {
     minimumFractionDigits: useDecimals,

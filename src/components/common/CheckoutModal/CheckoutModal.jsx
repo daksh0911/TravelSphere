@@ -72,6 +72,7 @@ export default function CheckoutModal({
 
   useEffect(() => {
     if (isOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setPaymentSuccess(null);
       setPayError('');
       setProcessing(false);

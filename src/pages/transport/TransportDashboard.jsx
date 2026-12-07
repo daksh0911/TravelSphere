@@ -19,10 +19,20 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
 import { useCurrency } from '../../context/useCurrency';
+import { formatDate } from '../../utils/dateFormat';
+import { removeRecordById } from '../../utils/recordOperations';
 import dashboardService from '../../services/dashboardDataService';
 import SmartImage from '../../components/common/SmartImage';
 import CurrencySwitcher from '../../components/common/CurrencySwitcher';
 import './TransportDashboard.css';
+
+const transportImageForType = (type) => ({
+  Flight: '/destination-images/new-york.webp',
+  Train: '/destination-images/tokyo.webp',
+  Bus: '/destination-images/swiss-alps.webp',
+  Car: '/vehicle-images/mercedes-e-class.webp',
+  SUV: '/vehicle-images/range-rover-velar.webp'
+}[type] || '/travel-image-placeholder.svg');
 
 const TransportDashboard = () => {
   const { user, logout } = useAuth();
@@ -45,14 +55,14 @@ const TransportDashboard = () => {
       if (stored) return JSON.parse(stored);
     } catch { /* ignore */ }
     return {
-      companyName: 'Apex Luxury Transports & Logistics Ltd.',
-      licenseNumber: 'TRN-LIC-9021-USA',
-      fleetSize: 64,
-      vehicleTypes: 'Aviation, Intercity High-Speed Rail, Luxury SUVs, Executive Coaches',
-      operatingRegions: 'North America, Europe, East Asia',
-      contactEmail: 'operations@apextransports.com',
-      contactPhone: '+1 (800) 555-8726',
-      registeredAddress: '740 Transport Parkway, Suite 1200, Chicago, IL 60601'
+      companyName: user?.company || user?.name || 'Transport Provider',
+      licenseNumber: user?.license_number || '',
+      fleetSize: Number(user?.fleet_size) || 0,
+      vehicleTypes: '',
+      operatingRegions: '',
+      contactEmail: user?.email || '',
+      contactPhone: user?.phone || '',
+      registeredAddress: user?.address || ''
     };
   });
   const [companyMsg, setCompanyMsg] = useState('');
@@ -73,7 +83,7 @@ const TransportDashboard = () => {
     seatsAvailable: 50,
     vehicleName: 'Airbus A320',
     model: 'Airbus A320 Neo',
-    imageUrl: '/transport-images/flight-jfk.webp',
+    imageUrl: transportImageForType('Flight'),
     is_active: true,
     status: 'On Schedule'
   });
@@ -115,7 +125,7 @@ const TransportDashboard = () => {
       setServiceFormData({
         ...service,
         model: service.model || service.vehicleName || '',
-        imageUrl: service.imageUrl || '/transport-images/flight-jfk.webp',
+        imageUrl: service.imageUrl || transportImageForType(service.serviceType),
         is_active: service.is_active !== false
       });
     } else {
@@ -132,7 +142,7 @@ const TransportDashboard = () => {
         seatsAvailable: 60,
         vehicleName: 'Boeing 787 Dreamliner',
         model: 'Boeing 787-9 Long Range',
-        imageUrl: '/transport-images/flight-jfk.webp',
+        imageUrl: transportImageForType('Flight'),
         is_active: true,
         status: 'On Schedule'
       });
@@ -170,6 +180,7 @@ const TransportDashboard = () => {
   const handleDeleteService = async (serviceId) => {
     if (window.confirm('Delete this transportation service route?')) {
       await dashboardService.deleteTransportService(serviceId);
+      setServices(prev => removeRecordById(prev, serviceId));
       setActionMsg('Service route deleted.');
       setTimeout(() => setActionMsg(''), 3000);
       loadTransportData();
@@ -201,7 +212,7 @@ const TransportDashboard = () => {
           <div className="transport-title-badge">
             <Navigation size={28} className="transport-logo-icon" />
             <div>
-              <h2>Apex Luxury Transports & Logistics</h2>
+              <h2>{companyProfile.companyName || user?.company || 'Transport Provider'}</h2>
               <p>Transport Provider Portal • Flight, Bus, Train & Car Fleet Operations</p>
             </div>
           </div>
@@ -209,7 +220,7 @@ const TransportDashboard = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
             <CurrencySwitcher variant="dark" />
             <div className="transport-user-profile">
-              <div className="transport-avatar">TP</div>
+              <div className="transport-avatar">{(user?.name || companyProfile.companyName || 'TP').split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</div>
               <div className="transport-info">
                 <span className="transport-name">{user?.name || 'Michael Chang'}</span>
                 <span className="transport-role-tag">Transport Operator Manager</span>
@@ -269,7 +280,7 @@ const TransportDashboard = () => {
                   {services.map(svc => (
                     <div key={svc.id} className="service-card">
                       <div className="svc-card-img-wrap" style={{ position: 'relative' }}>
-                        <SmartImage src={svc.imageUrl || '/transport-images/flight-jfk.webp'} alt={svc.vehicleName || svc.title} className="svc-thumb" />
+                        <SmartImage src={svc.imageUrl || transportImageForType(svc.serviceType)} alt={`${svc.serviceType} service: ${svc.vehicleName || svc.title}`} className="svc-thumb" />
                         <button
                           type="button"
                           onClick={() => handleToggleServiceActive(svc.id)}
@@ -340,6 +351,7 @@ const TransportDashboard = () => {
                       </div>
                     </div>
                   ))}
+                  {services.length === 0 && <p className="empty-state">No transport services have been added yet.</p>}
                 </div>
               </div>
             )}
@@ -355,6 +367,7 @@ const TransportDashboard = () => {
                 </div>
 
                 <div className="schedules-list">
+                  {services.length === 0 && <p className="empty-state">No schedules available.</p>}
                   {services.map(svc => (
                     <div key={svc.id} className="schedule-row-item" style={{ flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}>
                       <div className="sch-icon-box">{getTransportIcon(svc.serviceType)}</div>
@@ -430,7 +443,7 @@ const TransportDashboard = () => {
                           <td><strong>{String(b.id).startsWith('#') ? b.id : `#${b.id}`}</strong></td>
                           <td>{b.passengerName}</td>
                           <td>{b.serviceTitle}</td>
-                          <td style={{ whiteSpace: 'nowrap' }}>{b.travelDate}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{formatDate(b.travelDate)}</td>
                           <td><span className="seat-badge" style={{ whiteSpace: 'nowrap' }}>{b.seatNumbers}</span></td>
                           <td><strong>{formatPrice(b.totalAmount)}</strong></td>
                           <td><span className={`status-pill ${b.status.toLowerCase()}`}>{b.status}</span></td>
@@ -454,6 +467,7 @@ const TransportDashboard = () => {
                           </td>
                         </tr>
                       ))}
+                      {bookings.length === 0 && <tr><td colSpan="8">No passenger bookings are available.</td></tr>}
                     </tbody>
                   </table>
                 </div>
@@ -719,7 +733,7 @@ const TransportDashboard = () => {
                   type="text" 
                   value={serviceFormData.imageUrl || ''} 
                   onChange={e => setServiceFormData({ ...serviceFormData, imageUrl: e.target.value })}
-                  placeholder="/transport-images/flight-jfk.webp"
+                  placeholder="/destination-images/new-york.webp"
                 />
               </div>
 
