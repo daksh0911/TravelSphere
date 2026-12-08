@@ -25,9 +25,9 @@ app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 32 * 1024
 allowed_origins = [item.strip() for item in os.environ.get(
     'CORS_ORIGINS',
-    'http://localhost:5173,http://localhost:4173,http://localhost:5500,http://127.0.0.1:5500,https://travel--sphere.vercel.app'
+    'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:5500,http://127.0.0.1:5500,https://travel--sphere.vercel.app'
 ).split(',') if item.strip()]
-CORS(app, origins=allowed_origins, methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'], allow_headers=['Content-Type', 'Authorization', 'X-Admin-Api-Key'])
+CORS(app, origins=allowed_origins, methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'], allow_headers=['Content-Type', 'Authorization', 'X-Admin-Api-Key', 'X-Requested-With'])
 app.config['SECRET_KEY'] = os.environ.get('AUTH_SECRET', os.urandom(32).hex())
 RATE_BUCKETS = {}
 
@@ -69,6 +69,7 @@ def get_db_connection():
         user=os.environ.get("DB_USER", "root"),
         password=os.environ.get("DB_PASSWORD", ""),
         database=os.environ.get("DB_NAME", "travel_db"),
+        connect_timeout=2,
         autocommit=True,
         cursorclass=pymysql.cursors.DictCursor
     )

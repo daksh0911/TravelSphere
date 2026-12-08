@@ -3,17 +3,12 @@ import './SmartImage.css';
 
 const FALLBACK_IMAGE = '/travel-image-placeholder.svg';
 
-function resolveAssetPath(src) {
-  if (!src) return FALLBACK_IMAGE;
-  return src;
-}
-
-export default function SmartImage({ src, alt, className = '', priority = false, onError, ...props }) {
+export default function SmartImage({ src, alt, className = '', priority = false, fallback = FALLBACK_IMAGE, onError, ...props }) {
   const imgRef = useRef(null);
-  const requestedSrc = resolveAssetPath(src);
+  const requestedSrc = src || fallback || FALLBACK_IMAGE;
   const [failedSrc, setFailedSrc] = useState(null);
   const [isLoaded, setIsLoaded] = useState(false);
-  const imgSrc = failedSrc === requestedSrc ? FALLBACK_IMAGE : requestedSrc;
+  const imgSrc = failedSrc === requestedSrc ? fallback : requestedSrc;
 
   useEffect(() => {
     if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {

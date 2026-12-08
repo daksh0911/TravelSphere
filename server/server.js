@@ -64,7 +64,7 @@ import {
 const app = express();
 const PORT = Number(process.env.PORT || 5000);
 const AUTH_SECRET = process.env.AUTH_SECRET || crypto.randomBytes(32).toString('hex');
-const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:4173,https://travel--sphere.vercel.app').split(',').map(value => value.trim()).filter(Boolean);
+const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:5500,http://127.0.0.1:5500,https://travel--sphere.vercel.app').split(',').map(value => value.trim()).filter(Boolean);
 const attempts = new Map();
 
 const cleanText = (value, max = 160) => typeof value === 'string' ? value.trim().slice(0, max) : '';
@@ -155,7 +155,7 @@ app.use((req, res, next) => {
   });
   next();
 });
-app.use(cors({ origin: (origin, callback) => !origin || allowedOrigins.includes(origin) ? callback(null, true) : callback(new Error('Origin not allowed')), methods: ['GET', 'POST', 'PUT', 'OPTIONS'], allowedHeaders: ['Content-Type', 'Authorization', 'X-Admin-Api-Key'], credentials: false }));
+app.use(cors({ origin: (origin, callback) => !origin || allowedOrigins.includes(origin) ? callback(null, true) : callback(new Error('Origin not allowed')), methods: ['GET', 'POST', 'PUT', 'OPTIONS'], allowedHeaders: ['Content-Type', 'Authorization', 'X-Admin-Api-Key', 'X-Requested-With'], credentials: false }));
 app.use(express.json({ limit: '32kb', strict: true }));
 app.use(rateLimit(60_000, 180, 'api'));
 
@@ -256,10 +256,7 @@ app.post('/api/auth/register', rateLimit(15 * 60_000, 8, 'register'), async (req
     const requestedRole = cleanText(req.body?.role, 32).toUpperCase() || 'CUSTOMER';
     const newUser = await createUser({ name: fullName, email, password, phone: fullPhone, country, role: requestedRole });
     return res.status(201).json({ success: true, message: 'Account created successfully! You can now log in.', user: newUser });
-  } catch (error) {
-    console.error('Registration failed:', error.message);
-    return safeError(res, 503, 'Database unavailable. Using local registration fallback.');
-  }
+  } catch (error) { console.error('Registration failed:', error.message); return safeError(res, 500, 'Registration failed. Please try again later.'); }
 });
 
 app.post('/api/auth/login', rateLimit(15 * 60_000, 12, 'login'), async (req, res) => {

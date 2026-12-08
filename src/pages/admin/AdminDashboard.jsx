@@ -34,6 +34,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
 import { useCurrency } from '../../context/useCurrency';
+import { formatDate } from '../../utils/dateFormat';
+import { removeRecordById } from '../../utils/recordOperations';
 import dashboardService from '../../services/dashboardDataService';
 import './AdminDashboard.css';
 import SmartImage from '../../components/common/SmartImage';
@@ -42,6 +44,10 @@ const AdminAnalytics = lazy(() => import('./AdminAnalytics'));
 
 const AdminDashboard = () => {
   const { user, logout } = useAuth();
+
+  const formatDisplayDate = (val, fallback = '') => {
+    return val ? formatDate(val) : fallback;
+  };
   const { formatPrice, currency } = useCurrency();
   const navigate = useNavigate();
 
@@ -88,8 +94,8 @@ const AdminDashboard = () => {
       name: user?.name || 'System Administrator',
       email: user?.email || 'admin@travelsphere.org',
       phone: user?.phone || '+1-555-0100',
-      photoUrl: '/destination-images/swiss-alps.webp',
-      lastLogin: user?.last_login || '2026-11-21 18:30 UTC'
+      photoUrl: user?.photo_url || '/guide-avatar.svg',
+      lastLogin: user?.last_login || ''
     };
   });
   const [profileMsg, setProfileMsg] = useState('');
@@ -214,6 +220,10 @@ const AdminDashboard = () => {
   const handleDeleteDestination = async (destId) => {
     if (window.confirm('Are you sure you want to delete this destination?')) {
       await dashboardService.deleteDestination(destId);
+      setData(prev => ({
+        ...prev,
+        destinations: removeRecordById(prev.destinations || [], destId)
+      }));
       setActionMsg('Destination removed.');
       setTimeout(() => setActionMsg(''), 3000);
       loadAdminData();
@@ -241,6 +251,10 @@ const AdminDashboard = () => {
   const handleDeletePackage = async (pkgId) => {
     if (window.confirm('Delete this tour package from platform catalog?')) {
       await dashboardService.deleteAgentPackage(pkgId);
+      setData(prev => ({
+        ...prev,
+        packages: removeRecordById(prev.packages || [], pkgId)
+      }));
       setActionMsg('Tour Package removed.');
       setTimeout(() => setActionMsg(''), 3000);
       loadAdminData();
@@ -284,6 +298,10 @@ const AdminDashboard = () => {
   const handleDeleteCoupon = async (couponId) => {
     if (window.confirm('Delete this promotional coupon?')) {
       await dashboardService.deleteCoupon(couponId);
+      setData(prev => ({
+        ...prev,
+        coupons: removeRecordById(prev.coupons || [], couponId)
+      }));
       setActionMsg('Coupon deleted.');
       setTimeout(() => setActionMsg(''), 3000);
       loadAdminData();
@@ -324,6 +342,10 @@ const AdminDashboard = () => {
   const handleDeleteFaq = async (faqId) => {
     if (window.confirm('Delete this FAQ entry?')) {
       await dashboardService.deleteFaq(faqId);
+      setData(prev => ({
+        ...prev,
+        faqs: removeRecordById(prev.faqs || [], faqId)
+      }));
       setActionMsg('FAQ entry removed.');
       setTimeout(() => setActionMsg(''), 3000);
       loadAdminData();
@@ -344,6 +366,10 @@ const AdminDashboard = () => {
   const handleDeleteContactMessage = async (contactId) => {
     if (window.confirm('Delete this contact inquiry?')) {
       await dashboardService.deleteContactMessage(contactId);
+      setData(prev => ({
+        ...prev,
+        contactMessages: removeRecordById(prev.contactMessages || [], contactId)
+      }));
       setActionMsg('Contact message removed.');
       setTimeout(() => setActionMsg(''), 3000);
       loadAdminData();
@@ -354,6 +380,10 @@ const AdminDashboard = () => {
   const handleDeleteReview = async (reviewId) => {
     if (window.confirm('Remove this customer review?')) {
       await dashboardService.deleteReview(reviewId);
+      setData(prev => ({
+        ...prev,
+        reviews: removeRecordById(prev.reviews || [], reviewId)
+      }));
       setActionMsg('Review deleted.');
       setTimeout(() => setActionMsg(''), 3000);
       loadAdminData();
@@ -369,36 +399,65 @@ const AdminDashboard = () => {
 
   const pendingProviders = data.users.filter(u => u.status === 'PENDING');
 
-  // Production Analytics Datasets for Recharts
-  const monthlyRevenueData = [
-    { month: 'Jan', revenue: 14200, bookings: 18 },
-    { month: 'Feb', revenue: 18900, bookings: 24 },
-    { month: 'Mar', revenue: 26400, bookings: 35 },
-    { month: 'Apr', revenue: 31200, bookings: 42 },
-    { month: 'May', revenue: 42800, bookings: 58 },
-    { month: 'Jun', revenue: 54100, bookings: 71 },
-    { month: 'Jul', revenue: 68500, bookings: 89 },
-    { month: 'Aug', revenue: 74200, bookings: 96 },
-    { month: 'Sep', revenue: 62800, bookings: 81 },
-    { month: 'Oct', revenue: 81500, bookings: 104 },
-    { month: 'Nov', revenue: data.stats.totalRevenue || 94200, bookings: data.bookings?.length ? Math.max(data.bookings.length * 15, 122) : 122 }
-  ];
+  const currentDate = new Date();
+  const activeDestinationCountries = new Set((data.destinations || []).map(destination => destination.country).filter(Boolean)).size;
+  const chartMonths = Array.from({ length: 6 }, (_, index) =>
+    new Date(currentDate.getFullYear(), currentDate.getMonth() - 5 + index, 1)
+  );
+  const monthlyBuckets = new Map(chartMonths.map(date => [
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`,
+    { month: date.toLocaleString(undefined, { month: 'short' }), revenue: 0, bookings: 0 }
+  ]));
+  (data.bookings || []).forEach(booking => {
+    const dateValue = String(booking.schedule || '').split(' to ')[0];
+    const bookingDate = new Date(dateValue);
+    if (Number.isNaN(bookingDate.getTime()) || String(booking.status).toLowerCase() === 'cancelled') return;
+    const key = `${bookingDate.getFullYear()}-${String(bookingDate.getMonth() + 1).padStart(2, '0')}`;
+    const bucket = monthlyBuckets.get(key);
+    if (bucket) {
+      bucket.revenue += Number(booking.amount) || 0;
+      bucket.bookings += 1;
+    }
+  });
+  const monthlyRevenueData = [...monthlyBuckets.values()];
 
-  const categoryDistributionData = [
-    { name: 'Curated Tours', value: 38, count: data.stats.activePackages || 48, color: '#a3704c' },
-    { name: 'Luxury Hotels', value: 32, count: 40, color: '#2563eb' },
-    { name: 'Private Vehicles', value: 18, count: 23, color: '#16a34a' },
-    { name: 'Certified Guides', value: 12, count: 15, color: '#d97706' }
-  ];
+  const categoryCounts = (data.packages || []).reduce((counts, pkg) => {
+    const category = pkg.category || 'Uncategorized';
+    counts.set(category, (counts.get(category) || 0) + 1);
+    return counts;
+  }, new Map());
+  const packageTotal = [...categoryCounts.values()].reduce((sum, count) => sum + count, 0);
+  const categoryColors = ['#a3704c', '#2563eb', '#16a34a', '#d97706', '#7c3aed'];
+  const categoryDistributionData = [...categoryCounts.entries()].map(([name, count], index) => ({
+    name,
+    count,
+    value: packageTotal ? Math.round((count / packageTotal) * 100) : 0,
+    color: categoryColors[index % categoryColors.length]
+  }));
 
-  const providerVelocityData = [
-    { quarter: 'Q1 25', approved: 12, pending: 3 },
-    { quarter: 'Q2 25', approved: 19, pending: 5 },
-    { quarter: 'Q3 25', approved: 26, pending: 4 },
-    { quarter: 'Q4 25', approved: 34, pending: 6 },
-    { quarter: 'Q1 26', approved: 42, pending: 5 },
-    { quarter: 'Q2 26', approved: 51, pending: pendingProviders.length || 2 }
-  ];
+  const quarterBuckets = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date(currentDate.getFullYear(), currentDate.getMonth() - (5 - index) * 3, 1);
+    const quarter = Math.floor(date.getMonth() / 3);
+    return {
+      key: `${date.getFullYear()}-${quarter}`,
+      quarter: `Q${quarter + 1} ${String(date.getFullYear()).slice(-2)}`,
+      approved: 0,
+      pending: 0
+    };
+  });
+  const quarterByKey = new Map(quarterBuckets.map(bucket => [bucket.key, bucket]));
+  (data.users || []).forEach(account => {
+    const createdAt = new Date(account.created_at);
+    if (!account.created_at || Number.isNaN(createdAt.getTime())) return;
+    const key = `${createdAt.getFullYear()}-${Math.floor(createdAt.getMonth() / 3)}`;
+    const bucket = quarterByKey.get(key);
+    if (!bucket) return;
+    const role = String(account.role || '').toUpperCase();
+    if (!['TRAVEL_AGENT', 'HOTEL_MANAGER', 'TRANSPORT_PROVIDER', 'TOUR_GUIDE'].includes(role)) return;
+    if (String(account.status).toLowerCase() === 'pending') bucket.pending += 1;
+    else if (String(account.status).toLowerCase() === 'active') bucket.approved += 1;
+  });
+  const providerVelocityData = quarterBuckets;
 
 
   return (
@@ -454,13 +513,13 @@ const AdminDashboard = () => {
             </div>
 
             <div className="admin-avatar">
-              <img src={adminProfile.photoUrl || '/destination-images/swiss-alps.webp'} alt="Admin" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+              <SmartImage src={adminProfile.photoUrl || '/guide-avatar.svg'} alt="Admin" fallback="/guide-avatar.svg" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
             </div>
             <div className="admin-info">
               <span className="admin-name">{adminProfile.name || 'Administrator'}</span>
               <span className="admin-role-tag">Super Admin</span>
               <span style={{ fontSize: '11px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '3px' }}>
-                <Clock size={11} /> Last Login: {adminProfile.lastLogin || '2026-11-21 16:45:10'}
+                <Clock size={11} /> Last Login: {formatDisplayDate(adminProfile.lastLogin, 'Not recorded')}
               </span>
             </div>
             <button className="admin-logout-btn" onClick={() => { logout(); navigate('/login'); }}>
@@ -533,7 +592,7 @@ const AdminDashboard = () => {
                     <div className="kpi-body">
                       <span className="kpi-label">Gross Platform Revenue</span>
                       <h3 className="kpi-value">{formatPrice(data.stats.totalRevenue || 0)}</h3>
-                      <span className="kpi-trend green"><TrendingUp size={14} /> +18.4% this month</span>
+                      <span className="kpi-trend green"><TrendingUp size={14} /> {data.bookings.length} bookings tracked</span>
                     </div>
                   </div>
 
@@ -551,7 +610,7 @@ const AdminDashboard = () => {
                     <div className="kpi-body">
                       <span className="kpi-label">Active Tour Packages</span>
                       <h3 className="kpi-value">{data.stats.activePackages} Packages</h3>
-                      <span className="kpi-trend green">Listed across 12 countries</span>
+                      <span className="kpi-trend green">Across {activeDestinationCountries} countries</span>
                     </div>
                   </div>
 
@@ -680,7 +739,7 @@ const AdminDashboard = () => {
                               {u.status}
                             </span>
                           </td>
-                          <td>{u.created_at}</td>
+                          <td>{formatDisplayDate(u.created_at)}</td>
                           <td>
                             <button 
                               className={`toggle-status-btn ${u.status === 'ACTIVE' ? 'deactivate' : 'activate'}`}
@@ -723,7 +782,7 @@ const AdminDashboard = () => {
                         <p className="approval-meta">Applicant Name: <strong>{p.name}</strong></p>
                         <p className="approval-meta">Email: {p.email}</p>
                         <p className="approval-meta">Phone: {p.phone}</p>
-                        <p className="approval-meta">Registration Date: {p.created_at}</p>
+                        <p className="approval-meta">Registration Date: {formatDisplayDate(p.created_at)}</p>
 
                         <div className="approval-actions">
                           <button className="btn-approve" onClick={() => handleApproveProvider(p.id, p.role)}>
@@ -917,7 +976,7 @@ const AdminDashboard = () => {
                           <td><strong>{coupon.discount_type === 'percentage' ? `${coupon.discount_value}%` : formatPrice(coupon.discount_value)}</strong></td>
                           <td>{formatPrice(coupon.min_amount)}</td>
                           <td>{coupon.used_count || 0} / {coupon.max_uses} uses</td>
-                          <td>{coupon.expires_at}</td>
+                          <td>{formatDisplayDate(coupon.expires_at)}</td>
                           <td>
                             <span className={`status-badge ${coupon.is_active ? 'active' : 'inactive'}`}>
                               {coupon.is_active ? 'ACTIVE' : 'EXPIRED'}
@@ -1035,7 +1094,7 @@ const AdminDashboard = () => {
                             <span style={{ color: '#eab308', fontWeight: '700' }}>★ {review.rating} / 5</span>
                           </td>
                           <td style={{ maxWidth: '400px', fontSize: '0.88rem', color: '#334155' }}>&quot;{review.comment}&quot;</td>
-                          <td style={{ color: '#64748b', fontSize: '0.8rem' }}>{review.created_at || 'Recent'}</td>
+                          <td style={{ color: '#64748b', fontSize: '0.8rem' }}>{formatDisplayDate(review.created_at, 'Recent')}</td>
                           <td>
                             <button 
                               onClick={() => handleDeleteReview(review.id)}
@@ -1079,7 +1138,7 @@ const AdminDashboard = () => {
                           <td><strong>#{booking.id}</strong></td>
                           <td>{booking.customerName}</td>
                           <td>{booking.serviceTitle}</td>
-                          <td>{booking.schedule}</td>
+                          <td>{formatDisplayDate(booking.schedule)}</td>
                           <td>{formatPrice(booking.amount, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</td>
                           <td><span className={`status-badge ${booking.status.toLowerCase()}`}>{booking.status.toUpperCase()}</span></td>
                           <td><span className={`status-tag ${booking.paymentStatus.toLowerCase().replaceAll(' ', '-')}`}>{booking.paymentStatus.toUpperCase()}</span></td>
@@ -1111,7 +1170,7 @@ const AdminDashboard = () => {
                       </div>
                       
                       <div className="cmp-details">
-                        <p><strong>Customer:</strong> {cmp.customerName} • <strong>Category:</strong> {cmp.category} • <strong>Submitted:</strong> {cmp.createdAt}</p>
+                        <p><strong>Customer:</strong> {cmp.customerName} • <strong>Category:</strong> {cmp.category} • <strong>Submitted:</strong> {formatDisplayDate(cmp.createdAt)}</p>
                         <div className="cmp-body-box">{cmp.message}</div>
 
                         {cmp.response && (
@@ -1161,14 +1220,14 @@ const AdminDashboard = () => {
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
                               <span className="cmp-id">MSG-#{msg.id}</span>
-                              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>📅 {msg.created_at}</span>
+                              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>📅 {formatDisplayDate(msg.created_at)}</span>
                             </div>
                             <h4 style={{ margin: '0.25rem 0', fontSize: '1.1rem', color: '#0f172a' }}>{msg.subject || 'Travel Inquiry'}</h4>
                           </div>
                           <div>
                             {msg.replied_at ? (
                               <span style={{ background: '#dcfce7', color: '#15803d', padding: '0.25rem 0.65rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                <Check size={12} /> Replied ({msg.replied_at})
+                                <Check size={12} /> Replied ({formatDisplayDate(msg.replied_at)})
                               </span>
                             ) : msg.is_read ? (
                               <span style={{ background: '#f1f5f9', color: '#475569', padding: '0.25rem 0.65rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 700 }}>
@@ -1192,7 +1251,7 @@ const AdminDashboard = () => {
 
                           {msg.reply && (
                             <div className="cmp-response-box" style={{ marginTop: '0.75rem', background: '#eff6ff', border: '1px solid #bfdbfe', padding: '0.85rem 1rem', borderRadius: '8px', color: '#1e3a8a', fontSize: '0.88rem' }}>
-                              <strong>Admin Reply ({msg.replied_at || 'Sent'}):</strong> {msg.reply}
+                              <strong>Admin Reply ({formatDisplayDate(msg.replied_at, 'Sent')}):</strong> {msg.reply}
                             </div>
                           )}
 
@@ -1248,16 +1307,17 @@ const AdminDashboard = () => {
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', marginBottom: '1.75rem', paddingBottom: '1.25rem', borderBottom: '1px solid #f1f5f9' }}>
                     <div style={{ width: '72px', height: '72px', borderRadius: '50%', overflow: 'hidden', border: '3px solid #a3704c', background: '#f8fafc', flexShrink: 0 }}>
-                      <img 
+                      <SmartImage 
                         src={adminProfile.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80'} 
                         alt={adminProfile.name}
+                        fallback="/guide-avatar.svg"
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
                     </div>
                     <div>
                       <h4 style={{ margin: 0, fontSize: '1.2rem', color: '#0f172a' }}>{adminProfile.name}</h4>
                       <p style={{ margin: '0.2rem 0', color: '#64748b', fontSize: '0.85rem' }}>{adminProfile.role} • Security Level 1</p>
-                      <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Last Active: {adminProfile.last_login}</span>
+                      <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Last Active: {formatDisplayDate(adminProfile.last_login || adminProfile.lastLogin, 'Not recorded')}</span>
                     </div>
                   </div>
 

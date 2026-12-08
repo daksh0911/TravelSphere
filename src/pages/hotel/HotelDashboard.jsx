@@ -27,6 +27,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
 import { useCurrency } from '../../context/useCurrency';
+import { formatDate } from '../../utils/dateFormat';
+import { removeRecordById } from '../../utils/recordOperations';
 import dashboardService from '../../services/dashboardDataService';
 import { generateBookingPDF } from '../../utils/pdfVoucher';
 import SmartImage from '../../components/common/SmartImage';
@@ -50,11 +52,7 @@ const HotelDashboard = () => {
 
   // Notifications state
   const [showNotifications, setShowNotifications] = useState(false);
-  const [notifications, setNotifications] = useState([
-    { id: 1, text: 'New VIP Reservation #RES-8804 from David Miller received', time: '12 mins ago', unread: true },
-    { id: 2, text: 'Room 201 (Susuki Pavilion) check-in completed by concierge', time: '1 hour ago', unread: true },
-    { id: 3, text: 'Natural Thermal Spring Onsen water inspection verified', time: 'Yesterday', unread: false }
-  ]);
+  const [notifications, setNotifications] = useState([]);
 
   // Reservation Filter & Search state
   const [reservationSearch, setReservationSearch] = useState('');
@@ -93,8 +91,8 @@ const HotelDashboard = () => {
       email: user?.email || 'hotel@travelsphere.org',
       phone: user?.phone || '+81-75-498-5000',
       propertyAssigned: 'Aman Kyoto Luxury Pavilions',
-      avatarUrl: user?.avatar_url || '/hotel-images/aman-kyoto.webp',
-      lastLogin: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ' at 09:45 AM'
+      avatarUrl: user?.avatar_url || '/guide-avatar.svg',
+      lastLogin: user?.last_login || ''
     };
   });
   const [passwordData, setPasswordData] = useState({ newPassword: '', confirmPassword: '' });
@@ -108,6 +106,14 @@ const HotelDashboard = () => {
       setHotelInfo(res.hotelInfo || {});
       setRooms(res.rooms || []);
       setReservations(res.reservations || []);
+      setNotifications((res.reservations || [])
+        .filter(reservation => String(reservation.status).toLowerCase() === 'pending')
+        .map(reservation => ({
+          id: reservation.id,
+          text: `Reservation ${reservation.id} is awaiting confirmation`,
+          time: formatDate(reservation.checkIn),
+          unread: true
+        })));
       setHotelFormData(res.hotelInfo || {});
     } catch (err) {
       console.error('Failed to load hotel data:', err);
@@ -127,7 +133,7 @@ const HotelDashboard = () => {
   }, [user, navigate]);
 
   // Executive KPI metrics
-  const totalCapacity = hotelInfo.totalRooms || 48;
+  const totalCapacity = Number(hotelInfo.totalRooms) || rooms.length;
   const availableRoomsCount = rooms.filter(r => r.status === 'Available').length;
   const bookedRoomsCount = rooms.filter(r => r.status === 'Booked').length;
   const pendingReservationsCount = reservations.filter(r => r.status === 'Pending').length;
@@ -135,7 +141,27 @@ const HotelDashboard = () => {
   const grossRevenue = reservations
     .filter(r => r.status !== 'Cancelled')
     .reduce((sum, r) => sum + (Number(r.totalAmount) || 0), 0);
-  const occupancyRate = rooms.length > 0 ? Math.round((bookedRoomsCount / rooms.length) * 100) : 75;
+  const occupancyRate = totalCapacity > 0 ? Math.round((bookedRoomsCount / totalCapacity) * 100) : 0;
+  const completedReservations = reservations.filter(reservation =>
+    String(reservation.status).toLowerCase() !== 'cancelled'
+  );
+  const totalNights = completedReservations.reduce((sum, reservation) => {
+    const checkIn = new Date(`${reservation.checkIn}T00:00:00`);
+    const checkOut = new Date(`${reservation.checkOut}T00:00:00`);
+    const nights = (checkOut.getTime() - checkIn.getTime()) / 86400000;
+    return sum + (Number.isFinite(nights) && nights > 0 ? nights : 0);
+  }, 0);
+  const averageDailyRate = totalNights > 0 ? grossRevenue / totalNights : 0;
+  const unsettledRevenue = reservations
+    .filter(reservation =>
+      String(reservation.status).toLowerCase() === 'pending' ||
+      String(reservation.paymentStatus || '').toLowerCase() !== 'paid'
+    )
+    .reduce((sum, reservation) => sum + (Number(reservation.totalAmount) || 0), 0);
+  const settledRevenue = reservations
+    .filter(reservation => String(reservation.paymentStatus || '').toLowerCase() === 'paid')
+    .reduce((sum, reservation) => sum + (Number(reservation.totalAmount) || 0), 0);
+  const revenuePerAvailableRoom = totalCapacity > 0 ? grossRevenue / totalCapacity : 0;
 
   // Filtered reservations
   const filteredReservations = useMemo(() => {
@@ -272,7 +298,7 @@ const HotelDashboard = () => {
 
   const handleDeleteRoom = async (roomId) => {
     if (window.confirm('Remove this room from inventory?')) {
-      setRooms(prev => prev.filter(r => String(r.id) !== String(roomId)));
+      setRooms(prev => removeRecordById(prev, roomId));
       await dashboardService.deleteHotelRoom(roomId);
       setActionMsg('Room removed.');
       setTimeout(() => setActionMsg(''), 3000);
@@ -322,7 +348,7 @@ const HotelDashboard = () => {
 
   const handleRequestPayout = () => {
     setPayoutRequested(true);
-    setActionMsg(`Escrow payout request of ${formatPrice(grossRevenue)} submitted to platform financial clearing!`);
+    setActionMsg(`Escrow payout request of ${formatPrice(settledRevenue)} submitted to platform financial clearing!`);
     setTimeout(() => setActionMsg(''), 5000);
   };
 
@@ -371,6 +397,7 @@ const HotelDashboard = () => {
                     </button>
                   </div>
                   <div className="notif-list">
+                    {notifications.length === 0 && <div className="notif-item">No pending reservations.</div>}
                     {notifications.map(n => (
                       <div key={n.id} className={`notif-item ${n.unread ? 'unread' : ''}`}>
                         <div className="notif-dot" />
@@ -389,7 +416,7 @@ const HotelDashboard = () => {
             <div className="hotel-user-profile">
               <div className="hotel-avatar">
                 {managerProfile.avatarUrl ? (
-                  <img src={managerProfile.avatarUrl} alt="Manager" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+                  <SmartImage src={managerProfile.avatarUrl} alt="Manager" fallback="/guide-avatar.svg" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
                 ) : (
                   managerProfile.fullName?.charAt(0) || 'K'
                 )}
@@ -557,7 +584,7 @@ const HotelDashboard = () => {
                             <td><strong>#{res.id}</strong></td>
                             <td>{res.guestName}</td>
                             <td>{res.roomType}</td>
-                            <td>{res.checkIn} → {res.checkOut}</td>
+                            <td>{formatDate(res.checkIn)} → {formatDate(res.checkOut)}</td>
                             <td><strong>{formatPrice(res.totalAmount)}</strong></td>
                             <td><span className={`status-pill ${String(res.status).toLowerCase()}`}>{res.status}</span></td>
                             <td>
@@ -773,8 +800,8 @@ const HotelDashboard = () => {
                           <td><strong>#{res.id}</strong></td>
                           <td>{res.guestName}</td>
                           <td>{res.roomType}</td>
-                          <td>{res.checkIn}</td>
-                          <td>{res.checkOut}</td>
+                          <td>{formatDate(res.checkIn)}</td>
+                          <td>{formatDate(res.checkOut)}</td>
                           <td>{res.guests || 2} Guests</td>
                           <td><strong>{formatPrice(res.totalAmount)}</strong></td>
                           <td><span className={`status-pill ${res.status.toLowerCase()}`}>{res.status}</span></td>
@@ -856,24 +883,24 @@ const HotelDashboard = () => {
                     <div className="kpi-icon"><CreditCard size={24} /></div>
                     <div className="kpi-body">
                       <span className="kpi-label">Average Daily Rate (ADR)</span>
-                      <h3 className="kpi-value">{formatPrice(2737)}</h3>
-                      <span className="kpi-trend green">Luxury tier benchmark</span>
+                      <h3 className="kpi-value">{formatPrice(averageDailyRate)}</h3>
+                      <span className="kpi-trend green">Based on recorded stay nights</span>
                     </div>
                   </div>
                   <div className="kpi-card amber">
                     <div className="kpi-icon"><Clock size={24} /></div>
                     <div className="kpi-body">
                       <span className="kpi-label">In Escrow Clearing</span>
-                      <h3 className="kpi-value">{formatPrice(18400)}</h3>
-                      <span className="kpi-trend amber">Disbursed on guest checkout</span>
+                      <h3 className="kpi-value">{formatPrice(unsettledRevenue)}</h3>
+                      <span className="kpi-trend amber">Reservations not fully settled</span>
                     </div>
                   </div>
                   <div className="kpi-card blue">
                     <div className="kpi-icon"><TrendingUp size={24} /></div>
                     <div className="kpi-body">
                       <span className="kpi-label">RevPAR Performance</span>
-                      <h3 className="kpi-value">{formatPrice(2052)}</h3>
-                      <span className="kpi-trend green">+8.4% above regional index</span>
+                      <h3 className="kpi-value">{formatPrice(revenuePerAvailableRoom)}</h3>
+                      <span className="kpi-trend green">Per listed room</span>
                     </div>
                   </div>
                 </div>
@@ -899,10 +926,10 @@ const HotelDashboard = () => {
                           <td>{res.guestName}</td>
                           <td>{res.roomType}</td>
                           <td><strong>{formatPrice(res.totalAmount)}</strong></td>
-                          <td>Credit Card (Stripe Secured)</td>
+                          <td>{res.paymentMethod || 'Not recorded'}</td>
                           <td>
                             <span className={`status-pill ${res.status === 'Confirmed' ? 'confirmed' : 'pending'}`}>
-                              {res.status === 'Confirmed' ? 'Settled to Property' : 'Held in Escrow'}
+                              {String(res.paymentStatus || '').toLowerCase() === 'paid' ? 'Settled' : 'Not fully settled'}
                             </span>
                           </td>
                           <td>
@@ -935,7 +962,7 @@ const HotelDashboard = () => {
                   <div className="profile-left-col">
                     <div className="profile-avatar-large">
                       {managerProfile.avatarUrl ? (
-                        <img src={managerProfile.avatarUrl} alt="Manager" />
+                        <SmartImage src={managerProfile.avatarUrl} alt="Manager" fallback="/guide-avatar.svg" />
                       ) : (
                         managerProfile.fullName?.charAt(0) || 'K'
                       )}
@@ -945,7 +972,7 @@ const HotelDashboard = () => {
                     <p className="profile-property-assigned"><Building size={14} /> {managerProfile.propertyAssigned}</p>
                     <div className="profile-meta-box">
                       <span>Staff ID: <strong>{managerProfile.staffId}</strong></span>
-                      <span>Last Login: <strong>{managerProfile.lastLogin}</strong></span>
+                      <span>Last Login: <strong>{formatDate(managerProfile.lastLogin) || 'Not recorded'}</strong></span>
                     </div>
                   </div>
 

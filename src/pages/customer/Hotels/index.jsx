@@ -30,9 +30,20 @@ const HOTELS = [
   { id: 20, name: 'Pulitzer Amsterdam', city: 'Prinsengracht, Amsterdam, Netherlands', type: 'Canal-side boutique hotel', rating: 4.6, reviews: 78, price: 290, priceLabel: '$290-$850', image: '/hotel-images/amsterdam-stay.webp', amenities: ['Canal houses', 'Central location', 'Courtyard gardens'], badge: 'Destination stay', rateStatus: 'Indicative range; confirm dates', source: 'https://www.pulitzeramsterdam.com/' },
 ];
 
+const getLocalDateOffset = (days = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toLocaleDateString('en-CA');
+};
+
 export default function HotelsPage() {
   usePageTitle('Hotels');
   const { formatPrice, currency } = useCurrency();
+  const [defaultBookingDates] = useState(() => ({
+    min: getLocalDateOffset(0),
+    checkIn: getLocalDateOffset(1),
+    checkOut: getLocalDateOffset(2),
+  }));
   const [viewMode, setViewMode] = useState('grid');
   const [query, setQuery] = useState('');
   const [maxPrice, setMaxPrice] = useState(5000);
@@ -256,8 +267,8 @@ export default function HotelsPage() {
               <span className="hotel-eyebrow dark">{selected.type}</span>
               <h2>{selected.name}</h2>
               <p><MapPin size={14} /> {selected.city} · <strong>{formatPrice(selected.price)} / night</strong></p>
-              <label>Check-in<input name="checkIn" type="date" required min={new Date().toLocaleDateString('en-CA')} defaultValue={new Date(Date.now() + 86400000).toLocaleDateString('en-CA')} /></label>
-              <label>Check-out<input name="checkOut" type="date" required min={new Date().toLocaleDateString('en-CA')} defaultValue={new Date(Date.now() + 86400000 * 2).toLocaleDateString('en-CA')} /></label>
+              <label>Check-in<input name="checkIn" type="date" required min={defaultBookingDates.min} defaultValue={defaultBookingDates.checkIn} /></label>
+              <label>Check-out<input name="checkOut" type="date" required min={defaultBookingDates.min} defaultValue={defaultBookingDates.checkOut} /></label>
               <label>Guests
                 <select name="guests" defaultValue="2">
                   <option>1</option>

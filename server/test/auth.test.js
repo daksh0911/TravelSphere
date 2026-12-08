@@ -43,6 +43,22 @@ test('protected routes require a token', async () => {
   }
 });
 
+test('CORS allows local frontend origins and the API request headers', async () => {
+  for (const origin of ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:5500', 'http://127.0.0.1:5500']) {
+    const res = await fetch(base + '/api/packages', {
+      method: 'OPTIONS',
+      headers: {
+        Origin: origin,
+        'Access-Control-Request-Method': 'GET',
+        'Access-Control-Request-Headers': 'content-type,x-requested-with'
+      }
+    });
+
+    assert.equal(res.headers.get('access-control-allow-origin'), origin);
+    assert.match(res.headers.get('access-control-allow-headers') || '', /x-requested-with/i);
+  }
+});
+
 test("a user cannot act on someone else's account", async () => {
   const token = signedToken({ sub: 7, role: 'CUSTOMER' });
   const body = JSON.stringify({ userId: 8, packageId: 1, guests: 2, totalAmount: 100 });
@@ -125,6 +141,27 @@ test('registration validates full name letters only and country phone digits', a
     })
   });
   assert.equal(missingPhone.status, 400);
+});
+
+test('registration reports backend failures as server errors for offline fallback', async () => {
+  const { realMysqlPool } = await import('../db.js');
+  const originalExecute = realMysqlPool.execute;
+  realMysqlPool.execute = async () => { throw new Error('Simulated database failure'); };
+  try {
+    const res = await call('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: 'Browser Check',
+        email: 'offline-fallback@example.com',
+        password: 'Password123!',
+        countryCode: '+91',
+        phone: '+91 9876543210'
+      })
+    });
+    assert.equal(res.status, 500);
+  } finally {
+    realMysqlPool.execute = originalExecute;
+  }
 });
 
 test('packages endpoint returns complete package details with itinerary and hotel', async () => {

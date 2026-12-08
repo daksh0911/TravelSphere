@@ -21,13 +21,14 @@ import {
   UserCheck
 } from 'lucide-react';
 import { useCurrency } from '../../context/useCurrency';
+import { formatCurrencyPrice } from '../../utils/currencyFormat';
 
 export default function AdminAnalytics({
   monthlyRevenueData,
   categoryDistributionData,
   providerVelocityData
 }) {
-  const { currency, symbol, convert, formatPrice } = useCurrency();
+  const { currency, convert, formatPrice } = useCurrency();
   const convertedMonthlyData = useMemo(
     () => (monthlyRevenueData || []).map((row) => ({ ...row, revenueUsd: row.revenue, revenue: convert(row.revenue) })),
     [monthlyRevenueData, convert]
@@ -41,7 +42,7 @@ export default function AdminAnalytics({
           <div>
             <h3><BarChart3 size={20} /> Revenue &amp; Booking Volume Trajectory</h3>
             <p style={{ margin: '0.25rem 0 0', fontSize: '0.8rem', color: 'var(--admin-muted)' }}>
-              Live 2025–2026 Gross Transaction Value (GTV) and booking velocity.
+              Revenue and booking counts from the last six months of recorded bookings.
             </p>
           </div>
           <span className="kpi-trend green" style={{ padding: '0.35rem 0.75rem', borderRadius: '20px', background: '#ecfdf5' }}>
@@ -63,7 +64,7 @@ export default function AdminAnalytics({
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
               <XAxis dataKey="month" stroke="#94a3b8" fontSize={12} tickLine={false} />
-              <YAxis stroke="#94a3b8" fontSize={12} tickLine={false} tickFormatter={(v) => `${symbol}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
+              <YAxis stroke="#94a3b8" fontSize={12} tickLine={false} tickFormatter={(value) => formatCurrencyPrice(value, currency)} />
               <Tooltip
                 contentStyle={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 8px 24px rgba(0,0,0,0.08)' }}
                 formatter={(value, name, item) => [name === revenueLabel ? formatPrice(item?.payload?.revenueUsd ?? 0) : value, name]}
@@ -81,7 +82,7 @@ export default function AdminAnalytics({
           <div>
             <h3><Package size={20} /> Service Distribution</h3>
             <p style={{ margin: '0.25rem 0 0', fontSize: '0.8rem', color: 'var(--admin-muted)' }}>
-              Share of catalog offerings across provider sectors.
+              Current tour package mix by category.
             </p>
           </div>
         </div>
