@@ -1872,64 +1872,30 @@ const CustomerDashboard = () => {
       {/* 1. TOP HEADER NAVBAR */}
       <header className="ts-top-nav">
         <div className="ts-top-nav-left">
-          <Link to="/" className="ts-logo-wrap">
+          <button
+            type="button"
+            className="ts-mobile-menu-btn ts-drawer-trigger"
+            onClick={() => setShowMobileDrawer(prev => !prev)}
+            aria-expanded={showMobileDrawer}
+            aria-label="Toggle secondary navigation drawer"
+            title="Menu & Categories"
+          >
+            {showMobileDrawer ? <X size={19} /> : <Menu size={19} />}
+          </button>
+
+          <Link to="/" className="ts-logo-wrap" title="TravelSphere Home">
             <div className="ts-logo-icon">✈</div>
             <span>TravelSphere</span>
           </Link>
         </div>
 
-        <nav className="ts-nav-links">
-          <button 
-            className={`ts-nav-link ${activeTab === 'dashboard' ? 'active' : ''}`}
-            onClick={() => setActiveTab('dashboard')}
-          >
-            Dashboard
-          </button>
-          <button 
-            className={`ts-nav-link ${activeTab === 'bookings' ? 'active' : ''}`}
-            onClick={() => setActiveTab('bookings')}
-          >
-            My Bookings
-          </button>
-          <button 
-            className={`ts-nav-link ${activeTab === 'wishlist' ? 'active' : ''}`}
-            onClick={() => setActiveTab('wishlist')}
-          >
-            Wishlist
-          </button>
-          <button 
-            className={`ts-nav-link ${activeTab === 'reviews' ? 'active' : ''}`}
-            onClick={() => setActiveTab('reviews')}
-          >
-            My Reviews
-          </button>
-          <button 
-            className={`ts-nav-link ${activeTab === 'plans' ? 'active' : ''}`}
-            onClick={() => setActiveTab('plans')}
-          >
-            Trip Plans ({savedTripPlans.length})
-          </button>
-          <button 
-            className={`ts-nav-link ${activeTab === 'guides' ? 'active' : ''}`}
-            onClick={() => setActiveTab('guides')}
-          >
-            Tour Guides
-          </button>
-          <button 
-            className={`ts-nav-link ${activeTab === 'explore' ? 'active' : ''}`}
-            onClick={() => setActiveTab('explore')}
-          >
-            Explore
-          </button>
-        </nav>
-
-        <div className="ts-header-right">
-          <CurrencySwitcher variant="light" />
-          <div className="ts-search-pill" style={{ position: 'relative' }}>
-            <Search size={16} color="#94a3b8" />
+        <div className="ts-top-nav-center">
+          <div className="ts-search-pill">
+            <Search size={15} color="#94a3b8" aria-hidden="true" />
             <input 
               type="text" 
-              placeholder="Search trips, destination..." 
+              aria-label="Search trips, destinations, or packages"
+              placeholder="Search trips, destinations..." 
               value={searchQuery}
               onFocus={() => setShowSearchRecs(true)}
               onBlur={() => setTimeout(() => setShowSearchRecs(false), 180)}
@@ -1946,23 +1912,8 @@ const CustomerDashboard = () => {
               }}
             />
             {showSearchRecs && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 'calc(100% + 8px)',
-                  left: 0,
-                  width: '320px',
-                  maxWidth: '90vw',
-                  background: '#ffffff',
-                  borderRadius: '14px',
-                  border: '1px solid #e2e8f0',
-                  boxShadow: '0 20px 40px -15px rgba(15, 23, 42, 0.2)',
-                  zIndex: 1200,
-                  padding: '0.5rem',
-                  textAlign: 'left'
-                }}
-              >
-                <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em', padding: '0.35rem 0.6rem' }}>
+              <div className="ts-search-dropdown">
+                <div className="ts-search-dropdown-heading">
                   {searchQuery.trim() ? 'Matching Recommendations' : 'Recommended Destinations & Packages'}
                 </div>
                 {searchRecommendations.length > 0 ? (
@@ -1970,24 +1921,13 @@ const CustomerDashboard = () => {
                     <button
                       key={rec.id}
                       type="button"
+                      className="ts-search-rec-item"
                       onMouseDown={(e) => {
                         e.preventDefault();
                         setSearchQuery(rec.query);
                         setPkgSearch(rec.query);
                         setShowSearchRecs(false);
                         setActiveTab('explore');
-                      }}
-                      style={{
-                        width: '100%',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.65rem',
-                        padding: '0.5rem 0.6rem',
-                        background: 'transparent',
-                        border: 'none',
-                        borderRadius: '10px',
-                        cursor: 'pointer',
-                        textAlign: 'left'
                       }}
                     >
                       <SmartImage src={rec.image} alt={rec.title} style={{ width: 38, height: 38, borderRadius: '8px', objectFit: 'cover', flexShrink: 0 }} />
@@ -2012,16 +1952,22 @@ const CustomerDashboard = () => {
               </div>
             )}
           </div>
+        </div>
+
+        <div className="ts-header-right">
+          <CurrencySwitcher variant="light" />
 
           {/* NOTIFICATION BELL WITH DROPDOWN */}
           <div className="ts-notif-wrap">
             <button 
+              type="button"
               className="ts-notif-btn" 
               title="Notifications"
               onClick={() => setShowNotifDropdown(prev => !prev)}
               aria-label="View notifications"
+              aria-expanded={showNotifDropdown}
             >
-              <Bell size={20} />
+              <Bell size={18} />
               {unreadNotifCount > 0 && <span className="ts-notif-badge">{unreadNotifCount}</span>}
             </button>
 
@@ -2078,22 +2024,21 @@ const CustomerDashboard = () => {
           </div>
 
           <div className="ts-user-profile-wrap" style={{ position: 'relative' }}>
-            <div 
-              className="ts-user-profile-btn" 
+            <button
+              type="button"
+              className="ts-user-profile-btn"
               onClick={() => setShowUserDropdown(prev => !prev)}
-              style={{ cursor: 'pointer' }}
+              aria-expanded={showUserDropdown}
+              aria-label="Account menu"
             >
               <SmartImage 
                 src={liveUser?.avatar_url || "/destination-images/swiss-alps.webp"} 
                 alt="User Avatar" 
                 className="ts-user-avatar"
               />
-              <div className="ts-user-info-text">
-                <span className="ts-user-name">{liveUser?.name || 'Traveler'}</span>
-                <span className="ts-user-tag">Verified Member</span>
-              </div>
-              <ChevronDown size={14} color="#64748b" style={{ transform: showUserDropdown ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
-            </div>
+              <span className="ts-user-name">{liveUser?.name ? liveUser.name.split(' ')[0] : 'Traveler'}</span>
+              <ChevronDown className="ts-user-chevron" size={14} color="#64748b" style={{ transform: showUserDropdown ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
+            </button>
 
             {showUserDropdown && (
               <div 
