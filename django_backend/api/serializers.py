@@ -2,7 +2,7 @@ from rest_framework import serializers
 from .models import (
     Admin, User, Destination, Hotel, HotelManager, Package, TourGuide,
     TransportProvider, TravelAgent, TripPlan, Vehicle, Coupon, Booking,
-    Wishlist, ContactMessage, FAQ, Notification, Payment, Review
+    Wishlist, ContactMessage, FAQ, Notification, Payment, Review, SupportTicket
 )
 
 class AdminSerializer(serializers.ModelSerializer):
@@ -107,4 +107,10 @@ class ReviewSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Review
+        fields = '__all__'
+
+
+class SupportTicketSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SupportTicket
         fields = '__all__'

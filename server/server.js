@@ -2,21 +2,28 @@ import express from 'express';
 import cors from 'cors';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { 
-  createUser, 
-  findUserByEmail, 
+import {
+  LEGACY_SEED_HASHES,
+  checkDbHealth,
+  createUser,
+  findUserByEmail,
+  findUserById,
   findUserByPhone,
-  getAllUsers, 
-  getUserDashboardData, 
-  updateUserProfile, 
-  createBooking, 
-  addToWishlist, 
+  getAllUsers,
+  getUserDashboardData,
+  updateUserProfile,
+  changeUserPassword,
+  calculateAuthoritativeBookingQuote,
+  createBooking,
+  processCheckoutTransaction,
+  addToWishlist,
   removeFromWishlist,
   getWishlistByUser,
-  getAllPackages, 
+  getAllPackages,
   getPackageById,
-  createSupportTicket, 
-  listSupportTickets, 
+  createSupportTicket,
+  listSupportTickets,
+  getSupportTicketsByUser,
   updateSupportTicketStatus,
   createReview,
   updateReview,
@@ -25,7 +32,6 @@ import {
   getAllReviews,
   createContactMessage,
   listContactMessages,
-  recordPayment,
   validateCoupon,
   getAllCoupons,
   createCoupon,
@@ -51,6 +57,8 @@ import {
   deleteFaq,
   createTripPlan,
   getTripPlansByUser,
+  updateTripPlan,
+  deleteTripPlan,
   updateBookingStatus,
   updateProviderStatus,
   checkProviderStatus,
@@ -70,6 +78,8 @@ const attempts = new Map();
 const cleanText = (value, max = 160) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const validId = value => Number.isInteger(Number(value)) && Number(value) > 0;
+const validIsoDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
+
 const extractLocalPhoneDigits = (phone, countryCode = '+91') => {
   const raw = String(phone || '').trim();
   const codeDigits = String(countryCode || '').replace(/\D/g, '');
@@ -83,12 +93,15 @@ const extractLocalPhoneDigits = (phone, countryCode = '+91') => {
   }
   return allDigits;
 };
+
 const safeError = (res, status, message) => res.status(status).json({ success: false, message });
+
 const signedToken = payload => {
   const body = Buffer.from(JSON.stringify({ ...payload, exp: Date.now() + 8 * 60 * 60 * 1000 })).toString('base64url');
   const signature = crypto.createHmac('sha256', AUTH_SECRET).update(body).digest('base64url');
   return `${body}.${signature}`;
 };
+
 const verifyToken = token => {
   if (typeof token !== 'string' || !token.includes('.')) return null;
   const [body, signature] = token.split('.');
@@ -101,6 +114,7 @@ const verifyToken = token => {
     return payload.exp > Date.now() ? payload : null;
   } catch { return null; }
 };
+
 const requireAuth = (req, res, next) => {
   const header = req.get('authorization') || '';
   const payload = header.startsWith('Bearer ') ? verifyToken(header.slice(7)) : null;
@@ -108,10 +122,36 @@ const requireAuth = (req, res, next) => {
   req.auth = payload;
   next();
 };
+
+const optionalAuth = (req, _res, next) => {
+  const header = req.get('authorization') || '';
+  req.auth = header.startsWith('Bearer ') ? verifyToken(header.slice(7)) : null;
+  next();
+};
+
 const requireRole = (...roles) => (req, res, next) => (
   roles.includes(String(req.auth?.role || '').toUpperCase()) ? next() : safeError(res, 403, 'You do not have permission to do that.')
 );
-const isSelf = (req, userId) => String(req.auth.sub) === String(userId);
+
+const isAdmin = req => ['ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN'].includes(String(req.auth?.role || '').toUpperCase());
+const isSelf = (req, userId) => String(req.auth?.sub) === String(userId);
+
+const adminKeyMatches = req => {
+  const configuredKey = process.env.ADMIN_API_KEY;
+  const given = Buffer.from(req.get('x-admin-api-key') || '');
+  const want = Buffer.from(configuredKey || '');
+  return Boolean(configuredKey) && given.length === want.length && crypto.timingSafeEqual(given, want);
+};
+
+const adminOnly = (req, res, next) => {
+  if (adminKeyMatches(req)) return next();
+  return requireAuth(req, res, () => requireRole('ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN')(req, res, next));
+};
+
+const roleOrAdmin = (...roles) => (req, res, next) => {
+  if (adminKeyMatches(req)) return next();
+  return requireAuth(req, res, () => requireRole('ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN', ...roles)(req, res, next));
+};
 
 // Cloudflare Edge Client IP resolver
 const getClientIp = (req) => {
@@ -155,11 +195,32 @@ app.use((req, res, next) => {
   });
   next();
 });
-app.use(cors({ origin: (origin, callback) => !origin || allowedOrigins.includes(origin) ? callback(null, true) : callback(new Error('Origin not allowed')), methods: ['GET', 'POST', 'PUT', 'OPTIONS'], allowedHeaders: ['Content-Type', 'Authorization', 'X-Admin-Api-Key', 'X-Requested-With'], credentials: false }));
+app.use(cors({
+  origin: (origin, callback) => !origin || allowedOrigins.includes(origin) ? callback(null, true) : callback(new Error('Origin not allowed')),
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Admin-Api-Key', 'X-Requested-With'],
+  credentials: false
+}));
 app.use(express.json({ limit: '32kb', strict: true }));
 app.use(rateLimit(60_000, 180, 'api'));
 
-app.get('/api/health', (req, res) => res.json({ status: 'ok', message: 'TravelSphere Backend Server Running' }));
+const DEMO_ALT_PASSWORDS = {
+  'admin@travelsphere.org': ['SphereAdmin@2026', 'admin@1234', 'admin123'],
+  'customer@travelsphere.org': ['SphereCustomer@2026', 'customer@1234', 'customer123'],
+  'agent@travelsphere.org': ['SphereAgent@2026', 'agent@1234', 'agent123'],
+  'hotel@travelsphere.org': ['SphereHotel@2026', 'hotel@1234', 'hotel123'],
+  'transport@travelsphere.org': ['SphereTransport@2026', 'transport@1234', 'transport123'],
+  'guide@travelsphere.org': ['SphereGuide@2026', 'guide@1234', 'guide123']
+};
+
+app.get('/api/health', async (_req, res) => {
+  const dbHealth = await checkDbHealth();
+  return res.json({
+    status: 'ok',
+    database: dbHealth.connected ? 'connected' : 'offline',
+    message: 'TravelSphere Backend Server Running'
+  });
+});
 
 // Cloudflare Security & Zero Trust Audit Diagnostic Endpoint
 app.get('/api/security/audit', (req, res) => {
@@ -204,7 +265,8 @@ app.get('/api/security/audit', (req, res) => {
   });
 });
 
-app.get('/api/packages', async (req, res) => {
+// ---------------- PUBLIC CATALOG ENDPOINTS ----------------
+app.get('/api/packages', async (_req, res) => {
   try { return res.json({ success: true, packages: await getAllPackages() }); }
   catch (error) { console.error('Package query failed:', error.message); return safeError(res, 500, 'Failed to fetch packages.'); }
 });
@@ -220,6 +282,7 @@ app.get('/api/packages/:id', async (req, res) => {
   }
 });
 
+// ---------------- AUTHENTICATION & ACCOUNT SECURITY ----------------
 app.post('/api/auth/register', rateLimit(15 * 60_000, 8, 'register'), async (req, res) => {
   try {
     const fullName = cleanText(req.body?.fullName, 100);
@@ -228,8 +291,13 @@ app.post('/api/auth/register', rateLimit(15 * 60_000, 8, 'register'), async (req
     const country = cleanText(req.body?.country, 80);
     const countryCode = cleanText(req.body?.countryCode, 10) || '+91';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const requestedRole = cleanText(req.body?.role, 32).toUpperCase() || 'CUSTOMER';
 
-    // Requirement 1: Full Name must accept only alphabetic characters and spaces
+    // Public registration cannot elevate to ADMIN or staff privileges without an admin key
+    if (requestedRole !== 'CUSTOMER' && !adminKeyMatches(req)) {
+      return safeError(res, 403, 'Public registration is restricted to traveler accounts.');
+    }
+
     if (!/^[A-Za-z\s]{2,100}$/.test(fullName)) {
       return safeError(res, 400, 'Full Name must accept only alphabetic characters and spaces (no numbers or special characters).');
     }
@@ -238,7 +306,6 @@ app.post('/api/auth/register', rateLimit(15 * 60_000, 8, 'register'), async (req
       return safeError(res, 400, 'Please provide a valid email and a strong password.');
     }
 
-    // Requirement 1: Country-wise phone number validation
     if (!phone) {
       return safeError(res, 400, 'Mobile Number is required.');
     }
@@ -253,8 +320,8 @@ app.post('/api/auth/register', rateLimit(15 * 60_000, 8, 'register'), async (req
     if (await findUserByEmail(email)) return safeError(res, 409, 'An account with this email address already exists. Please log in instead.');
     const fullPhone = `${countryCode} ${localDigits}`;
     if (await findUserByPhone(fullPhone)) return safeError(res, 409, 'An account with this mobile number already exists. Please log in or use a different number.');
-    const requestedRole = cleanText(req.body?.role, 32).toUpperCase() || 'CUSTOMER';
-    const newUser = await createUser({ name: fullName, email, password, phone: fullPhone, country, role: requestedRole });
+    const assignedRole = adminKeyMatches(req) ? requestedRole : 'CUSTOMER';
+    const newUser = await createUser({ name: fullName, email, password, phone: fullPhone, country, role: assignedRole });
     return res.status(201).json({ success: true, message: 'Account created successfully! You can now log in.', user: newUser });
   } catch (error) { console.error('Registration failed:', error.message); return safeError(res, 500, 'Registration failed. Please try again later.'); }
 });
@@ -264,37 +331,85 @@ app.post('/api/auth/login', rateLimit(15 * 60_000, 12, 'login'), async (req, res
     const email = cleanText(req.body?.email, 254).toLowerCase();
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     if (!validEmail(email) || !password) return safeError(res, 400, 'Email and password are required.');
-    const DEMO_ALT_PASSWORDS = {
-      'admin@travelsphere.org': ['SphereAdmin@2026', 'admin@1234', 'admin123'],
-      'customer@travelsphere.org': ['SphereCustomer@2026', 'customer@1234', 'customer123'],
-      'agent@travelsphere.org': ['SphereAgent@2026', 'agent@1234', 'agent123'],
-      'hotel@travelsphere.org': ['SphereHotel@2026', 'hotel@1234', 'hotel123'],
-      'transport@travelsphere.org': ['SphereTransport@2026', 'transport@1234', 'transport123'],
-      'guide@travelsphere.org': ['SphereGuide@2026', 'guide@1234', 'guide123']
-    };
+
     const user = await findUserByEmail(email);
-    const passwordMatch = user && (await bcrypt.compare(password, user.password) || Boolean(DEMO_ALT_PASSWORDS[user.email]?.includes(password)));
-    const isMatch = user && user.is_active !== 0 && passwordMatch;
-    if (!isMatch) return safeError(res, 401, 'Invalid email address or password.');
-    
-    // Check provider approval status (Task 7)
+    const storedHash = String(user?.password || '');
+    const isLegacySeed = LEGACY_SEED_HASHES.has(storedHash);
+    const passwordMatch = user && (
+      (await bcrypt.compare(password, storedHash)) ||
+      (isLegacySeed && Boolean(DEMO_ALT_PASSWORDS[user.email]?.includes(password)))
+    );
+
+    if (!user || !passwordMatch) {
+      return safeError(res, 401, 'Invalid email address or password.');
+    }
+    if (user.is_active === 0 || user.is_active === false) {
+      return safeError(res, 403, 'This account has been deactivated. Please contact support.');
+    }
+
     const providerCheck = await checkProviderStatus(user);
     if (!providerCheck.allowed) {
       return safeError(res, 403, providerCheck.message);
     }
 
     const { password: _password, ...userProfile } = user;
-    return res.json({ success: true, message: 'Login successful!', user: userProfile, token: signedToken({ sub: user.user_id || user.id, role: user.role || 'CUSTOMER' }) });
-  } catch (error) { console.error('Login failed:', error.message); return safeError(res, 500, 'Unable to sign in right now.'); }
+    return res.json({
+      success: true,
+      message: 'Login successful!',
+      user: userProfile,
+      token: signedToken({ sub: user.user_id || user.id, role: user.role || 'CUSTOMER' })
+    });
+  } catch (error) {
+    console.error('Login failed:', error.message);
+    return safeError(res, 500, 'Unable to sign in right now.');
+  }
 });
 
-// Real Forgot Password & Reset Flow (Task 12)
+app.post('/api/auth/change-password', requireAuth, rateLimit(15 * 60_000, 12, 'change-pw'), async (req, res) => {
+  try {
+    const requestedEmail = cleanText(req.body?.email, 254).toLowerCase();
+    const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+    if (!currentPassword || !newPassword) {
+      return safeError(res, 400, 'Current password and new password are required.');
+    }
+    if (newPassword.length < 6 || newPassword.length > 128) {
+      return safeError(res, 400, 'New password must be between 6 and 128 characters.');
+    }
+    if (currentPassword === newPassword) {
+      return safeError(res, 400, 'New password must be different from your current password.');
+    }
+
+    if (requestedEmail && !isAdmin(req)) {
+      const selfAccount = await findUserById(req.auth.sub, req.auth.role);
+      if (selfAccount && selfAccount.email.toLowerCase() !== requestedEmail) {
+        return safeError(res, 403, 'You can only change your own password.');
+      }
+    }
+
+    const result = await changeUserPassword({
+      userId: req.auth.sub,
+      email: requestedEmail,
+      role: req.auth.role,
+      currentPassword,
+      newPassword,
+      legacyDemoAlts: DEMO_ALT_PASSWORDS
+    });
+    if (!result.success) {
+      return safeError(res, result.status || 400, result.message);
+    }
+    return res.json({ success: true, message: result.message });
+  } catch (error) {
+    console.error('Password change failed:', error.message);
+    return safeError(res, 500, 'Unable to update password right now.');
+  }
+});
+
 app.post('/api/auth/forgot-password', rateLimit(15 * 60_000, 10, 'forgot-pw'), async (req, res) => {
   try {
     const email = cleanText(req.body?.email, 254).toLowerCase();
     if (!validEmail(email)) return safeError(res, 400, 'Valid email is required.');
     const result = await requestPasswordReset(email);
-    if (!result.success) return safeError(res, 404, result.message);
     return res.json(result);
   } catch {
     return safeError(res, 500, 'Unable to process password reset.');
@@ -315,54 +430,107 @@ app.post('/api/auth/reset-password', rateLimit(15 * 60_000, 10, 'reset-pw'), asy
   }
 });
 
-app.post('/api/support/tickets', rateLimit(60 * 60_000, 10, 'support'), async (req, res) => {
-  try {
-    const name = cleanText(req.body?.name, 100) || 'Guest';
-    const email = cleanText(req.body?.email, 254).toLowerCase();
-    const topic = cleanText(req.body?.topic, 80) || 'general';
-    const message = cleanText(req.body?.message, 2000);
-    if (name.length < 2 || !validEmail(email) || message.length < 10) return safeError(res, 400, 'Please provide your name, a valid email, and a message of at least 10 characters.');
-    const ticketId = await createSupportTicket({ name, email, topic, message });
-    return res.status(201).json({ success: true, message: 'Thanks! Our team will reply by email.', ticketId });
-  } catch (error) { console.error('Support ticket failed:', error.message); return safeError(res, 500, 'Could not submit your request right now.'); }
-});
+app.post('/api/auth/social-login', rateLimit(15 * 60_000, 8, 'social-login'), (_req, res) => safeError(res, 501, 'Social sign-in must be connected to a verified OAuth provider before it is enabled.'));
 
-app.post('/api/auth/social-login', rateLimit(15 * 60_000, 8, 'social-login'), (req, res) => safeError(res, 501, 'Social sign-in must be connected to a verified OAuth provider before it is enabled.'));
-
+// ---------------- CUSTOMER BOOKINGS & CHECKOUT ----------------
 app.post('/api/bookings', requireAuth, async (req, res) => {
   try {
     const userId = req.body?.userId ? Number(req.body.userId) : Number(req.auth?.sub);
-    const { packageId, hotelId, vehicleId, guideId, couponId, startDate, endDate, guests, totalAmount, subtotal, discount, notes, booking_type } = req.body || {};
-    if (!validId(userId) || !Number.isInteger(Number(guests)) || Number(guests) < 1 || Number(guests) > 30 || !Number.isFinite(Number(totalAmount)) || Number(totalAmount) < 0) return safeError(res, 400, 'Booking details are invalid.');
+    const {
+      packageId, hotelId, vehicleId, guideId, couponId, couponCode,
+      startDate, endDate, guests, totalAmount, subtotal,
+      notes, booking_type, bookingType, packageTitle, destinationName,
+      departureCity, carrier, seat, gate, departureTime, guideName
+    } = req.body || {};
+
+    if (!validId(userId) || !Number.isInteger(Number(guests)) || Number(guests) < 1 || Number(guests) > 30 || !Number.isFinite(Number(totalAmount)) || Number(totalAmount) < 0) {
+      return safeError(res, 400, 'Booking details are invalid.');
+    }
     if (!isSelf(req, userId)) return safeError(res, 403, 'You can only book for your own account.');
-    const bookingId = await createBooking({ 
-      userId: Number(userId), 
+
+    const cleanStart = validIsoDate(startDate) ? startDate.trim() : new Date().toISOString().slice(0, 10);
+    const cleanEnd = validIsoDate(endDate) ? endDate.trim() : cleanStart;
+    if (cleanEnd < cleanStart) {
+      return safeError(res, 400, 'End date cannot be earlier than start date.');
+    }
+
+    const typeResolved = cleanText(bookingType || booking_type, 30).toLowerCase() || 'package';
+    const quote = await calculateAuthoritativeBookingQuote({
+      userId: Number(userId),
       packageId: validId(packageId) ? Number(packageId) : null,
       hotelId: validId(hotelId) ? Number(hotelId) : null,
       vehicleId: validId(vehicleId) ? Number(vehicleId) : null,
       guideId: validId(guideId) ? Number(guideId) : null,
       couponId: validId(couponId) ? Number(couponId) : null,
-      startDate: cleanText(startDate, 10), 
-      endDate: cleanText(endDate, 10), 
-      guests: Number(guests), 
-      subtotal: subtotal ? Number(subtotal) : Number(totalAmount),
-      discount: discount ? Number(discount) : 0,
-      totalAmount: Number(totalAmount),
+      couponCode: cleanText(couponCode, 50),
+      bookingType: typeResolved,
+      guests: Number(guests),
+      startDate: cleanStart,
+      endDate: cleanEnd,
+      clientAmount: subtotal ?? totalAmount
+    });
+    if (!quote.valid) {
+      return safeError(res, 400, quote.message);
+    }
+
+    const bookingId = await createBooking({
+      userId: Number(userId),
+      packageId: validId(packageId) ? Number(packageId) : null,
+      hotelId: validId(hotelId) ? Number(hotelId) : null,
+      vehicleId: validId(vehicleId) ? Number(vehicleId) : null,
+      guideId: validId(guideId) ? Number(guideId) : null,
+      couponId: quote.couponId,
+      couponCode: cleanText(couponCode, 50),
+      bookingType: typeResolved,
+      packageTitle: cleanText(packageTitle, 255) || quote.resolvedPackageTitle,
+      destinationName: cleanText(destinationName, 200) || quote.resolvedDestination,
+      departureCity: cleanText(departureCity, 200),
+      carrier: cleanText(carrier, 150),
+      seat: cleanText(seat, 150),
+      gate: cleanText(gate, 80),
+      departureTime: cleanText(departureTime, 50),
+      guideName: cleanText(guideName, 150),
+      startDate: cleanStart,
+      endDate: cleanEnd,
+      guests: Number(guests),
+      subtotal: quote.subtotal,
+      discount: quote.discount,
+      totalAmount: quote.totalAmount,
       status: 'confirmed',
       notes: cleanText(notes || booking_type || '', 255)
     });
-    
-    // Automatically dispatch confirmation notification (Requirement 2)
+
     await createNotification({
       userId: Number(userId),
-      title: 'Booking Confirmed 🎉',
-      message: `Your booking #${bookingId} has been confirmed! Your travel voucher and itinerary are ready in your account.`
+      title: 'Booking Confirmed',
+      message: `Your booking #BK-${bookingId} has been confirmed! Your travel voucher and itinerary are ready in your account.`
     }).catch(err => console.warn('Booking notification warn:', err.message));
 
-    return res.json({ success: true, message: 'Trip booked successfully!', bookingId });
+    return res.json({ success: true, message: 'Trip booked successfully!', bookingId, totalAmount: quote.totalAmount });
   } catch (error) { console.error('Booking creation failed:', error.message); return safeError(res, 500, 'Failed to create booking.'); }
 });
 
+app.put('/api/bookings/:id/status', requireAuth, async (req, res) => {
+  try {
+    const bookingId = Number(req.params.id);
+    const status = cleanText(req.body?.action || req.body?.status, 30).toLowerCase();
+    if (!validId(bookingId) || !['confirmed', 'cancelled', 'completed', 'pending'].includes(status)) {
+      return safeError(res, 400, 'Invalid booking ID or status.');
+    }
+    const result = await updateBookingStatus(bookingId, status, {
+      actorId: req.auth.sub,
+      actorRole: req.auth.role,
+      enforceOwnership: true
+    });
+    if (!result.success) return safeError(res, result.status || 400, result.message);
+    return res.json({ success: true, message: `Booking #BK-${bookingId} status updated to ${status}.` });
+  } catch (err) {
+    console.error('Booking status update failed:', err.message);
+    return safeError(res, 500, 'Failed to update booking status.');
+  }
+});
+
+// ---------------- WISHLIST ----------------
 app.post('/api/wishlist', requireAuth, async (req, res) => {
   try {
     const userId = req.body?.userId ? Number(req.body.userId) : Number(req.auth?.sub);
@@ -370,11 +538,10 @@ app.post('/api/wishlist', requireAuth, async (req, res) => {
     if (!validId(userId) || !validId(packageId)) return safeError(res, 400, 'userId and packageId are required.');
     if (!isSelf(req, userId)) return safeError(res, 403, 'You can only edit your own wishlist.');
     const wishlistId = await addToWishlist({ userId: Number(userId), packageId: Number(packageId) });
-    
-    // Create wishlist notification
+
     await createNotification({
       userId: Number(userId),
-      title: 'Saved to Wishlist ❤️',
+      title: 'Saved to Wishlist',
       message: 'Travel package has been added to your saved wishlist.'
     }).catch(err => console.warn('Wishlist notification warn:', err.message));
 
@@ -406,13 +573,16 @@ app.get('/api/wishlist', requireAuth, async (req, res) => {
   }
 });
 
+// ---------------- USER DASHBOARD DATA & PROFILE ----------------
 app.get('/api/user-dashboard-data', requireAuth, async (req, res) => {
   try {
     const email = cleanText(req.query.email, 254).toLowerCase();
     if (!validEmail(email)) return safeError(res, 400, 'A valid email is required.');
     const dashboardData = await getUserDashboardData(email);
     if (!dashboardData) return safeError(res, 404, 'User not found.');
-    if (!isSelf(req, dashboardData.user.user_id ?? dashboardData.user.id)) return safeError(res, 403, 'Access denied.');
+    if (!isSelf(req, dashboardData.user.user_id ?? dashboardData.user.id) && !isAdmin(req)) {
+      return safeError(res, 403, 'Access denied.');
+    }
     return res.json({ success: true, ...dashboardData });
   } catch (error) { console.error('Dashboard query failed:', error.message); return safeError(res, 500, 'Database error fetching dashboard data.'); }
 });
@@ -423,7 +593,7 @@ app.get('/api/users/profile', requireAuth, async (req, res) => {
     if (!validEmail(email)) return safeError(res, 400, 'A valid email is required.');
     const user = await findUserByEmail(email);
     if (!user) return safeError(res, 404, 'User not found.');
-    if (!isSelf(req, user.user_id ?? user.id)) return safeError(res, 403, 'Access denied.');
+    if (!isSelf(req, user.user_id ?? user.id) && !isAdmin(req)) return safeError(res, 403, 'Access denied.');
     const { password: _password, ...profile } = user;
     return res.json({ success: true, user: profile });
   } catch (error) { console.error('Profile query failed:', error.message); return safeError(res, 500, 'Database error.'); }
@@ -432,12 +602,11 @@ app.get('/api/users/profile', requireAuth, async (req, res) => {
 app.put('/api/users/profile', requireAuth, async (req, res) => {
   try {
     const userId = req.body?.userId ? Number(req.body.userId) : Number(req.auth?.sub);
-    const { name, phone, countryCode = '+91' } = req.body || {};
+    const { name, phone, countryCode = '+91', avatar_url, avatarUrl } = req.body || {};
     if (!validId(userId)) return safeError(res, 400, 'A valid user ID is required.');
     if (!isSelf(req, userId)) return safeError(res, 403, 'You can only edit your own profile.');
-    
+
     const cleanName = cleanText(name, 100);
-    // Requirement 1: Full Name must accept only alphabetic characters and spaces
     if (!/^[A-Za-z\s]{2,100}$/.test(cleanName)) {
       return safeError(res, 400, 'Full Name must accept only alphabetic characters and spaces (no numbers or special characters).');
     }
@@ -454,44 +623,82 @@ app.put('/api/users/profile', requireAuth, async (req, res) => {
       fullCleanPhone = `${countryCode} ${localDigits}`;
     }
 
-    const updatedUser = await updateUserProfile(Number(userId), { name: cleanName, phone: fullCleanPhone });
+    const rawAvatar = typeof (avatar_url ?? avatarUrl) === 'string' ? (avatar_url ?? avatarUrl).trim() : undefined;
+    // DB column is VARCHAR(500); persist safe path/URL strings (uploaded data-URIs remain stored client-side)
+    const dbSafeAvatar = rawAvatar !== undefined && !rawAvatar.startsWith('data:') && rawAvatar.length <= 500
+      ? rawAvatar
+      : undefined;
+
+    const updatedUser = await updateUserProfile(Number(userId), { name: cleanName, phone: fullCleanPhone, avatar_url: dbSafeAvatar });
     return res.json({ success: true, message: 'Profile updated successfully!', user: updatedUser });
   } catch (error) { console.error('Profile update failed:', error.message); return safeError(res, 500, 'Failed to update profile.'); }
 });
 
-const adminKeyMatches = req => {
-  const configuredKey = process.env.ADMIN_API_KEY;
-  const given = Buffer.from(req.get('x-admin-api-key') || '');
-  const want = Buffer.from(configuredKey || '');
-  return Boolean(configuredKey) && given.length === want.length && crypto.timingSafeEqual(given, want);
-};
-const adminOnly = (req, res, next) => {
-  if (adminKeyMatches(req)) return next();
-  return requireAuth(req, res, () => requireRole('ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN')(req, res, next));
-};
-
-app.get('/api/users', adminOnly, (req, res) => getAllUsers()
+app.get('/api/users', adminOnly, (_req, res) => getAllUsers()
   .then(users => res.json({ success: true, users }))
   .catch(error => { console.error('User list failed:', error.message); return safeError(res, 500, 'Failed to fetch users.'); }));
 
-app.get('/api/support/tickets', adminOnly, async (req, res) => {
+// ---------------- SUPPORT TICKETS ----------------
+app.post('/api/support/tickets', optionalAuth, rateLimit(60 * 60_000, 15, 'support'), async (req, res) => {
+  try {
+    const name = cleanText(req.body?.name, 100) || 'Guest';
+    const email = cleanText(req.body?.email, 254).toLowerCase();
+    const topic = cleanText(req.body?.topic, 80) || 'general';
+    const category = cleanText(req.body?.category, 100) || topic;
+    const subject = cleanText(req.body?.subject, 200) || `${category} Inquiry`;
+    const ticketCode = cleanText(req.body?.ticket, 40) || null;
+    const message = cleanText(req.body?.message, 2000);
+    if (name.length < 2 || !validEmail(email) || message.length < 10) {
+      return safeError(res, 400, 'Please provide your name, a valid email, and a message of at least 10 characters.');
+    }
+    const created = await createSupportTicket({
+      ticketCode,
+      userId: req.auth?.sub || null,
+      name,
+      email,
+      category,
+      topic,
+      subject,
+      message
+    });
+    return res.status(201).json({ success: true, message: 'Thanks! Our team will reply by email.', ...created });
+  } catch (error) { console.error('Support ticket failed:', error.message); return safeError(res, 500, 'Could not submit your request right now.'); }
+});
+
+app.get('/api/support/tickets/mine', requireAuth, async (req, res) => {
+  try {
+    const user = await findUserById(req.auth.sub, req.auth.role);
+    const tickets = await getSupportTicketsByUser({ userId: req.auth.sub, email: user?.email || '' });
+    return res.json({ success: true, tickets });
+  } catch (error) {
+    console.error('Customer ticket list failed:', error.message);
+    return safeError(res, 500, 'Failed to fetch your support tickets.');
+  }
+});
+
+app.get('/api/support/tickets', adminOnly, async (_req, res) => {
   try { return res.json({ success: true, tickets: await listSupportTickets(100) }); }
   catch (error) { console.error('Ticket list failed:', error.message); return safeError(res, 500, 'Failed to fetch tickets.'); }
 });
 
 app.put('/api/support/tickets/:id', adminOnly, async (req, res) => {
   try {
-    const status = cleanText(req.body?.status, 20).toLowerCase();
-    if (!validId(req.params.id) || !['open', 'in_progress', 'resolved'].includes(status)) return safeError(res, 400, 'Invalid ticket or status.');
-    return (await updateSupportTicketStatus(Number(req.params.id), status)) ? res.json({ success: true }) : safeError(res, 404, 'Ticket not found.');
+    const status = cleanText(req.body?.status, 20).toLowerCase() || 'resolved';
+    const responseText = req.body?.response !== undefined ? cleanText(req.body.response, 2000) : null;
+    if (!validId(req.params.id) || !['open', 'in_progress', 'resolved'].includes(status)) {
+      return safeError(res, 400, 'Invalid ticket or status.');
+    }
+    return (await updateSupportTicketStatus(Number(req.params.id), status, responseText))
+      ? res.json({ success: true })
+      : safeError(res, 404, 'Ticket not found.');
   } catch (error) { console.error('Ticket update failed:', error.message); return safeError(res, 500, 'Failed to update ticket.'); }
 });
 
-// Reviews endpoint (PDF Table 22 / Table 19)
+// ---------------- REVIEWS ----------------
 app.post('/api/reviews', requireAuth, rateLimit(15 * 60_000, 15, 'review'), async (req, res) => {
   try {
     const userId = req.body?.userId ? Number(req.body.userId) : Number(req.auth?.sub);
-    const { bookingId, rating, comment } = req.body || {};
+    const { bookingId, packageId, packageTitle, rating, comment } = req.body || {};
     const parsedRating = Number(rating);
     if (!validId(userId) || !Number.isInteger(parsedRating) || parsedRating < 1 || parsedRating > 5) {
       return safeError(res, 400, 'Choose a rating from 1 to 5.');
@@ -503,28 +710,30 @@ app.post('/api/reviews', requireAuth, rateLimit(15 * 60_000, 15, 'review'), asyn
     if (!cleanComment) {
       return safeError(res, 400, 'Please write a short review before submitting.');
     }
-    const reviewId = await createReview({
+
+    const created = await createReview({
       userId: Number(userId),
       bookingId: validId(bookingId) ? Number(bookingId) : null,
+      packageId: validId(packageId) ? Number(packageId) : null,
+      packageTitle: cleanText(packageTitle, 255) || null,
       rating: parsedRating,
       comment: cleanComment
     });
-    
-    // Notification for review creation (Requirement 2 & 7)
+
     await createNotification({
       userId: Number(userId),
-      title: 'Review Published ⭐',
+      title: 'Review Published',
       message: 'Thank you for your feedback! Your review has been saved.'
     }).catch(err => console.warn('Review notification warn:', err.message));
 
-    return res.status(201).json({ success: true, message: 'Review submitted successfully!', reviewId });
+    return res.status(201).json({ success: true, message: 'Review submitted successfully!', ...created });
   } catch (error) {
+    if (error.statusCode) return safeError(res, error.statusCode, error.message);
     console.error('Review submission failed:', error.message);
     return safeError(res, 500, 'Review could not be saved right now.');
   }
 });
 
-// Update review without duplicates (Requirement 7)
 app.put('/api/reviews/:id', requireAuth, rateLimit(15 * 60_000, 25, 'review-edit'), async (req, res) => {
   try {
     const reviewId = Number(req.params.id);
@@ -534,21 +743,27 @@ app.put('/api/reviews/:id', requireAuth, rateLimit(15 * 60_000, 25, 'review-edit
     if (!validId(reviewId) || !validId(userId) || !Number.isInteger(parsedRating) || parsedRating < 1 || parsedRating > 5) {
       return safeError(res, 400, 'Choose a rating from 1 to 5.');
     }
-    if (!isSelf(req, userId)) {
+    if (!isSelf(req, userId) && !isAdmin(req)) {
       return safeError(res, 403, 'You can only edit your own reviews.');
     }
     const cleanComment = cleanText(comment, 2000);
     if (!cleanComment) {
       return safeError(res, 400, 'Please write your review feedback.');
     }
-    const success = await updateReview({ reviewId, userId: Number(userId), rating: parsedRating, comment: cleanComment });
+    const success = await updateReview({
+      reviewId,
+      userId: Number(userId),
+      rating: parsedRating,
+      comment: cleanComment,
+      isAdmin: isAdmin(req)
+    });
     if (!success) {
       return safeError(res, 404, 'Review not found or permission denied.');
     }
 
     await createNotification({
       userId: Number(userId),
-      title: 'Review Updated ✍️',
+      title: 'Review Updated',
       message: 'Your review has been successfully updated.'
     }).catch(err => console.warn('Review update notification warn:', err.message));
 
@@ -559,20 +774,36 @@ app.put('/api/reviews/:id', requireAuth, rateLimit(15 * 60_000, 25, 'review-edit
   }
 });
 
-app.get('/api/reviews', async (req, res) => {
+app.get('/api/reviews', optionalAuth, async (req, res) => {
   try {
     const userId = req.query.userId;
-    if (userId && validId(userId)) {
+    if (userId) {
+      if (!req.auth) return safeError(res, 401, 'Please sign in to filter reviews by user.');
+      if (!validId(userId)) return safeError(res, 400, 'Invalid user ID.');
+      if (!isSelf(req, userId) && !isAdmin(req)) return safeError(res, 403, 'Access denied.');
       return res.json({ success: true, reviews: await getReviewsByUser(Number(userId)) });
     }
-    return res.json({ success: true, reviews: await getAllReviews() });
+    return res.json({ success: true, reviews: await getAllReviews(Boolean(req.auth && isAdmin(req))) });
   } catch (error) {
     console.error('Fetch reviews failed:', error.message);
     return safeError(res, 500, 'Failed to fetch reviews.');
   }
 });
 
-// Contact messages endpoint (PDF Table 17 / Table 14)
+app.delete('/api/reviews/:id', requireAuth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!validId(id)) return safeError(res, 400, 'Invalid review ID.');
+    const deleted = await deleteReview(id, Number(req.auth.sub), isAdmin(req));
+    if (!deleted) return safeError(res, 404, 'Review not found or permission denied.');
+    return res.json({ success: true, message: 'Review deleted successfully!' });
+  } catch (error) {
+    console.error('Review delete failed:', error.message);
+    return safeError(res, 500, 'Failed to delete review.');
+  }
+});
+
+// ---------------- CONTACT MESSAGES ----------------
 app.post('/api/contact', rateLimit(15 * 60_000, 10, 'contact'), async (req, res) => {
   try {
     const name = cleanText(req.body?.name, 100);
@@ -590,21 +821,18 @@ app.post('/api/contact', rateLimit(15 * 60_000, 10, 'contact'), async (req, res)
   }
 });
 
-app.get('/api/contact/messages', adminOnly, async (req, res) => {
-  try {
-    return res.json({ success: true, messages: await listContactMessages(100) });
-  } catch (error) {
-    console.error('List contact messages failed:', error.message);
-    return safeError(res, 500, 'Failed to fetch contact messages.');
-  }
+app.get('/api/contact/messages', adminOnly, async (_req, res) => {
+  try { return res.json({ success: true, messages: await listContactMessages(100) }); }
+  catch (error) { console.error('List contact messages failed:', error.message); return safeError(res, 500, 'Failed to fetch contact messages.'); }
 });
 
-app.post('/api/contact/messages/:id/reply', async (req, res) => {
+app.post('/api/contact/messages/:id/reply', adminOnly, async (req, res) => {
   try {
     const id = Number(req.params.id);
-    const { reply } = req.body || {};
+    const reply = cleanText(req.body?.reply, 1000);
     if (!validId(id) || !reply) return safeError(res, 400, 'Invalid contact ID or reply text.');
-    await replyContactMessage(id, cleanText(reply, 1000));
+    const ok = await replyContactMessage(id, reply);
+    if (!ok) return safeError(res, 404, 'Contact message not found.');
     return res.json({ success: true, message: 'Reply recorded successfully!' });
   } catch (error) {
     console.error('Reply contact message failed:', error.message);
@@ -612,11 +840,12 @@ app.post('/api/contact/messages/:id/reply', async (req, res) => {
   }
 });
 
-app.delete('/api/contact/messages/:id', async (req, res) => {
+app.delete('/api/contact/messages/:id', adminOnly, async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!validId(id)) return safeError(res, 400, 'Invalid contact ID.');
-    await deleteContactMessage(id);
+    const ok = await deleteContactMessage(id);
+    if (!ok) return safeError(res, 404, 'Contact message not found.');
     return res.json({ success: true, message: 'Contact message deleted successfully!' });
   } catch (error) {
     console.error('Delete contact message failed:', error.message);
@@ -624,13 +853,13 @@ app.delete('/api/contact/messages/:id', async (req, res) => {
   }
 });
 
-// Coupon validation endpoint (PDF Table 18 / Table 15)
-app.post('/api/coupons/validate', rateLimit(15 * 60_000, 30, 'coupon'), async (req, res) => {
+// ---------------- COUPONS VALIDATION & ADMIN MANAGEMENT ----------------
+app.post('/api/coupons/validate', optionalAuth, rateLimit(15 * 60_000, 30, 'coupon'), async (req, res) => {
   try {
     const code = cleanText(req.body?.code, 50);
     const amount = Number(req.body?.amount || 0);
     if (!code) return safeError(res, 400, 'Coupon code is required.');
-    const result = await validateCoupon(code, amount);
+    const result = await validateCoupon(code, amount, req.auth?.sub || null);
     if (!result.valid) return safeError(res, 400, result.message);
     return res.json({ success: true, ...result });
   } catch (error) {
@@ -639,13 +868,39 @@ app.post('/api/coupons/validate', rateLimit(15 * 60_000, 30, 'coupon'), async (r
   }
 });
 
-// User status update endpoint (Admin User Management)
-app.put('/api/users/:id/status', async (req, res) => {
+app.get('/api/coupons', async (_req, res) => {
+  try { return res.json({ success: true, coupons: await getAllCoupons() }); }
+  catch { return safeError(res, 500, 'Failed to fetch coupons.'); }
+});
+
+app.post('/api/coupons', adminOnly, async (req, res) => {
+  try {
+    const { code, discount_type, discount_value, min_amount, max_uses, expires_at } = req.body || {};
+    if (!code || !discount_value) return safeError(res, 400, 'Code and discount value are required.');
+    const coupon = await createCoupon({ code, discount_type, discount_value, min_amount, max_uses, expires_at });
+    return res.status(201).json({ success: true, message: 'Coupon created successfully!', coupon });
+  } catch { return safeError(res, 500, 'Failed to create coupon.'); }
+});
+
+app.delete('/api/coupons/:id', adminOnly, async (req, res) => {
   try {
     const id = Number(req.params.id);
-    const { status } = req.body || {};
-    if (!validId(id) || !status) return safeError(res, 400, 'Invalid user ID or status.');
+    if (!validId(id)) return safeError(res, 400, 'Invalid coupon ID.');
+    await deleteCoupon(id);
+    return res.json({ success: true, message: 'Coupon deleted successfully!' });
+  } catch { return safeError(res, 500, 'Failed to delete coupon.'); }
+});
+
+// ---------------- ADMIN USER & PROVIDER MANAGEMENT ----------------
+app.put('/api/users/:id/status', adminOnly, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const status = cleanText(req.body?.status, 20).toUpperCase();
+    if (!validId(id) || !['ACTIVE', 'INACTIVE'].includes(status)) {
+      return safeError(res, 400, 'Invalid user ID or status.');
+    }
     const updated = await updateUserStatus(id, status);
+    if (!updated) return safeError(res, 404, 'User not found.');
     return res.json({ success: true, message: `User status updated to ${status}.`, user: updated });
   } catch (err) {
     console.error('Status update failed:', err.message);
@@ -653,70 +908,103 @@ app.put('/api/users/:id/status', async (req, res) => {
   }
 });
 
-// Payments recording endpoint (PDF Table 21 / Table 18)
+app.put('/api/admin/providers/:role/:id/approve', adminOnly, async (req, res) => {
+  try {
+    const { role, id } = req.params;
+    if (!validId(id)) return safeError(res, 400, 'Invalid provider ID.');
+    await updateProviderStatus(role, Number(id), 'ACTIVE');
+    return res.json({ success: true, message: `Provider #${id} (${role}) approved successfully!` });
+  } catch { return safeError(res, 500, 'Failed to approve provider.'); }
+});
+
+app.put('/api/admin/providers/:role/:id/reject', adminOnly, async (req, res) => {
+  try {
+    const { role, id } = req.params;
+    if (!validId(id)) return safeError(res, 400, 'Invalid provider ID.');
+    await updateProviderStatus(role, Number(id), 'REJECTED');
+    return res.json({ success: true, message: `Provider #${id} (${role}) has been rejected.` });
+  } catch { return safeError(res, 500, 'Failed to reject provider.'); }
+});
+
+// ---------------- PAYMENTS & TRANSACTIONAL CHECKOUT ----------------
 app.post('/api/payments', requireAuth, rateLimit(15 * 60_000, 20, 'payment'), async (req, res) => {
   try {
     const userId = req.body?.userId ? Number(req.body.userId) : Number(req.auth?.sub);
-    let { bookingId, amount, method } = req.body || {};
-    if (!validId(userId) || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+    const {
+      bookingId, amount, subtotal, discount, method,
+      packageId, hotelId, vehicleId, guideId, couponId, couponCode,
+      startDate, endDate, guests, notes, booking_type, bookingType,
+      title, packageTitle, destination, destinationName, departure, departureCity,
+      carrier, seat, gate, departureTime, guideName, guide_name
+    } = req.body || {};
+
+    if (!validId(userId) || (!validId(bookingId) && (!Number.isFinite(Number(amount)) || Number(amount) <= 0))) {
       return safeError(res, 400, 'Payment details are invalid.');
     }
     if (!isSelf(req, userId)) {
       return safeError(res, 403, 'Payment authorization mismatch.');
     }
 
-    // Auto-create booking in database if not yet established
-    if (!validId(bookingId)) {
-      const { packageId, hotelId, vehicleId, guideId, couponId, startDate, endDate, guests, subtotal, discount, notes, booking_type } = req.body || {};
-      bookingId = await createBooking({
-        userId: Number(userId),
-        packageId: validId(packageId) ? Number(packageId) : null,
-        hotelId: validId(hotelId) ? Number(hotelId) : null,
-        vehicleId: validId(vehicleId) ? Number(vehicleId) : null,
-        guideId: validId(guideId) ? Number(guideId) : null,
-        couponId: validId(couponId) ? Number(couponId) : null,
-        startDate: cleanText(startDate, 10) || new Date().toISOString().slice(0, 10),
-        endDate: cleanText(endDate, 10) || new Date(Date.now() + 86400000 * 5).toISOString().slice(0, 10),
-        guests: Number(guests) || 2,
-        subtotal: subtotal ? Number(subtotal) : Number(amount),
-        discount: discount ? Number(discount) : 0,
-        totalAmount: Number(amount),
-        status: 'confirmed',
-        notes: cleanText(notes || booking_type || 'Payment checkout', 255)
-      });
+    const cleanMethod = cleanText(method, 30).toLowerCase() || 'card';
+    if (!['card', 'upi', 'netbanking', 'wallet'].includes(cleanMethod)) {
+      return safeError(res, 400, 'Unsupported payment method.');
     }
 
-    const record = await recordPayment({
-      bookingId: Number(bookingId),
+    const cleanStart = validIsoDate(startDate) ? startDate.trim() : new Date(Date.now() + 86400000 * 7).toISOString().slice(0, 10);
+    const cleanEnd = validIsoDate(endDate) ? endDate.trim() : new Date(Date.now() + 86400000 * 14).toISOString().slice(0, 10);
+    if (cleanEnd < cleanStart) {
+      return safeError(res, 400, 'End date cannot be earlier than start date.');
+    }
+
+    const txResult = await processCheckoutTransaction({
       userId: Number(userId),
-      amount: Number(amount),
-      method: cleanText(method, 50) || 'card'
+      bookingId: validId(bookingId) ? Number(bookingId) : null,
+      amount: Number(amount || 0),
+      subtotal: subtotal != null ? Number(subtotal) : Number(amount || 0),
+      discount: discount != null ? Number(discount) : 0,
+      method: cleanMethod,
+      packageId: validId(packageId) ? Number(packageId) : null,
+      hotelId: validId(hotelId) ? Number(hotelId) : null,
+      vehicleId: validId(vehicleId) ? Number(vehicleId) : null,
+      guideId: validId(guideId) ? Number(guideId) : null,
+      couponId: validId(couponId) ? Number(couponId) : null,
+      couponCode: cleanText(couponCode, 50),
+      bookingType: cleanText(bookingType || booking_type, 30).toLowerCase() || 'package',
+      packageTitle: cleanText(packageTitle || title, 255),
+      destinationName: cleanText(destinationName || destination, 200),
+      departureCity: cleanText(departureCity || departure, 200),
+      carrier: cleanText(carrier, 150),
+      seat: cleanText(seat, 150),
+      gate: cleanText(gate, 80),
+      departureTime: cleanText(departureTime, 50),
+      paymentMethod: cleanMethod,
+      guideName: cleanText(guideName || guide_name, 150),
+      startDate: cleanStart,
+      endDate: cleanEnd,
+      guests: Number(guests) || 2,
+      notes: cleanText(notes || booking_type || 'Payment checkout', 255)
     });
-    // Create an automatic confirmation notification (PDF Section 1.5 & Table 20)
-    await createNotification({
-      userId: Number(userId),
-      title: 'Payment Successful',
-      message: `Your payment of $${Number(amount).toFixed(2)} for booking #${bookingId} was successful (Ref: ${record.transactionRef}).`
-    }).catch(err => console.warn('Notification create warning:', err.message));
 
     return res.status(201).json({
       success: true,
       message: 'Payment confirmed!',
-      booking_id: Number(bookingId),
-      bookingId: Number(bookingId),
-      ...record
+      booking_id: txResult.bookingId,
+      bookingId: txResult.bookingId,
+      paymentId: txResult.paymentId,
+      transactionRef: txResult.transactionRef,
+      amount: txResult.amount
     });
   } catch (error) {
+    if (error.statusCode) return safeError(res, error.statusCode, error.message);
     console.error('Payment failed:', error.message);
     return safeError(res, 500, 'Failed to record payment.');
   }
 });
 
-// Notifications endpoint (PDF Table 20 / Table 17)
+// ---------------- NOTIFICATIONS ----------------
 app.get('/api/notifications', requireAuth, async (req, res) => {
   try {
-    const userId = Number(req.auth.sub);
-    const notifications = await getNotificationsByUser(userId);
+    const notifications = await getNotificationsByUser(Number(req.auth.sub));
     return res.json({ success: true, notifications });
   } catch (error) {
     console.error('Fetch notifications failed:', error.message);
@@ -724,21 +1012,9 @@ app.get('/api/notifications', requireAuth, async (req, res) => {
   }
 });
 
-app.put('/api/notifications/:id/read', requireAuth, async (req, res) => {
-  try {
-    if (!validId(req.params.id)) return safeError(res, 400, 'Invalid notification ID.');
-    await markNotificationRead(Number(req.params.id));
-    return res.json({ success: true });
-  } catch (error) {
-    console.error('Notification update failed:', error.message);
-    return safeError(res, 500, 'Failed to update notification.');
-  }
-});
-
 app.put('/api/notifications/read-all', requireAuth, async (req, res) => {
   try {
-    const userId = Number(req.auth.sub);
-    await markAllNotificationsRead(userId);
+    await markAllNotificationsRead(Number(req.auth.sub));
     return res.json({ success: true, message: 'All notifications marked as read.' });
   } catch (error) {
     console.error('Mark all read failed:', error.message);
@@ -746,117 +1022,85 @@ app.put('/api/notifications/read-all', requireAuth, async (req, res) => {
   }
 });
 
-// ---------------- PROVIDER BOOKING ACTIONS (Tasks 3, 4, 5) ----------------
-app.put('/api/hotel-bookings/:id/status', async (req, res) => {
+app.put('/api/notifications/:id/read', requireAuth, async (req, res) => {
   try {
-    const bookingId = Number(req.params.id);
-    const status = cleanText(req.body?.action || req.body?.status, 30).toLowerCase();
-    if (!validId(bookingId) || !['confirmed', 'cancelled', 'completed', 'pending'].includes(status)) {
-      return safeError(res, 400, 'Invalid booking ID or status.');
+    const notifId = Number(req.params.id);
+    if (!validId(notifId)) return safeError(res, 400, 'Invalid notification ID.');
+    const updated = await markNotificationRead(notifId, Number(req.auth.sub));
+    if (!updated) return safeError(res, 404, 'Notification not found.');
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Notification update failed:', error.message);
+    return safeError(res, 500, 'Failed to update notification.');
+  }
+});
+
+// ---------------- PROVIDER / CUSTOMER BOOKING STATUS ----------------
+const handleProviderBookingStatus = (label) => [
+  requireAuth,
+  async (req, res) => {
+    try {
+      const bookingId = Number(req.params.id);
+      const status = cleanText(req.body?.action || req.body?.status, 30).toLowerCase();
+      if (!validId(bookingId) || !['confirmed', 'cancelled', 'completed', 'pending'].includes(status)) {
+        return safeError(res, 400, 'Invalid booking ID or status.');
+      }
+      const result = await updateBookingStatus(bookingId, status, {
+        actorId: req.auth.sub,
+        actorRole: req.auth.role,
+        enforceOwnership: true
+      });
+      if (!result.success) return safeError(res, result.status || 400, result.message);
+      return res.json({ success: true, message: `${label} #${bookingId} status updated to ${status}.` });
+    } catch {
+      return safeError(res, 500, 'Failed to update booking status.');
     }
-    await updateBookingStatus(bookingId, status);
-    return res.json({ success: true, message: `Hotel reservation #${bookingId} status updated to ${status}.` });
-  } catch {
-    return safeError(res, 500, 'Failed to update hotel booking status.');
   }
+];
+
+app.put('/api/hotel-bookings/:id/status', ...handleProviderBookingStatus('Hotel reservation'));
+app.put('/api/transport-bookings/:id/status', ...handleProviderBookingStatus('Transport booking'));
+app.put('/api/agent-bookings/:id/status', ...handleProviderBookingStatus('Tour package booking'));
+
+// ---------------- DESTINATIONS CRUD ----------------
+app.get('/api/destinations', async (_req, res) => {
+  try { return res.json({ success: true, destinations: await getAllDestinations() }); }
+  catch { return safeError(res, 500, 'Failed to fetch destinations.'); }
 });
 
-app.put('/api/transport-bookings/:id/status', async (req, res) => {
+app.post('/api/destinations', adminOnly, async (req, res) => {
   try {
-    const bookingId = Number(req.params.id);
-    const status = cleanText(req.body?.action || req.body?.status, 30).toLowerCase();
-    if (!validId(bookingId) || !['confirmed', 'cancelled', 'completed', 'pending'].includes(status)) {
-      return safeError(res, 400, 'Invalid booking ID or status.');
-    }
-    await updateBookingStatus(bookingId, status);
-    return res.json({ success: true, message: `Transport booking #${bookingId} status updated to ${status}.` });
-  } catch {
-    return safeError(res, 500, 'Failed to update transport booking status.');
-  }
-});
-
-app.put('/api/agent-bookings/:id/status', async (req, res) => {
-  try {
-    const bookingId = Number(req.params.id);
-    const status = cleanText(req.body?.action || req.body?.status, 30).toLowerCase();
-    if (!validId(bookingId) || !['confirmed', 'cancelled', 'completed', 'pending'].includes(status)) {
-      return safeError(res, 400, 'Invalid booking ID or status.');
-    }
-    await updateBookingStatus(bookingId, status);
-    return res.json({ success: true, message: `Tour package booking #${bookingId} status updated to ${status}.` });
-  } catch {
-    return safeError(res, 500, 'Failed to update agent booking status.');
-  }
-});
-
-// ---------------- PROVIDER APPROVALS BY ADMIN (Task 7) ----------------
-app.put('/api/admin/providers/:role/:id/approve', async (req, res) => {
-  try {
-    const { role, id } = req.params;
-    await updateProviderStatus(role, Number(id), 'ACTIVE');
-    return res.json({ success: true, message: `Provider #${id} (${role}) approved successfully!` });
-  } catch {
-    return safeError(res, 500, 'Failed to approve provider.');
-  }
-});
-
-app.put('/api/admin/providers/:role/:id/reject', async (req, res) => {
-  try {
-    const { role, id } = req.params;
-    await updateProviderStatus(role, Number(id), 'REJECTED');
-    return res.json({ success: true, message: `Provider #${id} (${role}) has been rejected.` });
-  } catch {
-    return safeError(res, 500, 'Failed to reject provider.');
-  }
-});
-
-// ---------------- DESTINATIONS CRUD (Task 6) ----------------
-app.get('/api/destinations', async (req, res) => {
-  try {
-    const destinations = await getAllDestinations();
-    return res.json({ success: true, destinations });
-  } catch {
-    return safeError(res, 500, 'Failed to fetch destinations.');
-  }
-});
-
-app.post('/api/destinations', async (req, res) => {
-  try {
-    const { name, country, description, best_time_to_visit, image_url } = req.body || {};
+    const { name, country, location, description, best_time_to_visit, image_url, price } = req.body || {};
     if (!name || !country) return safeError(res, 400, 'Destination name and country are required.');
-    const dest = await createDestination({ name: cleanText(name, 100), country: cleanText(country, 80), description, best_time_to_visit, image_url });
+    const dest = await createDestination({ name: cleanText(name, 100), country: cleanText(country, 80), location, description, best_time_to_visit, image_url, price });
     return res.status(201).json({ success: true, message: 'Destination created successfully!', destination: dest });
-  } catch {
-    return safeError(res, 500, 'Failed to create destination.');
-  }
+  } catch { return safeError(res, 500, 'Failed to create destination.'); }
 });
 
-app.put('/api/destinations/:id', async (req, res) => {
+app.put('/api/destinations/:id', adminOnly, async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!validId(id)) return safeError(res, 400, 'Invalid destination ID.');
-    await updateDestination(id, req.body || {});
+    const ok = await updateDestination(id, req.body || {});
+    if (!ok) return safeError(res, 404, 'Destination not found.');
     return res.json({ success: true, message: 'Destination updated successfully!' });
-  } catch {
-    return safeError(res, 500, 'Failed to update destination.');
-  }
+  } catch { return safeError(res, 500, 'Failed to update destination.'); }
 });
 
-app.delete('/api/destinations/:id', async (req, res) => {
+app.delete('/api/destinations/:id', adminOnly, async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!validId(id)) return safeError(res, 400, 'Invalid destination ID.');
-    await deleteDestination(id);
+    const ok = await deleteDestination(id);
+    if (!ok) return safeError(res, 404, 'Destination not found.');
     return res.json({ success: true, message: 'Destination deleted successfully!' });
-  } catch {
-    return safeError(res, 500, 'Failed to delete destination.');
-  }
+  } catch { return safeError(res, 500, 'Failed to delete destination.'); }
 });
 
-// ---------------- PACKAGES CREATE / EDIT / DELETE (Task 6 & 14) ----------------
-app.post('/api/packages', async (req, res) => {
+// ---------------- PACKAGES CREATE / EDIT / DELETE ----------------
+app.post('/api/packages', roleOrAdmin('TRAVEL_AGENT'), async (req, res) => {
   try {
-    const { title, description, days, nights, price, imageUrl, image_url, category } = req.body || {};
+    const { title, description, days, nights, price, imageUrl, image_url, category, location } = req.body || {};
     if (!title || !price) return safeError(res, 400, 'Package title and price are required.');
     const newPkg = await createPackage({
       title: cleanText(title, 150),
@@ -864,48 +1108,41 @@ app.post('/api/packages', async (req, res) => {
       days: Number(days) || 5,
       nights: Number(nights) || 4,
       price: Number(price),
-      image_url: imageUrl || image_url || '/destination-images/kyoto.webp',
-      category: cleanText(category, 80)
+      image_url: imageUrl || image_url || '/package-images/5-kyoto.webp',
+      category: cleanText(category, 80),
+      location: cleanText(location, 150)
     });
     return res.status(201).json({ success: true, message: 'Package created successfully!', package: newPkg });
-  } catch {
-    return safeError(res, 500, 'Failed to create tour package.');
-  }
+  } catch { return safeError(res, 500, 'Failed to create tour package.'); }
 });
 
-app.put('/api/packages/:id', async (req, res) => {
+app.put('/api/packages/:id', roleOrAdmin('TRAVEL_AGENT'), async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!validId(id)) return safeError(res, 400, 'Invalid package ID.');
-    await updatePackage(id, req.body || {});
+    const ok = await updatePackage(id, req.body || {});
+    if (!ok) return safeError(res, 404, 'Package not found.');
     return res.json({ success: true, message: 'Package updated successfully!' });
-  } catch {
-    return safeError(res, 500, 'Failed to update package.');
-  }
+  } catch { return safeError(res, 500, 'Failed to update package.'); }
 });
 
-app.delete('/api/packages/:id', async (req, res) => {
+app.delete('/api/packages/:id', roleOrAdmin('TRAVEL_AGENT'), async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!validId(id)) return safeError(res, 400, 'Invalid package ID.');
-    await deletePackage(id);
+    const ok = await deletePackage(id);
+    if (!ok) return safeError(res, 404, 'Package not found.');
     return res.json({ success: true, message: 'Package deleted successfully!' });
-  } catch {
-    return safeError(res, 500, 'Failed to delete package.');
-  }
+  } catch { return safeError(res, 500, 'Failed to delete package.'); }
 });
 
-// ---------------- HOTELS (Task 3 & 14) ----------------
-app.get('/api/hotels', async (req, res) => {
-  try {
-    const hotels = await getAllHotels();
-    return res.json({ success: true, hotels });
-  } catch {
-    return safeError(res, 500, 'Failed to fetch hotels.');
-  }
+// ---------------- HOTELS ----------------
+app.get('/api/hotels', async (_req, res) => {
+  try { return res.json({ success: true, hotels: await getAllHotels() }); }
+  catch { return safeError(res, 500, 'Failed to fetch hotels.'); }
 });
 
-app.post('/api/hotels', async (req, res) => {
+app.post('/api/hotels', roleOrAdmin('HOTEL_MANAGER'), async (req, res) => {
   try {
     const { name, address, pricePerNight, price_per_night, starRating, star_rating, imageUrl, image_url, amenities } = req.body || {};
     if (!name) return safeError(res, 400, 'Hotel name is required.');
@@ -918,22 +1155,16 @@ app.post('/api/hotels', async (req, res) => {
       amenities
     });
     return res.status(201).json({ success: true, message: 'Hotel added successfully!', hotel });
-  } catch {
-    return safeError(res, 500, 'Failed to create hotel.');
-  }
+  } catch { return safeError(res, 500, 'Failed to create hotel.'); }
 });
 
-// ---------------- VEHICLES (Task 4 & 14) ----------------
-app.get('/api/vehicles', async (req, res) => {
-  try {
-    const vehicles = await getAllVehicles();
-    return res.json({ success: true, vehicles });
-  } catch {
-    return safeError(res, 500, 'Failed to fetch vehicles.');
-  }
+// ---------------- VEHICLES ----------------
+app.get('/api/vehicles', async (_req, res) => {
+  try { return res.json({ success: true, vehicles: await getAllVehicles() }); }
+  catch { return safeError(res, 500, 'Failed to fetch vehicles.'); }
 });
 
-app.post('/api/vehicles', async (req, res) => {
+app.post('/api/vehicles', roleOrAdmin('TRANSPORT_PROVIDER'), async (req, res) => {
   try {
     const { type, model, capacity, pricePerDay, price_per_day, imageUrl, image_url } = req.body || {};
     if (!model) return safeError(res, 400, 'Vehicle model is required.');
@@ -945,127 +1176,114 @@ app.post('/api/vehicles', async (req, res) => {
       image_url: imageUrl || image_url || '/vehicle-images/mercedes-e-class.webp'
     });
     return res.status(201).json({ success: true, message: 'Vehicle added successfully!', vehicle });
-  } catch {
-    return safeError(res, 500, 'Failed to create vehicle.');
-  }
+  } catch { return safeError(res, 500, 'Failed to create vehicle.'); }
 });
 
-// ---------------- TOUR GUIDES (Task 9 & 10) ----------------
-app.get('/api/tour-guides', async (req, res) => {
-  try {
-    const guides = await getAllTourGuides();
-    return res.json({ success: true, guides });
-  } catch {
-    return safeError(res, 500, 'Failed to fetch tour guides.');
-  }
+// ---------------- TOUR GUIDES ----------------
+app.get('/api/tour-guides', async (_req, res) => {
+  try { return res.json({ success: true, guides: await getAllTourGuides() }); }
+  catch { return safeError(res, 500, 'Failed to fetch tour guides.'); }
 });
 
-// ---------------- TRIP PLANS (Task 8) ----------------
-app.get('/api/trip-plans', async (req, res) => {
+// ---------------- TRIP PLANS (AUTHENTICATED MULTI-TENANT CRUD) ----------------
+app.get('/api/trip-plans', requireAuth, async (req, res) => {
   try {
-    const userId = Number(req.query.userId || 1);
-    const plans = await getTripPlansByUser(userId);
+    const requestedUserId = req.query.userId ? Number(req.query.userId) : Number(req.auth.sub);
+    if (!validId(requestedUserId)) return safeError(res, 400, 'Invalid user ID.');
+    if (!isSelf(req, requestedUserId) && !isAdmin(req)) {
+      return safeError(res, 403, 'You can only view your own trip plans.');
+    }
+    const plans = await getTripPlansByUser(requestedUserId);
     return res.json({ success: true, plans });
-  } catch {
-    return safeError(res, 500, 'Failed to fetch trip plans.');
-  }
+  } catch { return safeError(res, 500, 'Failed to fetch trip plans.'); }
 });
 
-app.post('/api/trip-plans', async (req, res) => {
+app.post('/api/trip-plans', requireAuth, async (req, res) => {
   try {
-    const { userId, title, startDate, endDate, budget, itinerary } = req.body || {};
+    const targetUserId = req.body?.userId ? Number(req.body.userId) : Number(req.auth.sub);
+    if (!validId(targetUserId)) return safeError(res, 400, 'Invalid user ID.');
+    if (!isSelf(req, targetUserId) && !isAdmin(req)) {
+      return safeError(res, 403, 'You can only create trip plans for your own account.');
+    }
+    const { title, startDate, endDate, budget, itinerary, itineraryData, status } = req.body || {};
+    const parsedBudget = Number(budget) || 1500;
+    if (parsedBudget <= 0 || parsedBudget > 1000000) {
+      return safeError(res, 400, 'Trip plan budget must be between $1 and $1,000,000.');
+    }
     const plan = await createTripPlan({
-      userId: Number(userId || 1),
+      userId: targetUserId,
       title: cleanText(title, 200) || 'Custom Trip Itinerary',
-      startDate,
-      endDate,
-      budget: Number(budget) || 1500,
-      itinerary
+      startDate: validIsoDate(startDate) ? startDate.trim() : undefined,
+      endDate: validIsoDate(endDate) ? endDate.trim() : undefined,
+      budget: parsedBudget,
+      itinerary: itinerary || itineraryData || {},
+      status: cleanText(status, 40) || 'Planning'
     });
-    return res.status(201).json({ success: true, message: 'Trip plan saved to trip_plans table!', plan });
-  } catch {
-    return safeError(res, 500, 'Failed to save trip plan.');
-  }
+    return res.status(201).json({ success: true, message: 'Trip plan saved!', plan });
+  } catch { return safeError(res, 500, 'Failed to save trip plan.'); }
 });
 
-// ---------------- COUPONS MANAGEMENT (Task 6) ----------------
-app.get('/api/coupons', async (req, res) => {
+app.put('/api/trip-plans/:id', requireAuth, async (req, res) => {
   try {
-    const coupons = await getAllCoupons();
-    return res.json({ success: true, coupons });
-  } catch {
-    return safeError(res, 500, 'Failed to fetch coupons.');
-  }
+    const planId = Number(req.params.id);
+    if (!validId(planId)) return safeError(res, 400, 'Invalid trip plan ID.');
+    const { title, startDate, endDate, budget, itinerary, status } = req.body || {};
+    const updated = await updateTripPlan({
+      planId,
+      userId: Number(req.auth.sub),
+      title: title !== undefined ? cleanText(title, 200) : undefined,
+      startDate: validIsoDate(startDate) ? startDate.trim() : undefined,
+      endDate: validIsoDate(endDate) ? endDate.trim() : undefined,
+      budget,
+      itinerary,
+      status: status !== undefined ? cleanText(status, 40) : undefined
+    });
+    if (!updated) return safeError(res, 404, 'Trip plan not found or permission denied.');
+    return res.json({ success: true, message: 'Trip plan updated successfully!' });
+  } catch { return safeError(res, 500, 'Failed to update trip plan.'); }
 });
 
-app.post('/api/coupons', async (req, res) => {
+app.delete('/api/trip-plans/:id', requireAuth, async (req, res) => {
   try {
-    const { code, discount_type, discount_value, min_amount, max_uses, expires_at } = req.body || {};
-    if (!code || !discount_value) return safeError(res, 400, 'Code and discount value are required.');
-    const coupon = await createCoupon({ code, discount_type, discount_value, min_amount, max_uses, expires_at });
-    return res.status(201).json({ success: true, message: 'Coupon created successfully!', coupon });
-  } catch {
-    return safeError(res, 500, 'Failed to create coupon.');
-  }
+    const planId = Number(req.params.id);
+    if (!validId(planId)) return safeError(res, 400, 'Invalid trip plan ID.');
+    const deleted = await deleteTripPlan({
+      planId,
+      userId: Number(req.auth.sub),
+      isAdmin: isAdmin(req)
+    });
+    if (!deleted) return safeError(res, 404, 'Trip plan not found or permission denied.');
+    return res.json({ success: true, message: 'Trip plan deleted successfully!' });
+  } catch { return safeError(res, 500, 'Failed to delete trip plan.'); }
 });
 
-app.delete('/api/coupons/:id', async (req, res) => {
-  try {
-    const id = Number(req.params.id);
-    if (!validId(id)) return safeError(res, 400, 'Invalid coupon ID.');
-    await deleteCoupon(id);
-    return res.json({ success: true, message: 'Coupon deleted successfully!' });
-  } catch {
-    return safeError(res, 500, 'Failed to delete coupon.');
-  }
+// ---------------- FAQS MANAGEMENT ----------------
+app.get('/api/faqs', async (_req, res) => {
+  try { return res.json({ success: true, faqs: await getAllFaqs() }); }
+  catch { return safeError(res, 500, 'Failed to fetch FAQs.'); }
 });
 
-// ---------------- FAQS MANAGEMENT (Task 6) ----------------
-app.get('/api/faqs', async (req, res) => {
-  try {
-    const faqs = await getAllFaqs();
-    return res.json({ success: true, faqs });
-  } catch {
-    return safeError(res, 500, 'Failed to fetch FAQs.');
-  }
-});
-
-app.post('/api/faqs', async (req, res) => {
+app.post('/api/faqs', adminOnly, async (req, res) => {
   try {
     const { question, answer, category, sort_order } = req.body || {};
     if (!question || !answer) return safeError(res, 400, 'Question and answer are required.');
     const faq = await createFaq({ question, answer, category, sort_order });
     return res.status(201).json({ success: true, message: 'FAQ created successfully!', faq });
-  } catch {
-    return safeError(res, 500, 'Failed to create FAQ.');
-  }
+  } catch { return safeError(res, 500, 'Failed to create FAQ.'); }
 });
 
-app.delete('/api/faqs/:id', async (req, res) => {
+app.delete('/api/faqs/:id', adminOnly, async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!validId(id)) return safeError(res, 400, 'Invalid FAQ ID.');
-    await deleteFaq(id);
+    const ok = await deleteFaq(id);
+    if (!ok) return safeError(res, 404, 'FAQ not found.');
     return res.json({ success: true, message: 'FAQ deleted successfully!' });
-  } catch {
-    return safeError(res, 500, 'Failed to delete FAQ.');
-  }
+  } catch { return safeError(res, 500, 'Failed to delete FAQ.'); }
 });
 
-// ---------------- REVIEWS DELETE (Task 6) ----------------
-app.delete('/api/reviews/:id', async (req, res) => {
-  try {
-    const id = Number(req.params.id);
-    if (!validId(id)) return safeError(res, 400, 'Invalid review ID.');
-    await deleteReview(id);
-    return res.json({ success: true, message: 'Review deleted successfully!' });
-  } catch {
-    return safeError(res, 500, 'Failed to delete review.');
-  }
-});
-
-app.use((req, res) => safeError(res, 404, 'Endpoint not found.'));
-app.use((error, req, res, _next) => { console.error('Unhandled API error:', error.message); return safeError(res, 500, 'Request could not be processed.'); });
+app.use((_req, res) => safeError(res, 404, 'Endpoint not found.'));
+app.use((error, _req, res, _next) => { console.error('Unhandled API error:', error.message); return safeError(res, 500, 'Request could not be processed.'); });
 
 export { app, verifyToken, signedToken };
 

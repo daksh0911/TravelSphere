@@ -1,4 +1,4 @@
-import api from './api';
+import api, { isServerAuthenticated } from './api';
 import { removeRecordById } from '../utils/recordOperations';
 import { formatCurrencyPrice, getStoredCurrency } from '../utils/currencyFormat';
 
@@ -812,12 +812,14 @@ export const dashboardService = {
 
   getAgentData: async () => {
     const data = dashboardService.getAgentDataSync();
-    // Non-blocking background sync if backend server responds within 600ms
-    api.get('/trip-plans', { timeout: 600 }).then(res => {
-      if (res.data?.trip_plans && Array.isArray(res.data.trip_plans) && res.data.trip_plans.length > 0) {
-        setStored('ts_customer_trip_plans', res.data.trip_plans);
-      }
-    }).catch(() => {});
+    if (isServerAuthenticated()) {
+      api.get('/trip-plans', { timeout: 600 }).then(res => {
+        const list = res.data?.plans || res.data?.trip_plans;
+        if (Array.isArray(list) && list.length > 0) {
+          setStored('ts_customer_trip_plans', list);
+        }
+      }).catch(() => {});
+    }
     return data;
   },
 

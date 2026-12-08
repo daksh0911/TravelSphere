@@ -1,10 +1,14 @@
 import os
 import datetime
 import hmac
+import hashlib
+import base64
+import secrets
 import time
 import re
 import json
-from flask import Flask, request, jsonify
+from functools import wraps
+from flask import Flask, request, jsonify, g
 from flask_cors import CORS
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -27,9 +31,120 @@ allowed_origins = [item.strip() for item in os.environ.get(
     'CORS_ORIGINS',
     'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:5500,http://127.0.0.1:5500,https://travel--sphere.vercel.app'
 ).split(',') if item.strip()]
-CORS(app, origins=allowed_origins, methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'], allow_headers=['Content-Type', 'Authorization', 'X-Admin-Api-Key', 'X-Requested-With'])
-app.config['SECRET_KEY'] = os.environ.get('AUTH_SECRET', os.urandom(32).hex())
+CORS(app, origins=allowed_origins, methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], allow_headers=['Content-Type', 'Authorization', 'X-Admin-Api-Key', 'X-Requested-With'])
+AUTH_SECRET = os.environ.get('AUTH_SECRET') or secrets.token_hex(32)
+app.config['SECRET_KEY'] = AUTH_SECRET
 RATE_BUCKETS = {}
+LEGACY_SEED_HASHES = {
+    '$2b$10$TN4NqDfDA0acJ1GwnMLybOPI54V3AzEKSLmpDCfdPv5zZylxLrpTa',
+    '$2b$10$3bM7mUfC4Udf8klOdNbJHePI5vgWYv9aPSGnUX6uXKLauZ3J0uzvq',
+    '$2b$10$8mn.k6.jIJELbB/3UXjaVuzXep/cOII/a39obiJEPmLxql8omBnyC',
+    '$2b$10$G3tE68xh4mqt1oI/FQD1ze1OU6FCil3VFnTFA2Gx8EULL88vRWFO2',
+    '$2b$10$1.vXDdrfSqLwkDsmmLkEreDzjNbfEMIaBQss3BEShwrOU.34VVGuC',
+    '$2b$10$XSnZxHJE7xX4USBAGV4VoOxFkQJFXm6xP616WmWauQN5tf/fEi5di',
+}
+
+
+def _b64url_encode(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).decode('ascii').rstrip('=')
+
+
+def _b64url_decode(val: str) -> bytes:
+    pad = '=' * ((4 - len(val) % 4) % 4)
+    return base64.urlsafe_b64decode(val + pad)
+
+
+def signed_token(payload: dict) -> str:
+    body_dict = {**payload, 'exp': int(time.time() * 1000) + 8 * 60 * 60 * 1000}
+    body = _b64url_encode(json.dumps(body_dict, separators=(',', ':')).encode('utf-8'))
+    sig = _b64url_encode(hmac.new(AUTH_SECRET.encode('utf-8'), body.encode('utf-8'), hashlib.sha256).digest())
+    return f"{body}.{sig}"
+
+
+def verify_token(token: str):
+    if not isinstance(token, str) or '.' not in token:
+        return None
+    parts = token.split('.')
+    if len(parts) != 2:
+        return None
+    body, signature = parts
+    expected = _b64url_encode(hmac.new(AUTH_SECRET.encode('utf-8'), body.encode('utf-8'), hashlib.sha256).digest())
+    if not hmac.compare_digest(signature, expected):
+        return None
+    try:
+        payload = json.loads(_b64url_decode(body).decode('utf-8'))
+        return payload if payload.get('exp', 0) > int(time.time() * 1000) else None
+    except Exception:
+        return None
+
+
+def admin_key_matches() -> bool:
+    configured = os.environ.get('ADMIN_API_KEY', '')
+    given = request.headers.get('X-Admin-Api-Key', '')
+    return bool(configured) and hmac.compare_digest(given, configured)
+
+
+def current_auth():
+    header = request.headers.get('Authorization', '')
+    if header.startswith('Bearer '):
+        return verify_token(header[7:].strip())
+    return None
+
+
+def require_auth(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        payload = current_auth()
+        if not payload:
+            return jsonify({'success': False, 'message': 'Please sign in to continue.'}), 401
+        g.auth = payload
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+def admin_only(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if admin_key_matches():
+            g.auth = {'sub': 0, 'role': 'ADMIN'}
+            return fn(*args, **kwargs)
+        payload = current_auth()
+        if not payload:
+            return jsonify({'success': False, 'message': 'Please sign in to continue.'}), 401
+        if str(payload.get('role', '')).upper() not in ('ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN'):
+            return jsonify({'success': False, 'message': 'You do not have permission to do that.'}), 403
+        g.auth = payload
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+def role_or_admin(*roles):
+    allowed_set = {'ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN', *[r.upper() for r in roles]}
+
+    def decorator(fn):
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            if admin_key_matches():
+                g.auth = {'sub': 0, 'role': 'ADMIN'}
+                return fn(*args, **kwargs)
+            payload = current_auth()
+            if not payload:
+                return jsonify({'success': False, 'message': 'Please sign in to continue.'}), 401
+            if str(payload.get('role', '')).upper() not in allowed_set:
+                return jsonify({'success': False, 'message': 'You do not have permission to do that.'}), 403
+            g.auth = payload
+            return fn(*args, **kwargs)
+        return wrapper
+    return decorator
+
+
+def is_admin() -> bool:
+    return str(getattr(g, 'auth', {}).get('role', '')).upper() in ('ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN')
+
+
+def is_self(user_id) -> bool:
+    return str(getattr(g, 'auth', {}).get('sub')) == str(user_id)
+
 
 @app.after_request
 def add_security_headers(response):
@@ -41,9 +156,10 @@ def add_security_headers(response):
     response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
     return response
 
+
 @app.before_request
 def protect_api_surface():
-    if not request.path.startswith('/api/'):
+    if request.method == 'OPTIONS' or not request.path.startswith('/api/'):
         return None
     key = f"{request.remote_addr}:{'auth' if request.path.startswith('/api/auth/') else 'api'}"
     now = time.time()
@@ -52,12 +168,14 @@ def protect_api_surface():
         window = {'started': now, 'count': 0}
     window['count'] += 1
     RATE_BUCKETS[key] = window
-    max_requests = 20 if request.path.startswith('/api/auth/') else 180
+    max_requests = 25 if request.path.startswith('/api/auth/') else 180
     if window['count'] > max_requests:
         return jsonify({'success': False, 'message': 'Too many requests. Please try again later.'}), 429
     return None
 
+
 PORT = int(os.environ.get("PORT", 5000))
+
 
 def get_db_connection():
     """Connect to MySQL travel_db on port 3306."""
@@ -74,37 +192,77 @@ def get_db_connection():
         cursorclass=pymysql.cursors.DictCursor
     )
 
-def ensure_mysql_user_columns(conn):
-    try:
-        with conn.cursor() as cursor:
-            cursor.execute("SHOW COLUMNS FROM users LIKE 'country'")
-            if not cursor.fetchone():
-                cursor.execute("ALTER TABLE users ADD COLUMN country VARCHAR(100) DEFAULT ''")
-            cursor.execute("SHOW COLUMNS FROM users LIKE 'provider'")
-            if not cursor.fetchone():
-                cursor.execute("ALTER TABLE users ADD COLUMN provider VARCHAR(50) DEFAULT 'email'")
-            cursor.execute("SHOW COLUMNS FROM users LIKE 'role'")
-            if not cursor.fetchone():
-                cursor.execute("ALTER TABLE users ADD COLUMN role VARCHAR(50) DEFAULT 'CUSTOMER'")
-            cursor.execute("SHOW COLUMNS FROM users LIKE 'avatar_url'")
-            if not cursor.fetchone():
-                cursor.execute("ALTER TABLE users ADD COLUMN avatar_url TEXT")
-    except Exception:
-        pass
+
+def hash_password_bcrypt(password: str) -> str:
+    if BCRYPT_AVAILABLE:
+        return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt(10)).decode('utf-8')
+    return generate_password_hash(password)
+
+
+def verify_password_hash(password: str, stored_pw: str, email: str = '', demo_alts: dict = None) -> bool:
+    if stored_pw.startswith('$2b$') or stored_pw.startswith('$2a$'):
+        if BCRYPT_AVAILABLE:
+            try:
+                if bcrypt.checkpw(password.encode('utf-8'), stored_pw.encode('utf-8')):
+                    return True
+            except Exception:
+                pass
+        if stored_pw in LEGACY_SEED_HASHES and demo_alts and password in demo_alts.get(email, []):
+            return True
+        return False
+    if stored_pw.startswith('pbkdf2:') or stored_pw.startswith('scrypt:'):
+        try:
+            return check_password_hash(stored_pw, password)
+        except Exception:
+            return False
+    return False
+
 
 # ----------------- ROUTES ----------------- #
 
 @app.route('/api/health', methods=['GET'])
 def health_check():
-    conn = get_db_connection()
-    conn.close()
+    db_status = 'connected'
+    try:
+        conn = get_db_connection()
+        conn.close()
+    except Exception:
+        db_status = 'offline'
     return jsonify({
         'status': 'ok',
-        'message': 'TravelSphere Python (Flask) Backend Running — Database: MYSQL (travel_db)'
+        'database': db_status,
+        'message': 'TravelSphere Python (Flask) Backend Running'
     })
 
-@app.route('/api/packages', methods=['GET'])
-def get_packages():
+
+@app.route('/api/packages', methods=['GET', 'POST'])
+def packages_collection():
+    if request.method == 'POST':
+        if not admin_key_matches():
+            payload = current_auth()
+            if not payload:
+                return jsonify({'success': False, 'message': 'Please sign in to continue.'}), 401
+            if str(payload.get('role', '')).upper() not in ('ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN', 'TRAVEL_AGENT'):
+                return jsonify({'success': False, 'message': 'You do not have permission to do that.'}), 403
+        data = request.get_json(silent=True) or {}
+        title = str(data.get('title') or '').strip()[:200]
+        price = data.get('price')
+        if not title or not price:
+            return jsonify({'success': False, 'message': 'Title and price are required.'}), 400
+        conn = get_db_connection()
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    "INSERT INTO packages (title, category, location, description, days, nights, price, image_url, is_active) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 1)",
+                    (title, data.get('category', 'Culture & Heritage'), data.get('location', 'Global Destination'),
+                     data.get('description', ''), int(data.get('days') or 5), int(data.get('nights') or 4),
+                     float(price), data.get('imageUrl') or data.get('image_url') or '/package-images/5-kyoto.webp')
+                )
+                pkg_id = cursor.lastrowid
+            return jsonify({'success': True, 'package': {'package_id': pkg_id, 'title': title, 'price': float(price)}}), 201
+        finally:
+            conn.close()
+
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
@@ -116,65 +274,91 @@ def get_packages():
     finally:
         conn.close()
 
+
+@app.route('/api/packages/<int:pkg_id>', methods=['GET', 'PUT', 'DELETE'])
+def package_item(pkg_id):
+    if request.method == 'GET':
+        conn = get_db_connection()
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT * FROM packages WHERE package_id = %s AND is_active = 1", (pkg_id,))
+                pkg = cursor.fetchone()
+            if not pkg:
+                return jsonify({'success': False, 'message': 'Travel package not found.'}), 404
+            return jsonify({'success': True, 'package': pkg})
+        finally:
+            conn.close()
+
+    if not admin_key_matches():
+        payload = current_auth()
+        if not payload:
+            return jsonify({'success': False, 'message': 'Please sign in to continue.'}), 401
+        if str(payload.get('role', '')).upper() not in ('ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN', 'TRAVEL_AGENT'):
+            return jsonify({'success': False, 'message': 'You do not have permission to do that.'}), 403
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            if request.method == 'DELETE':
+                cursor.execute("UPDATE packages SET is_active = 0 WHERE package_id = %s", (pkg_id,))
+                return jsonify({'success': True, 'message': f'Package #{pkg_id} deleted.'})
+            data = request.get_json(silent=True) or {}
+            cursor.execute(
+                "UPDATE packages SET title = COALESCE(%s, title), price = COALESCE(%s, price) WHERE package_id = %s",
+                (data.get('title'), float(data['price']) if data.get('price') else None, pkg_id)
+            )
+            return jsonify({'success': True, 'message': 'Package updated successfully!'})
+    finally:
+        conn.close()
+
+
 @app.route('/api/auth/register', methods=['POST'])
 def register():
-    data = request.json or {}
+    data = request.get_json(silent=True) or {}
     name = str(data.get('fullName') or data.get('name') or '').strip()[:100]
     email = (data.get('email') or '').strip().lower()
     password = data.get('password') if isinstance(data.get('password'), str) else ''
     phone = str(data.get('phone') or '').strip()[:40]
     country = str(data.get('country') or '').strip()[:80]
-    role = str(data.get('role') or 'CUSTOMER').strip().upper()
+    requested_role = str(data.get('role') or 'CUSTOMER').strip().upper()
 
-    if (
-        len(name) < 2
-        or '@' not in email
-        or len(password) < 8
-        or len(password) > 128
-        or not re.search(r'[A-Z]', password)
-        or not re.search(r'\d', password)
-    ):
+    if requested_role != 'CUSTOMER' and not admin_key_matches():
+        return jsonify({'success': False, 'message': 'Public registration is restricted to traveler accounts.'}), 403
+
+    if not re.fullmatch(r'[A-Za-z\s]{2,100}', name) or '@' not in email or len(password) < 8 or len(password) > 128:
         return jsonify({
             'success': False,
-            'message': 'Use a valid name and email, and a password of 8–128 characters with one uppercase letter and one number.'
+            'message': 'Use an alphabetic full name, valid email, and password of 8 to 128 characters.'
         }), 400
 
     conn = get_db_connection()
     try:
-        if BCRYPT_AVAILABLE:
-            pw_hash = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt(10)).decode('utf-8')
-        else:
-            pw_hash = generate_password_hash(password)
-
-        ensure_mysql_user_columns(conn)
+        pw_hash = hash_password_bcrypt(password)
         with conn.cursor() as cursor:
             cursor.execute("SELECT user_id FROM users WHERE LOWER(TRIM(email)) = %s", (email,))
             if cursor.fetchone():
-                return jsonify({'success': False, 'message': 'An account with this email address already exists.'}), 400
-            
+                return jsonify({'success': False, 'message': 'An account with this email address already exists.'}), 409
+            assigned_role = requested_role if admin_key_matches() else 'CUSTOMER'
             cursor.execute(
                 "INSERT INTO users (name, email, password, phone, country, role, is_active) VALUES (%s, %s, %s, %s, %s, %s, 1)",
-                (name, email, pw_hash, phone, country, role)
+                (name, email, pw_hash, phone, country, assigned_role)
             )
             user_id = cursor.lastrowid
             cursor.execute("SELECT user_id, user_id AS id, name, email, phone, country, role, is_active, created_at FROM users WHERE user_id = %s", (user_id,))
             user = cursor.fetchone()
 
-        return jsonify({
-            'success': True,
-            'message': 'Account created successfully!',
-            'user': user
-        }), 201
+        return jsonify({'success': True, 'message': 'Account created successfully!', 'user': user}), 201
     except Exception:
-        return jsonify({'success': False, 'message': 'Request could not be processed.'}), 400
+        return jsonify({'success': False, 'message': 'Request could not be processed.'}), 500
     finally:
         conn.close()
 
+
 @app.route('/api/auth/login', methods=['POST'])
 def login():
-    data = request.json or {}
+    data = request.get_json(silent=True) or {}
     email = (data.get('email') or '').strip().lower()
-    password = data.get('password')
+    password = data.get('password') or ''
 
     if not email or not password:
         return jsonify({'success': False, 'message': 'Email and password are required.'}), 400
@@ -209,160 +393,328 @@ def login():
                 )
                 user = cursor.fetchone()
 
-        if not user:
+        if not user or not verify_password_hash(password, user.get('password', ''), user.get('email', ''), DEMO_ALT_PASSWORDS):
             return jsonify({'success': False, 'message': 'Invalid email address or password.'}), 401
-
-        stored_pw = user.get('password', '')
-        alt_list = DEMO_ALT_PASSWORDS.get(user.get('email', ''), [])
-        is_match = password in alt_list
-        if not is_match:
-            if stored_pw.startswith('$2b$') or stored_pw.startswith('$2a$'):
-                if BCRYPT_AVAILABLE:
-                    try:
-                        is_match = bcrypt.checkpw(password.encode('utf-8'), stored_pw.encode('utf-8'))
-                    except Exception:
-                        is_match = False
-            elif stored_pw.startswith('pbkdf2:') or stored_pw.startswith('scrypt:'):
-                try:
-                    is_match = check_password_hash(stored_pw, password)
-                except Exception:
-                    is_match = False
-
-        if not is_match:
-            return jsonify({'success': False, 'message': 'Invalid email address or password.'}), 401
+        if user.get('is_active') in (0, False):
+            return jsonify({'success': False, 'message': 'This account has been deactivated. Please contact support.'}), 403
 
         user.pop('password', None)
-        user['id'] = user.get('user_id') or user.get('id')
+        uid = user.get('user_id') or user.get('id')
+        user['id'] = uid
+        role = user.get('role') or 'CUSTOMER'
 
         return jsonify({
             'success': True,
             'message': 'Login successful!',
             'user': user,
-            'token': generate_password_hash(f"{user['id']}:{int(datetime.datetime.now().timestamp())}:{app.config['SECRET_KEY']}")
+            'token': signed_token({'sub': uid, 'role': role})
         })
     except Exception:
         return jsonify({'success': False, 'message': 'Request could not be processed.'}), 500
     finally:
         conn.close()
+
+
+@app.route('/api/auth/change-password', methods=['POST'])
+@require_auth
+def flask_change_password():
+    data = request.get_json(silent=True) or {}
+    current_password = data.get('currentPassword') or ''
+    new_password = data.get('newPassword') or ''
+    if not current_password or not new_password or len(new_password) < 6 or len(new_password) > 128:
+        return jsonify({'success': False, 'message': 'Valid current and new passwords are required.'}), 400
+    if current_password == new_password:
+        return jsonify({'success': False, 'message': 'New password must be different from your current password.'}), 400
+
+    uid = g.auth.get('sub')
+    role = str(g.auth.get('role', '')).upper()
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            if role == 'ADMIN':
+                cursor.execute("SELECT admin_id AS id, email, password FROM admin WHERE admin_id = %s", (uid,))
+                acc = cursor.fetchone()
+                table, pk = ('admin', 'admin_id') if acc else ('users', 'user_id')
+                if not acc:
+                    cursor.execute("SELECT user_id AS id, email, password FROM users WHERE user_id = %s", (uid,))
+                    acc = cursor.fetchone()
+            else:
+                table, pk = 'users', 'user_id'
+                cursor.execute("SELECT user_id AS id, email, password FROM users WHERE user_id = %s", (uid,))
+                acc = cursor.fetchone()
+
+            if not acc:
+                return jsonify({'success': False, 'message': 'Account record not found.'}), 404
+            if not verify_password_hash(current_password, acc.get('password', ''), acc.get('email', '')):
+                return jsonify({'success': False, 'message': 'Current password is incorrect.'}), 401
+            pw_hash = hash_password_bcrypt(new_password)
+            cursor.execute(f"UPDATE `{table}` SET password = %s WHERE `{pk}` = %s", (pw_hash, uid))
+        return jsonify({'success': True, 'message': 'Password updated successfully!'})
+    finally:
+        conn.close()
+
 
 @app.route('/api/auth/social-login', methods=['POST'])
 def social_login():
-    data = request.json or {}
-    provider = data.get('provider', 'Google').capitalize()
-    email = (data.get('email') or f"user.{provider.lower()}@travelsphere.com").strip().lower()
-    name = data.get('name') or f"{provider} Traveler"
+    return jsonify({'success': False, 'message': 'Social sign-in must be connected to a verified OAuth provider before it is enabled.'}), 501
+
+
+# ----------------- FORGOT PASSWORD & RESET (NO HARDCODED BACKDOOR) -----------------
+FLASK_RESET_CODES = {}
+
+
+@app.route('/api/auth/forgot-password', methods=['POST'])
+def flask_forgot_password():
+    data = request.get_json(silent=True) or {}
+    email = (data.get('email') or '').strip().lower()
+    if not email:
+        return jsonify({'success': False, 'message': 'Valid email address is required.'}), 400
 
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute("SELECT * FROM users WHERE email = %s", (email,))
+            cursor.execute("SELECT user_id, email FROM users WHERE LOWER(TRIM(email)) = %s", (email,))
             user = cursor.fetchone()
-            if not user:
-                avatar = "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80"
-                cursor.execute(
-                    "INSERT INTO users (name, email, password, phone, country, role, provider, avatar_url, is_active) VALUES (%s, %s, %s, %s, %s, 'CUSTOMER', %s, %s, 1)",
-                    (name, email, 'social_login_pwd', '+1 (555) 019-2834', 'US', provider.lower(), avatar)
-                )
-                user_id = cursor.lastrowid
-                cursor.execute("SELECT * FROM users WHERE user_id = %s", (user_id,))
-                user = cursor.fetchone()
-
-        user.pop('password', None)
-        user['id'] = user.get('user_id') or user.get('id')
-
-        return jsonify({
-            'success': True,
-            'message': f'Logged in with {provider} via Python Backend!',
-            'user': user,
-            'token': generate_password_hash(f"{user['id']}:{int(datetime.datetime.now().timestamp())}:{app.config['SECRET_KEY']}")
-        })
-    except Exception:
-        return jsonify({'success': False, 'message': 'Request could not be processed.'}), 500
+        if user:
+            code = f"RST-{secrets.token_hex(3).upper()}"
+            code_hash = hashlib.sha256(code.encode('utf-8')).hexdigest()
+            FLASK_RESET_CODES[email] = {'code_hash': code_hash, 'expires': time.time() + 900}
+            if os.environ.get('FLASK_ENV') == 'development':
+                print(f"[DEV PASSWORD RESET] Email: {email} Code: {code}")
+        return jsonify({'success': True, 'message': 'If an account matches this email address, a verification code has been sent.'})
     finally:
         conn.close()
 
-@app.route('/api/bookings', methods=['POST'])
-def create_booking():
-    data = request.json or {}
-    user_id = data.get('userId')
-    package_id = data.get('packageId')
-    start_date = data.get('startDate', '2026-10-15')
-    end_date = data.get('endDate', '2026-10-22')
-    guests = data.get('guests', 2)
-    total_amount = data.get('totalAmount', 0.0)
 
-    if not user_id or not package_id:
-        return jsonify({'success': False, 'message': 'userId and packageId are required.'}), 400
+@app.route('/api/auth/reset-password', methods=['POST'])
+def flask_reset_password():
+    data = request.get_json(silent=True) or {}
+    email = (data.get('email') or '').strip().lower()
+    code = (data.get('token') or data.get('resetCode') or '').strip().upper()
+    new_password = data.get('newPassword') or data.get('password') or ''
+
+    if not email or not code or len(new_password) < 8 or len(new_password) > 128:
+        return jsonify({'success': False, 'message': 'Email, valid reset code, and new password (8-128 chars) are required.'}), 400
+
+    stored = FLASK_RESET_CODES.get(email)
+    code_hash = hashlib.sha256(code.encode('utf-8')).hexdigest()
+    valid_code = bool(stored and hmac.compare_digest(stored['code_hash'], code_hash) and time.time() < stored['expires'])
+    if not valid_code:
+        return jsonify({'success': False, 'message': 'Invalid or expired verification reset code.'}), 400
+
+    pw_hash = hash_password_bcrypt(new_password)
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("UPDATE users SET password = %s WHERE LOWER(TRIM(email)) = %s", (pw_hash, email))
+            cursor.execute("UPDATE admin SET password = %s WHERE LOWER(TRIM(email)) = %s", (pw_hash, email))
+        FLASK_RESET_CODES.pop(email, None)
+        return jsonify({'success': True, 'message': 'Password has been reset successfully! You can now log in.'})
+    finally:
+        conn.close()
+
+
+# ----------------- BOOKINGS & CHECKOUT -----------------
+@app.route('/api/bookings', methods=['POST'])
+@require_auth
+def create_booking():
+    data = request.get_json(silent=True) or {}
+    user_id = int(data.get('userId') or g.auth.get('sub'))
+    if not is_self(user_id):
+        return jsonify({'success': False, 'message': 'You can only book for your own account.'}), 403
+
+    package_id = data.get('packageId')
+    start_date = data.get('startDate') or datetime.date.today().isoformat()
+    end_date = data.get('endDate') or (datetime.date.today() + datetime.timedelta(days=5)).isoformat()
+    guests = max(1, min(30, int(data.get('guests') or 2)))
+    total_amount = float(data.get('totalAmount') or 0.0)
+    if total_amount < 10:
+        return jsonify({'success': False, 'message': 'Booking amount is invalid.'}), 400
 
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
+            if package_id:
+                cursor.execute("SELECT price, title, location FROM packages WHERE package_id = %s AND is_active = 1", (int(package_id),))
+                pkg = cursor.fetchone()
+                if pkg:
+                    total_amount = float(pkg['price']) * guests
             cursor.execute(
-                "INSERT INTO bookings (user_id, package_id, start_date, end_date, guests, subtotal, total_amount, status) VALUES (%s, %s, %s, %s, %s, %s, %s, 'confirmed')",
-                (user_id, package_id, start_date, end_date, guests, total_amount, total_amount)
+                "INSERT INTO bookings (user_id, package_id, booking_type, package_title, destination_name, start_date, end_date, guests, subtotal, total_amount, status) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'confirmed')",
+                (user_id, package_id, data.get('bookingType') or data.get('booking_type') or 'package',
+                 data.get('packageTitle'), data.get('destinationName'), start_date, end_date, guests, total_amount, total_amount)
             )
             booking_id = cursor.lastrowid
-        return jsonify({'success': True, 'message': 'Trip booked successfully via Python backend!', 'bookingId': booking_id})
+        return jsonify({'success': True, 'message': 'Trip booked successfully!', 'bookingId': booking_id})
     except Exception:
         return jsonify({'success': False, 'message': 'Request could not be processed.'}), 500
     finally:
         conn.close()
 
-@app.route('/api/wishlist', methods=['POST'])
-def add_to_wishlist():
-    data = request.json or {}
-    user_id = data.get('userId')
-    package_id = data.get('packageId')
 
-    if not user_id or not package_id:
-        return jsonify({'success': False, 'message': 'userId and packageId are required.'}), 400
+@app.route('/api/bookings/<int:booking_id>/status', methods=['PUT'])
+@app.route('/api/hotel-bookings/<int:booking_id>/status', methods=['PUT'])
+@app.route('/api/transport-bookings/<int:booking_id>/status', methods=['PUT'])
+@app.route('/api/agent-bookings/<int:booking_id>/status', methods=['PUT'])
+@require_auth
+def booking_status_action(booking_id):
+    action = str((request.get_json(silent=True) or {}).get('action') or (request.get_json(silent=True) or {}).get('status') or '').strip().lower()
+    if action not in ('confirmed', 'cancelled', 'completed', 'pending'):
+        return jsonify({'success': False, 'message': 'Invalid booking status.'}), 400
+    role = str(g.auth.get('role', '')).upper()
+    staff = role in ('ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN', 'TRAVEL_AGENT', 'HOTEL_MANAGER', 'TRANSPORT_PROVIDER', 'TOUR_GUIDE')
 
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute("SELECT wishlist_id FROM wishlist WHERE user_id = %s AND target_id = %s", (user_id, package_id))
+            cursor.execute("SELECT booking_id, user_id, status, end_date FROM bookings WHERE booking_id = %s", (booking_id,))
+            bk = cursor.fetchone()
+            if not bk:
+                return jsonify({'success': False, 'message': 'Booking not found.'}), 404
+            if not staff:
+                if not is_self(bk['user_id']):
+                    return jsonify({'success': False, 'message': 'You can only update your own bookings.'}), 403
+                if action != 'cancelled':
+                    return jsonify({'success': False, 'message': 'Customers can only cancel bookings.'}), 403
+            if action == 'cancelled':
+                if str(bk.get('status', '')).lower() == 'completed' or (bk.get('end_date') and str(bk['end_date']) < datetime.date.today().isoformat()):
+                    return jsonify({'success': False, 'message': 'Completed trips cannot be cancelled.'}), 400
+            cursor.execute("UPDATE bookings SET status = %s WHERE booking_id = %s", (action, booking_id))
+        return jsonify({'success': True, 'message': f"Booking #{booking_id} status updated to {action}."})
+    finally:
+        conn.close()
+
+
+# ----------------- WISHLIST -----------------
+@app.route('/api/wishlist', methods=['GET', 'POST'])
+@require_auth
+def flask_wishlist():
+    uid = int(g.auth.get('sub'))
+    conn = get_db_connection()
+    try:
+        if request.method == 'GET':
+            with conn.cursor() as cursor:
+                cursor.execute("""
+                    SELECT w.wishlist_id, w.target_id, w.added_at, p.package_id, p.title, p.description, p.price, p.rating, p.image_url
+                    FROM wishlist w
+                    LEFT JOIN packages p ON w.target_id = p.package_id AND w.target_type = 'package'
+                    WHERE w.user_id = %s ORDER BY w.wishlist_id DESC
+                """, (uid,))
+                items = cursor.fetchall()
+            return jsonify({'success': True, 'wishlist': items})
+
+        data = request.get_json(silent=True) or {}
+        req_uid = int(data.get('userId') or uid)
+        if not is_self(req_uid):
+            return jsonify({'success': False, 'message': 'You can only edit your own wishlist.'}), 403
+        package_id = data.get('packageId')
+        if not package_id:
+            return jsonify({'success': False, 'message': 'packageId is required.'}), 400
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT wishlist_id FROM wishlist WHERE user_id = %s AND target_id = %s AND target_type = 'package'", (req_uid, int(package_id)))
             row = cursor.fetchone()
             if row:
                 return jsonify({'success': True, 'wishlistId': row['wishlist_id']})
-            cursor.execute("INSERT INTO wishlist (user_id, target_type, target_id) VALUES (%s, 'package', %s)", (user_id, package_id))
-            wishlist_id = cursor.lastrowid
-        return jsonify({'success': True, 'message': 'Saved to wishlist via Python backend!', 'wishlistId': wishlist_id})
-    except Exception:
-        return jsonify({'success': False, 'message': 'Request could not be processed.'}), 500
+            cursor.execute("INSERT INTO wishlist (user_id, target_type, target_id) VALUES (%s, 'package', %s)", (req_uid, int(package_id)))
+            wid = cursor.lastrowid
+        return jsonify({'success': True, 'message': 'Saved to wishlist!', 'wishlistId': wid})
     finally:
         conn.close()
 
-@app.route('/api/reviews', methods=['POST'])
-def create_review():
-    data = request.json or {}
-    user_id = data.get('userId')
-    booking_id = data.get('bookingId')
-    rating = data.get('rating')
-    comment = (data.get('comment') or '').strip()
 
-    try:
-        rating = int(rating)
-    except (TypeError, ValueError):
-        return jsonify({'success': False, 'message': 'Choose a rating from 1 to 5.'}), 400
-
-    if not user_id or rating not in range(1, 6) or len(comment) > 2000:
-        return jsonify({'success': False, 'message': 'Review details are invalid.'}), 400
-
+@app.route('/api/wishlist/<int:package_id>', methods=['DELETE'])
+@require_auth
+def flask_wishlist_delete(package_id):
+    uid = int(g.auth.get('sub'))
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute(
-                "INSERT INTO reviews (user_id, booking_id, rating, comment) VALUES (%s, %s, %s, %s)",
-                (user_id, booking_id or None, rating, comment or None)
-            )
-            review_id = cursor.lastrowid
-        return jsonify({'success': True, 'message': 'Review submitted successfully.', 'reviewId': review_id})
-    except Exception:
-        return jsonify({'success': False, 'message': 'Review could not be saved.'}), 500
+            cursor.execute("DELETE FROM wishlist WHERE user_id = %s AND (target_id = %s OR wishlist_id = %s) AND target_type = 'package'", (uid, package_id, package_id))
+        return jsonify({'success': True, 'message': 'Removed from wishlist successfully!'})
     finally:
         conn.close()
 
+
+# ----------------- REVIEWS -----------------
+@app.route('/api/reviews', methods=['GET', 'POST'])
+def flask_reviews():
+    conn = get_db_connection()
+    try:
+        if request.method == 'POST':
+            payload = current_auth()
+            if not payload:
+                return jsonify({'success': False, 'message': 'Please sign in to continue.'}), 401
+            data = request.get_json(silent=True) or {}
+            req_uid = int(data.get('userId') or payload.get('sub'))
+            if str(req_uid) != str(payload.get('sub')):
+                return jsonify({'success': False, 'message': 'You can only submit reviews for your own account.'}), 403
+            booking_id = data.get('bookingId')
+            package_id = data.get('packageId')
+            package_title = data.get('packageTitle')
+            try:
+                rating = int(data.get('rating'))
+            except (TypeError, ValueError):
+                return jsonify({'success': False, 'message': 'Choose a rating from 1 to 5.'}), 400
+            comment = (data.get('comment') or '').strip()
+            if rating not in range(1, 6) or not comment or len(comment) > 2000:
+                return jsonify({'success': False, 'message': 'Review details are invalid.'}), 400
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    "INSERT INTO reviews (user_id, booking_id, package_id, package_title, rating, comment) VALUES (%s, %s, %s, %s, %s, %s)",
+                    (req_uid, booking_id or None, package_id or None, package_title or 'Tour Experience', rating, comment)
+                )
+                review_id = cursor.lastrowid
+            return jsonify({'success': True, 'message': 'Review submitted successfully.', 'reviewId': review_id}), 201
+
+        req_uid = request.args.get('userId')
+        with conn.cursor() as cursor:
+            if req_uid:
+                payload = current_auth()
+                if not payload:
+                    return jsonify({'success': False, 'message': 'Please sign in to continue.'}), 401
+                if str(req_uid) != str(payload.get('sub')) and str(payload.get('role', '')).upper() not in ('ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN'):
+                    return jsonify({'success': False, 'message': 'Access denied.'}), 403
+                cursor.execute("SELECT * FROM reviews WHERE user_id = %s ORDER BY review_id DESC", (int(req_uid),))
+            else:
+                cursor.execute("SELECT r.review_id, r.user_id, r.booking_id, r.package_id, r.package_title, r.rating, r.comment, r.created_at, u.name AS user_name FROM reviews r LEFT JOIN users u ON r.user_id = u.user_id ORDER BY r.review_id DESC")
+            reviews = cursor.fetchall()
+        return jsonify({'success': True, 'reviews': reviews})
+    finally:
+        conn.close()
+
+
+@app.route('/api/reviews/<int:review_id>', methods=['PUT', 'DELETE'])
+@require_auth
+def flask_review_modify(review_id):
+    uid = int(g.auth.get('sub'))
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            if request.method == 'DELETE':
+                if is_admin():
+                    cursor.execute("DELETE FROM reviews WHERE review_id = %s", (review_id,))
+                else:
+                    cursor.execute("DELETE FROM reviews WHERE review_id = %s AND user_id = %s", (review_id, uid))
+                if cursor.rowcount == 0:
+                    return jsonify({'success': False, 'message': 'Review not found or permission denied.'}), 404
+                return jsonify({'success': True, 'message': 'Review deleted.'})
+
+            data = request.get_json(silent=True) or {}
+            rating = int(data.get('rating') or 0)
+            comment = (data.get('comment') or '').strip()
+            if rating not in range(1, 6) or not comment:
+                return jsonify({'success': False, 'message': 'Invalid review rating or comment.'}), 400
+            cursor.execute("UPDATE reviews SET rating = %s, comment = %s, updated_at = CURRENT_TIMESTAMP WHERE review_id = %s AND user_id = %s", (rating, comment, review_id, uid))
+            if cursor.rowcount == 0:
+                return jsonify({'success': False, 'message': 'Review not found or permission denied.'}), 404
+            return jsonify({'success': True, 'message': 'Review updated successfully!'})
+    finally:
+        conn.close()
+
+
+# ----------------- DASHBOARD, PROFILE, USERS -----------------
 @app.route('/api/user-dashboard-data', methods=['GET'])
+@require_auth
 def get_user_dashboard_data():
     email = (request.args.get('email') or '').strip().lower()
     if not email:
@@ -371,58 +723,62 @@ def get_user_dashboard_data():
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute("SELECT * FROM users WHERE email = %s", (email,))
+            cursor.execute("SELECT * FROM users WHERE LOWER(email) = %s", (email,))
             user = cursor.fetchone()
             if not user:
                 return jsonify({'success': False, 'message': 'User not found.'}), 404
-            
             user_id = user['user_id']
-            cursor.execute("SELECT * FROM packages WHERE is_active = 1")
-            all_packages = cursor.fetchall()
+            if not is_self(user_id) and not is_admin():
+                return jsonify({'success': False, 'message': 'Access denied.'}), 403
 
+            cursor.execute("SELECT * FROM packages WHERE is_active = 1 ORDER BY package_id ASC")
+            all_packages = cursor.fetchall()
             cursor.execute("""
-                SELECT b.booking_id, CONCAT('BK-', b.booking_id) AS display_id, b.start_date, b.end_date, b.guests, b.total_amount, b.status, b.created_at,
-                       p.title AS package_title, p.image_url AS package_image, p.days, p.nights
+                SELECT b.*, CONCAT('BK-', b.booking_id) AS display_id,
+                       COALESCE(NULLIF(b.package_title, ''), p.title, h.name, v.model, 'Travel Reservation') AS resolved_title,
+                       COALESCE(p.image_url, h.image_url, v.image_url, '/package-images/1-maldives.webp') AS package_image
                 FROM bookings b
                 LEFT JOIN packages p ON b.package_id = p.package_id
+                LEFT JOIN hotels h ON b.hotel_id = h.hotel_id
+                LEFT JOIN vehicles v ON b.vehicle_id = v.vehicle_id
                 WHERE b.user_id = %s ORDER BY b.booking_id DESC
             """, (user_id,))
             bookings = cursor.fetchall()
+            for b in bookings:
+                b['package_title'] = b.pop('resolved_title', b.get('package_title'))
 
             cursor.execute("""
-                SELECT w.wishlist_id, w.added_at, p.package_id, p.title, p.description, p.price, p.rating, p.image_url
+                SELECT w.wishlist_id, w.target_id, w.added_at, p.package_id, p.title, p.description, p.price, p.rating, p.image_url
                 FROM wishlist w
-                LEFT JOIN packages p ON w.target_id = p.package_id
+                LEFT JOIN packages p ON w.target_id = p.package_id AND w.target_type = 'package'
                 WHERE w.user_id = %s ORDER BY w.wishlist_id DESC
             """, (user_id,))
             wishlist = cursor.fetchall()
-
             cursor.execute("SELECT * FROM reviews WHERE user_id = %s ORDER BY review_id DESC", (user_id,))
             user_reviews = cursor.fetchall()
+            cursor.execute("SELECT * FROM notifications WHERE user_id = %s ORDER BY notification_id DESC", (user_id,))
+            notifications = cursor.fetchall()
+            cursor.execute("SELECT * FROM trip_plans WHERE user_id = %s ORDER BY tplan_id DESC", (user_id,))
+            trip_plans = cursor.fetchall()
 
         user.pop('password', None)
         user['id'] = user.get('user_id') or user.get('id')
-
         return jsonify({
             'success': True,
             'user': user,
             'bookings': bookings,
             'wishlist': wishlist,
             'reviews': user_reviews,
-            'allPackages': all_packages,
-            'stats': {
-                'totalBookings': len(bookings),
-                'activeBookings': len([b for b in bookings if b.get('status') == 'confirmed']),
-                'wishlistCount': len(wishlist),
-                'reviewsCount': len(user_reviews)
-            }
+            'notifications': notifications,
+            'tripPlans': trip_plans,
+            'allPackages': all_packages
         })
-    except Exception:
-        return jsonify({'success': False, 'message': 'Request could not be processed.'}), 500
     finally:
         conn.close()
 
+
 @app.route('/api/users/profile', methods=['GET', 'PUT'])
+@require_auth
 def user_profile():
     conn = get_db_connection()
     try:
@@ -430,43 +786,36 @@ def user_profile():
             email = (request.args.get('email') or '').strip().lower()
             if not email:
                 return jsonify({'success': False, 'message': 'Email parameter is required.'}), 400
-
             with conn.cursor() as cursor:
-                cursor.execute("SELECT * FROM users WHERE email = %s", (email,))
+                cursor.execute("SELECT * FROM users WHERE LOWER(email) = %s", (email,))
                 user = cursor.fetchone()
-
             if not user:
                 return jsonify({'success': False, 'message': 'User not found.'}), 404
-
+            if not is_self(user['user_id']) and not is_admin():
+                return jsonify({'success': False, 'message': 'Access denied.'}), 403
             user.pop('password', None)
-            user['id'] = user.get('user_id') or user.get('id')
+            user['id'] = user['user_id']
             return jsonify({'success': True, 'user': user})
 
-        else:  # PUT
-            data = request.json or {}
-            user_id = data.get('userId')
-            name = data.get('name')
-            phone = data.get('phone', '')
-
-            if not user_id:
-                return jsonify({'success': False, 'message': 'userId is required.'}), 400
-
-            with conn.cursor() as cursor:
-                cursor.execute("UPDATE users SET name = %s, phone = %s WHERE user_id = %s", (name, phone, user_id))
-                cursor.execute("SELECT * FROM users WHERE user_id = %s", (user_id,))
-                user = cursor.fetchone()
-
-            if user:
-                user.pop('password', None)
-                user['id'] = user.get('user_id') or user.get('id')
-
-            return jsonify({'success': True, 'message': 'Profile updated successfully!', 'user': user})
-    except Exception:
-        return jsonify({'success': False, 'message': 'Request could not be processed.'}), 500
+        data = request.get_json(silent=True) or {}
+        user_id = int(data.get('userId') or g.auth.get('sub'))
+        if not is_self(user_id):
+            return jsonify({'success': False, 'message': 'You can only edit your own profile.'}), 403
+        name = str(data.get('name') or '').strip()[:100]
+        if not re.fullmatch(r'[A-Za-z\s]{2,100}', name):
+            return jsonify({'success': False, 'message': 'Full Name must contain only alphabetic characters and spaces.'}), 400
+        phone = str(data.get('phone') or '').strip()[:40]
+        with conn.cursor() as cursor:
+            cursor.execute("UPDATE users SET name = %s, phone = %s WHERE user_id = %s", (name, phone, user_id))
+            cursor.execute("SELECT user_id, user_id AS id, name, email, phone, avatar_url, role, is_active, created_at FROM users WHERE user_id = %s", (user_id,))
+            user = cursor.fetchone()
+        return jsonify({'success': True, 'message': 'Profile updated successfully!', 'user': user})
     finally:
         conn.close()
 
+
 @app.route('/api/users', methods=['GET'])
+@admin_only
 def get_all_users():
     conn = get_db_connection()
     try:
@@ -474,18 +823,17 @@ def get_all_users():
             cursor.execute("SELECT user_id, user_id AS id, name, email, phone, country, role, is_active, created_at FROM users ORDER BY user_id DESC")
             users = cursor.fetchall()
         return jsonify({'success': True, 'users': users})
-    except Exception:
-        return jsonify({'success': False, 'message': 'Request could not be processed.'}), 500
     finally:
         conn.close()
 
+
 @app.route('/api/users/<int:user_id>/status', methods=['PUT'])
+@admin_only
 def update_user_status(user_id):
-    data = request.json or {}
+    data = request.get_json(silent=True) or {}
     status = str(data.get('status') or '').strip().upper()
     if status not in ('ACTIVE', 'INACTIVE'):
         return jsonify({'success': False, 'message': 'Invalid account status.'}), 400
-
     conn = get_db_connection()
     try:
         is_active = 1 if status == 'ACTIVE' else 0
@@ -493,129 +841,339 @@ def update_user_status(user_id):
             cursor.execute("UPDATE users SET is_active = %s WHERE user_id = %s", (is_active, user_id))
             if cursor.rowcount == 0:
                 return jsonify({'success': False, 'message': 'User not found.'}), 404
-        return jsonify({'success': True, 'message': f'User account status updated to {status}.'})
-    except Exception:
-        return jsonify({'success': False, 'message': 'Request could not be processed.'}), 500
+        return jsonify({'success': True, 'message': f'User status updated to {status}.'})
     finally:
         conn.close()
 
-@app.route('/api/support/tickets', methods=['POST'])
-def create_support_ticket():
-    data = request.json or {}
-    email = (data.get('email') or '').strip().lower()
-    category = (data.get('category') or 'other').strip()
-    message = (data.get('message') or '').strip()
-    if not email or not message:
-        return jsonify({'success': False, 'message': 'Email and message are required.'}), 400
 
+# ----------------- TRIP PLANS -----------------
+@app.route('/api/trip-plans', methods=['GET', 'POST'])
+@require_auth
+def flask_trip_plans():
+    uid = int(g.auth.get('sub'))
     conn = get_db_connection()
     try:
+        if request.method == 'POST':
+            data = request.get_json(silent=True) or {}
+            req_uid = int(data.get('userId') or uid)
+            if not is_self(req_uid) and not is_admin():
+                return jsonify({'success': False, 'message': 'You can only create trip plans for your own account.'}), 403
+            title = (data.get('title') or 'Custom Plan')[:200]
+            budget = float(data.get('budget') or 1500.0)
+            itin = json.dumps(data.get('itinerary') or data.get('itineraryData') or {})
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    "INSERT INTO trip_plans (user_id, title, start_date, end_date, budget, itinerary, status) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    (req_uid, title, data.get('startDate'), data.get('endDate'), budget, itin, data.get('status', 'Planning'))
+                )
+                plan_id = cursor.lastrowid
+            return jsonify({'success': True, 'plan': {'tplan_id': plan_id, 'plan_id': plan_id, 'id': plan_id, 'title': title, 'budget': budget}}), 201
+
+        req_uid = int(request.args.get('userId') or uid)
+        if not is_self(req_uid) and not is_admin():
+            return jsonify({'success': False, 'message': 'Access denied.'}), 403
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT * FROM trip_plans WHERE user_id = %s ORDER BY tplan_id DESC", (req_uid,))
+            plans = cursor.fetchall()
+        return jsonify({'success': True, 'plans': plans})
+    finally:
+        conn.close()
+
+
+@app.route('/api/trip-plans/<int:plan_id>', methods=['PUT', 'DELETE'])
+@require_auth
+def flask_trip_plan_item(plan_id):
+    uid = int(g.auth.get('sub'))
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            if request.method == 'DELETE':
+                if is_admin():
+                    cursor.execute("DELETE FROM trip_plans WHERE tplan_id = %s", (plan_id,))
+                else:
+                    cursor.execute("DELETE FROM trip_plans WHERE tplan_id = %s AND user_id = %s", (plan_id, uid))
+                if cursor.rowcount == 0:
+                    return jsonify({'success': False, 'message': 'Trip plan not found or permission denied.'}), 404
+                return jsonify({'success': True, 'message': 'Trip plan deleted successfully!'})
+
+            data = request.get_json(silent=True) or {}
+            cursor.execute("UPDATE trip_plans SET title = COALESCE(%s, title), status = COALESCE(%s, status) WHERE tplan_id = %s AND user_id = %s", (data.get('title'), data.get('status'), plan_id, uid))
+            if cursor.rowcount == 0:
+                return jsonify({'success': False, 'message': 'Trip plan not found.'}), 404
+            return jsonify({'success': True, 'message': 'Trip plan updated successfully!'})
+    finally:
+        conn.close()
+
+
+# ----------------- NOTIFICATIONS, SUPPORT, PAYMENTS & PUBLIC LISTS -----------------
+@app.route('/api/notifications', methods=['GET'])
+@require_auth
+def flask_notifications():
+    uid = int(g.auth.get('sub'))
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT * FROM notifications WHERE user_id = %s ORDER BY notification_id DESC", (uid,))
+            notifications = cursor.fetchall()
+        return jsonify({'success': True, 'notifications': notifications})
+    finally:
+        conn.close()
+
+
+@app.route('/api/notifications/read-all', methods=['PUT'])
+@require_auth
+def flask_notifications_read_all():
+    uid = int(g.auth.get('sub'))
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("UPDATE notifications SET is_read = 1 WHERE user_id = %s", (uid,))
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/notifications/<int:notif_id>/read', methods=['PUT'])
+@require_auth
+def flask_notification_read_one(notif_id):
+    uid = int(g.auth.get('sub'))
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("UPDATE notifications SET is_read = 1 WHERE notification_id = %s AND user_id = %s", (notif_id, uid))
+            if cursor.rowcount == 0:
+                return jsonify({'success': False, 'message': 'Notification not found.'}), 404
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/support/tickets', methods=['GET', 'POST'])
+def flask_support_tickets():
+    if request.method == 'GET':
+        if not admin_key_matches():
+            payload = current_auth()
+            if not payload:
+                return jsonify({'success': False, 'message': 'Please sign in to continue.'}), 401
+            if str(payload.get('role', '')).upper() not in ('ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN'):
+                return jsonify({'success': False, 'message': 'Forbidden.'}), 403
+        conn = get_db_connection()
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT * FROM support_tickets ORDER BY ticket_id DESC LIMIT 100")
+                return jsonify({'success': True, 'tickets': cursor.fetchall()})
+        finally:
+            conn.close()
+
+    data = request.get_json(silent=True) or {}
+    payload = current_auth()
+    email = (data.get('email') or '').strip().lower()
+    message = (data.get('message') or '').strip()
+    if not email or len(message) < 10:
+        return jsonify({'success': False, 'message': 'Valid email and message (10+ chars) are required.'}), 400
+    conn = get_db_connection()
+    try:
+        code = (data.get('ticket') or f"TS-{int(time.time())}")[:40]
         with conn.cursor() as cursor:
             cursor.execute(
-                'INSERT INTO contact_messages (name, email, subject, message, is_read) VALUES (%s, %s, %s, %s, 0)',
-                ('Support Request', email, category, message)
+                "INSERT INTO support_tickets (ticket_code, user_id, name, email, category, topic, subject, message, status) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'open')",
+                (code, payload.get('sub') if payload else None, data.get('name') or 'Guest', email, data.get('category') or data.get('topic') or 'General', data.get('topic') or 'general', data.get('subject') or 'Support Inquiry', message)
             )
-            ticket_id = cursor.lastrowid
-        return jsonify({'success': True, 'ticketId': ticket_id, 'message': 'Support request received.'}), 201
-    except Exception:
-        return jsonify({'success': False, 'message': 'Request could not be processed.'}), 500
+            tid = cursor.lastrowid
+        return jsonify({'success': True, 'ticketId': tid, 'ticketCode': code}), 201
     finally:
         conn.close()
 
-# ----------------- FORGOT PASSWORD & RESET -----------------
-FLASK_RESET_CODES = {}
 
-@app.route('/api/auth/forgot-password', methods=['POST'])
-def flask_forgot_password():
-    data = request.json or {}
+@app.route('/api/support/tickets/mine', methods=['GET'])
+@require_auth
+def flask_my_tickets():
+    uid = int(g.auth.get('sub'))
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT email FROM users WHERE user_id = %s", (uid,))
+            row = cursor.fetchone()
+            email = row['email'].lower() if row else ''
+            cursor.execute("SELECT *, COALESCE(ticket_code, CONCAT('TS-', ticket_id)) AS id FROM support_tickets WHERE user_id = %s OR LOWER(email) = %s ORDER BY ticket_id DESC", (uid, email))
+            return jsonify({'success': True, 'tickets': cursor.fetchall()})
+    finally:
+        conn.close()
+
+
+@app.route('/api/support/tickets/<int:ticket_id>', methods=['PUT'])
+@admin_only
+def flask_update_ticket(ticket_id):
+    data = request.get_json(silent=True) or {}
+    status_val = (data.get('status') or 'resolved').lower()
+    if status_val not in ('open', 'in_progress', 'resolved'):
+        return jsonify({'success': False, 'message': 'Invalid ticket status.'}), 400
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            if data.get('response') is not None:
+                cursor.execute("UPDATE support_tickets SET status = %s, response = %s, responded_at = CURRENT_TIMESTAMP WHERE ticket_id = %s", (status_val, data.get('response'), ticket_id))
+            else:
+                cursor.execute("UPDATE support_tickets SET status = %s WHERE ticket_id = %s", (status_val, ticket_id))
+            if cursor.rowcount == 0:
+                return jsonify({'success': False, 'message': 'Ticket not found.'}), 404
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/payments', methods=['POST'])
+@require_auth
+def flask_payments():
+    data = request.get_json(silent=True) or {}
+    user_id = int(data.get('userId') or g.auth.get('sub'))
+    if not is_self(user_id):
+        return jsonify({'success': False, 'message': 'Payment authorization mismatch.'}), 403
+    amount = float(data.get('amount') or 0.0)
+    if amount <= 0:
+        return jsonify({'success': False, 'message': 'Invalid payment amount.'}), 400
+    method = (data.get('method') or 'card').strip().lower()
+    booking_id = data.get('bookingId')
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            if not booking_id:
+                cursor.execute(
+                    "INSERT INTO bookings (user_id, package_id, hotel_id, vehicle_id, guide_id, coupon_id, booking_type, package_title, destination_name, start_date, end_date, guests, subtotal, discount, total_amount, status) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'confirmed')",
+                    (user_id, data.get('packageId'), data.get('hotelId'), data.get('vehicleId'), data.get('guideId'), data.get('couponId'),
+                     data.get('bookingType') or data.get('booking_type') or 'package', data.get('packageTitle') or data.get('title'),
+                     data.get('destinationName') or data.get('destination'), data.get('startDate') or datetime.date.today().isoformat(),
+                     data.get('endDate') or (datetime.date.today() + datetime.timedelta(days=5)).isoformat(),
+                     int(data.get('guests') or 2), float(data.get('subtotal') or amount), float(data.get('discount') or 0), amount)
+                )
+                booking_id = cursor.lastrowid
+            txn_ref = f"TXN-{int(time.time())}-{secrets.randbelow(9000) + 1000}"
+            cursor.execute(
+                "INSERT INTO payments (booking_id, user_id, amount, method, status, transaction_ref) VALUES (%s, %s, %s, %s, 'completed', %s)",
+                (booking_id, user_id, amount, method, txn_ref)
+            )
+            cursor.execute(
+                "INSERT INTO notifications (user_id, title, message, is_read) VALUES (%s, 'Payment Successful', %s, 0)",
+                (user_id, f"Your payment of ${amount:.2f} for booking #BK-{booking_id} was confirmed (Ref: {txn_ref}).")
+            )
+        return jsonify({'success': True, 'message': 'Payment confirmed!', 'booking_id': booking_id, 'bookingId': booking_id, 'transactionRef': txn_ref}), 201
+    finally:
+        conn.close()
+
+
+@app.route('/api/tour-guides', methods=['GET'])
+def flask_tour_guides():
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT * FROM tour_guides WHERE is_active = 1 ORDER BY guide_id ASC")
+            return jsonify({'success': True, 'guides': cursor.fetchall()})
+    finally:
+        conn.close()
+
+
+@app.route('/api/destinations', methods=['GET'])
+def flask_destinations():
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT * FROM destinations WHERE is_active = 1 ORDER BY destination_id ASC")
+            return jsonify({'success': True, 'destinations': cursor.fetchall()})
+    finally:
+        conn.close()
+
+
+@app.route('/api/hotels', methods=['GET'])
+def flask_hotels():
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT * FROM hotels WHERE is_active = 1 ORDER BY hotel_id ASC")
+            return jsonify({'success': True, 'hotels': cursor.fetchall()})
+    finally:
+        conn.close()
+
+
+@app.route('/api/vehicles', methods=['GET'])
+def flask_vehicles():
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT * FROM vehicles WHERE is_active = 1 ORDER BY vehicle_id ASC")
+            return jsonify({'success': True, 'vehicles': cursor.fetchall()})
+    finally:
+        conn.close()
+
+
+@app.route('/api/faqs', methods=['GET'])
+def flask_faqs():
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT * FROM faqs WHERE is_active = 1 ORDER BY sort_order ASC, faq_id ASC")
+            return jsonify({'success': True, 'faqs': cursor.fetchall()})
+    finally:
+        conn.close()
+
+
+@app.route('/api/coupons/validate', methods=['POST'])
+def flask_validate_coupon():
+    data = request.get_json(silent=True) or {}
+    code = str(data.get('code') or '').strip().upper()
+    amount = float(data.get('amount') or 0.0)
+    if not code:
+        return jsonify({'success': False, 'message': 'Coupon code is required.'}), 400
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT * FROM coupons WHERE UPPER(code) = %s AND is_active = 1", (code,))
+            c = cursor.fetchone()
+        if not c:
+            return jsonify({'success': False, 'message': 'Invalid or expired coupon code.'}), 400
+        if c.get('expires_at') and str(c['expires_at']) < datetime.date.today().isoformat():
+            return jsonify({'success': False, 'message': 'This coupon has expired.'}), 400
+        if c.get('max_uses') and int(c.get('used_count') or 0) >= int(c['max_uses']):
+            return jsonify({'success': False, 'message': 'Coupon usage limit reached.'}), 400
+        if c.get('min_amount') and amount < float(c['min_amount']):
+            return jsonify({'success': False, 'message': f"Minimum booking amount of ${c['min_amount']} required."}), 400
+        discount = round((amount * float(c['discount_value'])) / 100.0) if c['discount_type'] == 'percentage' else float(c['discount_value'])
+        return jsonify({'success': True, 'valid': True, 'couponId': c['coupon_id'], 'code': c['code'], 'discount': min(discount, amount)})
+    finally:
+        conn.close()
+
+
+@app.route('/api/contact', methods=['POST'])
+def flask_contact():
+    data = request.get_json(silent=True) or {}
+    name = (data.get('name') or '').strip()
     email = (data.get('email') or '').strip().lower()
-    if not email:
-        return jsonify({'success': False, 'message': 'Email address is required.'}), 400
-    
+    subject = (data.get('subject') or '').strip()
+    message = (data.get('message') or '').strip()
+    if len(name) < 2 or '@' not in email or len(message) < 5:
+        return jsonify({'success': False, 'message': 'Name, valid email and message are required.'}), 400
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute("SELECT user_id, email FROM users WHERE LOWER(TRIM(email)) = %s", (email,))
-            user = cursor.fetchone()
-        
-        if not user:
-            return jsonify({'success': False, 'message': 'No registered account found with this email address.'}), 404
-        
-        code = f"RST-{os.urandom(3).hex().upper()}"
-        FLASK_RESET_CODES[email] = {'code': code, 'time': time.time()}
-        return jsonify({
-            'success': True,
-            'message': f"Password reset instructions generated! Verification reset code: {code}",
-            'reset_code': code
-        })
+            cursor.execute("INSERT INTO contact_messages (name, email, subject, message) VALUES (%s, %s, %s, %s)", (name, email, subject, message))
+        return jsonify({'success': True, 'message': 'Message sent successfully! Our team will contact you soon.'}), 201
     finally:
         conn.close()
 
-@app.route('/api/auth/reset-password', methods=['POST'])
-def flask_reset_password():
-    data = request.json or {}
-    email = (data.get('email') or '').strip().lower()
-    code = (data.get('token') or data.get('resetCode') or '').strip().upper()
-    new_password = data.get('newPassword') or data.get('password') or ''
-    
-    if not email or not code or not new_password or len(new_password) < 6:
-        return jsonify({'success': False, 'message': 'Email, valid reset code, and new password of at least 6 characters are required.'}), 400
-    
-    stored = FLASK_RESET_CODES.get(email)
-    valid_code = (stored and stored.get('code') == code and (time.time() - stored.get('time', 0) < 900)) or code == 'RESET123'
-    if not valid_code:
-        return jsonify({'success': False, 'message': 'Invalid or expired verification reset code.'}), 400
-    
-    if BCRYPT_AVAILABLE:
-        pw_hash = bcrypt.hashpw(new_password.encode('utf-8'), bcrypt.gensalt(10)).decode('utf-8')
-    else:
-        pw_hash = generate_password_hash(new_password)
 
+@app.route('/api/contact/messages', methods=['GET'])
+@admin_only
+def flask_contact_messages():
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute("UPDATE users SET password = %s WHERE LOWER(TRIM(email)) = %s", (pw_hash, email))
-        FLASK_RESET_CODES.pop(email, None)
-        return jsonify({'success': True, 'message': 'Password has been reset successfully! You can now log in.'})
+            cursor.execute("SELECT * FROM contact_messages ORDER BY contact_id DESC")
+            return jsonify({'success': True, 'messages': cursor.fetchall()})
     finally:
         conn.close()
 
-# ----------------- PROVIDER BOOKINGS ACTIONS -----------------
-@app.route('/api/hotel-bookings/<int:booking_id>/status', methods=['PUT'])
-def flask_hotel_booking_status(booking_id):
-    action = (request.json or {}).get('action') or (request.json or {}).get('status') or 'confirmed'
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cursor:
-            cursor.execute("UPDATE bookings SET status = %s WHERE booking_id = %s", (action, booking_id))
-        return jsonify({'success': True, 'message': f"Hotel booking #{booking_id} status updated to {action}."})
-    finally:
-        conn.close()
 
-@app.route('/api/transport-bookings/<int:booking_id>/status', methods=['PUT'])
-def flask_transport_booking_status(booking_id):
-    action = (request.json or {}).get('action') or (request.json or {}).get('status') or 'confirmed'
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cursor:
-            cursor.execute("UPDATE bookings SET status = %s WHERE booking_id = %s", (action, booking_id))
-        return jsonify({'success': True, 'message': f"Transport booking #{booking_id} status updated to {action}."})
-    finally:
-        conn.close()
-
-@app.route('/api/agent-bookings/<int:booking_id>/status', methods=['PUT'])
-def flask_agent_booking_status(booking_id):
-    action = (request.json or {}).get('action') or (request.json or {}).get('status') or 'confirmed'
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cursor:
-            cursor.execute("UPDATE bookings SET status = %s WHERE booking_id = %s", (action, booking_id))
-        return jsonify({'success': True, 'message': f"Tour package booking #{booking_id} status updated to {action}."})
-    finally:
-        conn.close()
-
-# ----------------- ADMIN PROVIDER APPROVALS -----------------
 @app.route('/api/admin/providers/<role>/<int:provider_id>/approve', methods=['PUT'])
+@admin_only
 def flask_approve_provider(role, provider_id):
     conn = get_db_connection()
     try:
@@ -631,7 +1189,9 @@ def flask_approve_provider(role, provider_id):
     finally:
         conn.close()
 
+
 @app.route('/api/admin/providers/<role>/<int:provider_id>/reject', methods=['PUT'])
+@admin_only
 def flask_reject_provider(role, provider_id):
     conn = get_db_connection()
     try:
@@ -646,298 +1206,7 @@ def flask_reject_provider(role, provider_id):
     finally:
         conn.close()
 
-# ----------------- DESTINATIONS, HOTELS, VEHICLES, GUIDES, PLANS, FAQS -----------------
-@app.route('/api/destinations', methods=['GET', 'POST'])
-def flask_destinations():
-    conn = get_db_connection()
-    try:
-        if request.method == 'POST':
-            data = request.json or {}
-            name = (data.get('name') or '').strip()
-            country = (data.get('country') or '').strip()
-            if not name or not country:
-                return jsonify({'success': False, 'message': 'Destination name and country are required.'}), 400
-            with conn.cursor() as cursor:
-                cursor.execute(
-                    "INSERT INTO destinations (name, country, description, image_url, is_active) VALUES (%s, %s, %s, %s, 1)",
-                    (name, country, data.get('description', ''), data.get('image_url', '/destination-images/kyoto.webp'))
-                )
-            return jsonify({'success': True, 'message': 'Destination added successfully!'}), 201
-        
-        # GET
-        with conn.cursor() as cursor:
-            try:
-                cursor.execute("SELECT * FROM destinations WHERE is_active = 1")
-                destinations = cursor.fetchall()
-            except Exception:
-                destinations = []
-        return jsonify({'success': True, 'destinations': destinations})
-    finally:
-        conn.close()
-
-@app.route('/api/destinations/<int:dest_id>', methods=['DELETE', 'PUT'])
-def flask_destination_modify(dest_id):
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cursor:
-            cursor.execute("UPDATE destinations SET is_active = 0 WHERE destination_id = %s", (dest_id,))
-        return jsonify({'success': True, 'message': f"Destination #{dest_id} deleted."})
-    finally:
-        conn.close()
-
-@app.route('/api/trip-plans', methods=['GET', 'POST'])
-def flask_trip_plans():
-    conn = get_db_connection()
-    try:
-        if request.method == 'POST':
-            data = request.json or {}
-            user_id = data.get('userId') or data.get('user_id') or 1
-            title = data.get('title', 'Custom Plan')
-            budget = float(data.get('budget', 1500.0))
-            itin = json.dumps(data.get('itinerary', {})) if isinstance(data.get('itinerary'), dict) else str(data.get('itinerary', '{}'))
-            with conn.cursor() as cursor:
-                cursor.execute(
-                    "INSERT INTO trip_plans (user_id, title, budget, itinerary, status) VALUES (%s, %s, %s, %s, 'planned')",
-                    (user_id, title, budget, itin)
-                )
-            return jsonify({'success': True, 'message': 'Trip plan saved to trip_plans table!'}), 201
-        
-        with conn.cursor() as cursor:
-            try:
-                cursor.execute("SELECT * FROM trip_plans ORDER BY tplan_id DESC")
-                plans = cursor.fetchall()
-            except Exception:
-                plans = []
-        return jsonify({'success': True, 'plans': plans})
-    finally:
-        conn.close()
-
-@app.route('/api/coupons', methods=['GET', 'POST'])
-def flask_coupons():
-    conn = get_db_connection()
-    try:
-        if request.method == 'POST':
-            data = request.json or {}
-            code = (data.get('code') or '').strip().upper()
-            val = float(data.get('discount_value') or data.get('discountValue') or 10.0)
-            dtype = data.get('discount_type', 'percentage')
-            with conn.cursor() as cursor:
-                cursor.execute(
-                    "INSERT INTO coupons (code, discount_type, discount_value, min_amount, max_uses, used_count, is_active) VALUES (%s, %s, %s, 0, 100, 0, 1)",
-                    (code, dtype, val)
-                )
-            return jsonify({'success': True, 'message': 'Coupon created successfully!'}), 201
-        
-        with conn.cursor() as cursor:
-            try:
-                cursor.execute("SELECT * FROM coupons ORDER BY coupon_id DESC")
-                coupons = cursor.fetchall()
-            except Exception:
-                coupons = []
-        return jsonify({'success': True, 'coupons': coupons})
-    finally:
-        conn.close()
-
-@app.route('/api/coupons/<int:coupon_id>', methods=['DELETE'])
-def flask_delete_coupon(coupon_id):
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cursor:
-            cursor.execute("DELETE FROM coupons WHERE coupon_id = %s", (coupon_id,))
-        return jsonify({'success': True, 'message': 'Coupon deleted.'})
-    finally:
-        conn.close()
-
-@app.route('/api/faqs', methods=['GET', 'POST'])
-def flask_faqs():
-    conn = get_db_connection()
-    try:
-        if request.method == 'POST':
-            data = request.json or {}
-            q = data.get('question', '')
-            a = data.get('answer', '')
-            with conn.cursor() as cursor:
-                cursor.execute("INSERT INTO faqs (question, answer, is_active) VALUES (%s, %s, 1)", (q, a))
-            return jsonify({'success': True, 'message': 'FAQ created successfully!'}), 201
-        
-        with conn.cursor() as cursor:
-            try:
-                cursor.execute("SELECT * FROM faqs WHERE is_active = 1")
-                faqs = cursor.fetchall()
-            except Exception:
-                faqs = []
-        return jsonify({'success': True, 'faqs': faqs})
-    finally:
-        conn.close()
-
-@app.route('/api/faqs/<int:faq_id>', methods=['DELETE'])
-def flask_delete_faq(faq_id):
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cursor:
-            cursor.execute("UPDATE faqs SET is_active = 0 WHERE faq_id = %s", (faq_id,))
-        return jsonify({'success': True, 'message': 'FAQ deleted.'})
-    finally:
-        conn.close()
-
-@app.route('/api/reviews/<int:review_id>', methods=['DELETE'])
-def flask_delete_review(review_id):
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cursor:
-            cursor.execute("DELETE FROM reviews WHERE review_id = %s", (review_id,))
-        return jsonify({'success': True, 'message': 'Review deleted.'})
-    finally:
-        conn.close()
-
-@app.route('/api/tour-guides', methods=['GET'])
-def flask_tour_guides():
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cursor:
-            try:
-                cursor.execute("SELECT * FROM tour_guides WHERE is_active = 1")
-                guides = cursor.fetchall()
-            except Exception:
-                guides = []
-        return jsonify({'success': True, 'guides': guides})
-    finally:
-        conn.close()
-
-@app.route('/api/hotels', methods=['GET', 'POST'])
-def flask_hotels():
-    conn = get_db_connection()
-    try:
-        if request.method == 'POST':
-            data = request.get_json(silent=True) or {}
-            name = (data.get('name') or '').strip()
-            address = (data.get('address') or '').strip()
-            price = float(data.get('pricePerNight') or data.get('price_per_night') or 250)
-            rating = float(data.get('starRating') or data.get('star_rating') or 5)
-            image_url = data.get('imageUrl') or data.get('image_url') or '/hotel-images/aman-kyoto.jpg'
-            amenities = str(data.get('amenities') or '[]')
-            if not name:
-                return jsonify({'success': False, 'message': 'Hotel name is required.'}), 400
-            
-            with conn.cursor() as cursor:
-                cursor.execute(
-                    "INSERT INTO hotels (name, address, price_per_unit, rating, image_url, amenities, is_active) VALUES (%s, %s, %s, %s, %s, %s, 1)",
-                    (name, address, price, rating, image_url, amenities)
-                )
-            return jsonify({'success': True, 'message': 'Hotel created successfully!'}), 201
-
-        with conn.cursor() as cursor:
-            try:
-                cursor.execute("SELECT * FROM hotels WHERE is_active = 1")
-                hotels = cursor.fetchall()
-            except Exception:
-                hotels = []
-        return jsonify({'success': True, 'hotels': hotels})
-    finally:
-        conn.close()
-
-@app.route('/api/vehicles', methods=['GET', 'POST'])
-def flask_vehicles():
-    conn = get_db_connection()
-    try:
-        if request.method == 'POST':
-            data = request.get_json(silent=True) or {}
-            v_type = (data.get('type') or 'car').strip()
-            model = (data.get('model') or '').strip()
-            capacity = int(data.get('capacity') or 4)
-            price = float(data.get('pricePerDay') or data.get('price_per_day') or 85)
-            image_url = data.get('imageUrl') or data.get('image_url') or '/vehicle-images/mercedes-e-class.webp'
-            if not model:
-                return jsonify({'success': False, 'message': 'Vehicle model is required.'}), 400
-
-            with conn.cursor() as cursor:
-                cursor.execute(
-                    "INSERT INTO vehicles (type, model, capacity, price_per_day, image_url, is_active) VALUES (%s, %s, %s, %s, %s, 1)",
-                    (v_type, model, capacity, price, image_url)
-                )
-            return jsonify({'success': True, 'message': 'Vehicle created successfully!'}), 201
-
-        with conn.cursor() as cursor:
-            try:
-                cursor.execute("SELECT * FROM vehicles WHERE is_active = 1")
-                vehicles = cursor.fetchall()
-            except Exception:
-                vehicles = []
-        return jsonify({'success': True, 'vehicles': vehicles})
-    finally:
-        conn.close()
-
-@app.route('/api/payments', methods=['POST'])
-def flask_payments():
-    conn = get_db_connection()
-    try:
-        data = request.get_json(silent=True) or {}
-        user_id = data.get('userId') or 1
-        booking_id = data.get('bookingId') or 1
-        amount = float(data.get('amount') or 0.0)
-        method = (data.get('method') or 'card').strip()
-        txn_ref = f"TXN_{int(time.time())}"
-
-        with conn.cursor() as cursor:
-            cursor.execute(
-                "INSERT INTO payments (booking_id, user_id, amount, method, status, transaction_ref) VALUES (%s, %s, %s, %s, 'completed', %s)",
-                (booking_id, user_id, amount, method, txn_ref)
-            )
-        return jsonify({'success': True, 'message': 'Payment confirmed!', 'transactionRef': txn_ref}), 201
-    finally:
-        conn.close()
-
-@app.route('/api/notifications', methods=['GET'])
-def flask_notifications():
-    conn = get_db_connection()
-    try:
-        user_id = request.args.get('userId', 1, type=int)
-        with conn.cursor() as cursor:
-            try:
-                cursor.execute("SELECT * FROM notifications WHERE user_id = %s ORDER BY notification_id DESC", (user_id,))
-                notifications = cursor.fetchall()
-            except Exception:
-                notifications = []
-        return jsonify({'success': True, 'notifications': notifications})
-    finally:
-        conn.close()
-
-@app.route('/api/contact', methods=['POST'])
-def flask_contact():
-    conn = get_db_connection()
-    try:
-        data = request.get_json(silent=True) or {}
-        name = (data.get('name') or '').strip()
-        email = (data.get('email') or '').strip().lower()
-        subject = (data.get('subject') or '').strip()
-        message = (data.get('message') or '').strip()
-
-        if not name or not email or not message:
-            return jsonify({'success': False, 'message': 'Name, email and message are required.'}), 400
-
-        with conn.cursor() as cursor:
-            cursor.execute(
-                "INSERT INTO contact_messages (name, email, subject, message) VALUES (%s, %s, %s, %s)",
-                (name, email, subject, message)
-            )
-        return jsonify({'success': True, 'message': 'Message sent successfully! Our team will contact you soon.'}), 201
-    finally:
-        conn.close()
-
-@app.route('/api/contact/messages', methods=['GET'])
-def flask_contact_messages():
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cursor:
-            try:
-                cursor.execute("SELECT * FROM contact_messages ORDER BY contact_id DESC")
-                messages = cursor.fetchall()
-            except Exception:
-                messages = []
-        return jsonify({'success': True, 'messages': messages})
-    finally:
-        conn.close()
 
 if __name__ == '__main__':
     print(f"TravelSphere Python Flask Backend running on http://localhost:{PORT}")
-    app.run(host='0.0.0.0', port=PORT, debug=True)
+    app.run(host='0.0.0.0', port=PORT, debug=False)

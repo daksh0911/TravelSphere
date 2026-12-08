@@ -15,7 +15,7 @@ import {
   Compass
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import api from '../../../services/api';
+import api, { isServerAuthenticated } from '../../../services/api';
 import dashboardService from '../../../services/dashboardDataService';
 import { useAuth } from '../../../context/useAuth';
 import { useCurrency } from '../../../context/useCurrency';
@@ -24,10 +24,10 @@ import './CheckoutModal.css';
 
 const TOUR_GUIDES = [
   { id: null, name: 'No Tour Guide Needed', role: 'Self-guided experience', fee: 0 },
-  { id: 110, name: 'Kenji Sato', role: 'Licensed Kyoto & Nara Cultural Specialist', fee: 95 },
-  { id: 111, name: 'Marco Rossi', role: 'Certified Alpine Explorer & Cultural Historian', fee: 120 },
-  { id: 112, name: 'Elena Rostova', role: 'Mediterranean & Island Historian', fee: 110 },
-  { id: 113, name: 'Ibrahim Rasheed', role: 'Maldives Marine Biologist & Reef Master', fee: 85 }
+  { id: 2, name: 'Yuki Tanaka', role: 'Licensed Kyoto & Nara Cultural Specialist', fee: 95 },
+  { id: 1, name: 'Marco Rossi', role: 'Certified Alpine Explorer & Cultural Historian', fee: 120 },
+  { id: 3, name: 'Elena Rostova', role: 'Mediterranean & Island Historian', fee: 110 },
+  { id: 4, name: 'Ibrahim Rasheed', role: 'Maldives Marine Biologist & Reef Master', fee: 85 }
 ];
 
 const generateBookingId = (fallbackId) => fallbackId || Date.now();
@@ -216,8 +216,13 @@ export default function CheckoutModal({
         setCouponLoading(false);
         return;
       }
-    } catch {
-      // Handled via local fallback below for standalone Vercel / offline execution
+    } catch (err) {
+      if (err.response?.status && err.response.status < 500) {
+        setCouponError(err.response.data?.message || 'Coupon could not be applied.');
+        setCouponLoading(false);
+        return;
+      }
+      // Handled via local fallback below only when server/DB is unreachable
     }
 
     if (localResult) {
@@ -252,16 +257,24 @@ export default function CheckoutModal({
     setPayError('');
 
     const userId = user?.user_id || user?.id || 101;
+    const resolvedGuideId = bookingTypeLower === 'guide'
+      ? (bookingDetails.guideId || bookingDetails.guide_id || bookingDetails.id || null)
+      : (selectedGuide?.id || null);
+    const resolvedGuideName = bookingTypeLower === 'guide'
+      ? (bookingDetails.guideName || bookingDetails.guide_name || bookingDetails.title || null)
+      : (selectedGuide?.id ? selectedGuide.name : null);
+
     const bookingPayload = {
       userId,
-      packageId: bookingDetails.type === 'package' ? (bookingDetails.id || bookingDetails.packageId) : null,
-      hotelId: bookingDetails.type === 'hotel' ? (bookingDetails.id || bookingDetails.hotelId) : null,
-      vehicleId: ['vehicle', 'car', 'bike', 'motorcycle', 'suv', 'flight', 'bus', 'train'].includes(bookingDetails.type) ? (bookingDetails.id || bookingDetails.vehicleId) : null,
-      guideId: selectedGuide?.id || null,
-      guide_id: selectedGuide?.id || null,
-      guideName: selectedGuide?.id ? selectedGuide.name : null,
-      guide_name: selectedGuide?.id ? selectedGuide.name : null,
+      packageId: bookingDetails.type === 'package' ? (bookingDetails.packageId || bookingDetails.id) : null,
+      hotelId: bookingDetails.type === 'hotel' ? (bookingDetails.hotelId || bookingDetails.id) : null,
+      vehicleId: ['vehicle', 'car', 'bike', 'motorcycle', 'suv', 'flight', 'bus', 'train'].includes(bookingDetails.type) ? (bookingDetails.vehicleId || bookingDetails.serviceId || bookingDetails.id || null) : null,
+      guideId: resolvedGuideId,
+      guide_id: resolvedGuideId,
+      guideName: resolvedGuideName,
+      guide_name: resolvedGuideName,
       couponId: appliedCoupon?.couponId || null,
+      couponCode: appliedCoupon?.code || '',
       startDate: effectiveStartDate,
       endDate: effectiveEndDate,
       guests: bookingDetails.guests || 2,
@@ -271,19 +284,35 @@ export default function CheckoutModal({
       amount: finalPayable,
       method,
       booking_type: bookingDetails.type || 'package',
-      notes: `Booked via ${method.toUpperCase()} Payment Gateway · ${selectedGuide?.id ? `Guide: ${selectedGuide.name} · ` : ''}Voucher Issued`
+      bookingType: bookingDetails.type || 'package',
+      packageTitle: bookingDetails.title,
+      destinationName: bookingDetails.destination || bookingDetails.destination_name || '',
+      departureCity: bookingDetails.departure || '',
+      carrier: bookingDetails.carrier || '',
+      seat: bookingDetails.seat || '',
+      gate: bookingDetails.gate || '',
+      departureTime: bookingDetails.departureTime || '',
+      notes: `Booked via ${method.toUpperCase()} Payment Gateway · ${resolvedGuideId ? `Guide: ${resolvedGuideName} · ` : ''}Voucher Issued`
     };
 
     try {
-      // Post to payments endpoint (Task 1)
-      const payRes = await api.post('/payments', {
-        ...bookingPayload,
-        bookingId: bookingDetails.bookingId || null
-      });
+      // Post to payments endpoint only when authenticated against live server
+      let payRes = { data: null };
+      if (isServerAuthenticated()) {
+        payRes = await api.post('/payments', {
+          ...bookingPayload,
+          bookingId: bookingDetails.bookingId || null
+        });
+      } else {
+        throw new Error('Offline demo session');
+      }
 
       const confirmedBooking = {
         booking_id: generateBookingId(payRes.data?.booking_id || payRes.data?.bookingId || bookingDetails.bookingId),
         display_id: payRes.data?.booking_id ? `BK-${payRes.data.booking_id}` : generateDisplayId(),
+        package_id: bookingPayload.packageId,
+        hotel_id: bookingPayload.hotelId,
+        vehicle_id: bookingPayload.vehicleId,
         package_title: bookingDetails.title,
         departure_city: bookingDetails.departure || '',
         destination_name: bookingDetails.destination || 'Global Destination',
@@ -294,9 +323,9 @@ export default function CheckoutModal({
         seat: bookingDetails.seat || '',
         carrier: bookingDetails.carrier || '',
         guests: bookingDetails.guests || 2,
-        guide_id: selectedGuide?.id || null,
-        guide_name: selectedGuide?.id ? selectedGuide.name : null,
-        total_amount: finalPayable,
+        guide_id: resolvedGuideId,
+        guide_name: resolvedGuideName,
+        total_amount: payRes.data?.amount != null ? Number(payRes.data.amount) : finalPayable,
         status: 'confirmed',
         payment_method: method,
         notes: bookingDetails.notes || '',
@@ -319,11 +348,17 @@ export default function CheckoutModal({
       setPaymentSuccess(confirmedBooking);
       if (onSuccess) onSuccess(confirmedBooking);
     } catch (err) {
+      if (isServerAuthenticated() && err.response?.status && err.response.status < 500) {
+        setPayError(err.response.data?.message || 'Payment could not be processed. Please review your booking details.');
+        setProcessing(false);
+        return;
+      }
       console.warn('Payment API error fallback:', err);
       // Offline fallback transaction
       const fallbackTxn = {
         booking_id: generateBookingId(null),
         display_id: generateDisplayId(),
+        package_id: bookingPayload.packageId,
         package_title: bookingDetails.title,
         departure_city: bookingDetails.departure || '',
         destination_name: bookingDetails.destination || 'Destination',
@@ -334,8 +369,8 @@ export default function CheckoutModal({
         seat: bookingDetails.seat || '',
         carrier: bookingDetails.carrier || '',
         guests: bookingDetails.guests || 2,
-        guide_id: selectedGuide?.id || null,
-        guide_name: selectedGuide?.id ? selectedGuide.name : null,
+        guide_id: resolvedGuideId,
+        guide_name: resolvedGuideName,
         total_amount: finalPayable,
         status: 'confirmed',
         payment_method: method,

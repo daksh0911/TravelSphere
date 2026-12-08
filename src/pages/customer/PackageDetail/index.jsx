@@ -20,7 +20,7 @@ import {
 import SmartImage from '../../../components/common/SmartImage';
 import { useCurrency } from '../../../context/useCurrency';
 import { useAuth } from '../../../context/useAuth';
-import api from '../../../services/api';
+import api, { isServerAuthenticated } from '../../../services/api';
 import usePageTitle from '../../../hooks/usePageTitle';
 import { generateBookingPDF } from '../../../utils/pdfVoucher';
 import { getPackageDetailById } from '../../../data/packageCatalog';
@@ -75,10 +75,14 @@ export default function PackageDetailPage() {
   const [bookingSuccess, setBookingSuccess] = useState('');
   const [confirmedReservation, setConfirmedReservation] = useState(null);
 
+  const wishKey = user?.email
+    ? `ts_package_wishlist_${String(user.email).trim().toLowerCase().replace(/[^a-z0-9]/g, '_')}`
+    : 'ts_package_wishlist';
+
   // Wishlist state initialized directly from storage without effect cascade
   const [isWishlisted, setIsWishlisted] = useState(() => {
     try {
-      const localWish = JSON.parse(localStorage.getItem('ts_package_wishlist') || '[]');
+      const localWish = JSON.parse(localStorage.getItem(wishKey) || localStorage.getItem('ts_package_wishlist') || '[]');
       return localWish.includes(Number(id)) || localWish.includes(String(id));
     } catch {
       return false;
@@ -141,20 +145,23 @@ export default function PackageDetailPage() {
 
     try {
       if (isWishlisted) {
-        await api.delete(`/wishlist/${pkgId}`);
+        if (isServerAuthenticated()) await api.delete(`/wishlist/${pkgId}`);
         setIsWishlisted(false);
-        const local = JSON.parse(localStorage.getItem('ts_package_wishlist') || '[]').filter(x => x !== pkgId);
-        localStorage.setItem('ts_package_wishlist', JSON.stringify(local));
+        const local = JSON.parse(localStorage.getItem(wishKey) || '[]').filter(x => Number(x) !== pkgId);
+        localStorage.setItem(wishKey, JSON.stringify(local));
       } else {
-        await api.post('/wishlist', {
-          userId: user?.user_id || user?.id,
-          packageId: pkgId
-        });
+        if (isServerAuthenticated()) {
+          await api.post('/wishlist', {
+            userId: user?.user_id || user?.id,
+            packageId: pkgId
+          });
+        }
         setIsWishlisted(true);
-        const local = JSON.parse(localStorage.getItem('ts_package_wishlist') || '[]');
+        const local = JSON.parse(localStorage.getItem(wishKey) || '[]');
         if (!local.includes(pkgId)) local.push(pkgId);
-        localStorage.setItem('ts_package_wishlist', JSON.stringify(local));
+        localStorage.setItem(wishKey, JSON.stringify(local));
       }
+      window.dispatchEvent(new Event('ts_wishlist_updated'));
     } catch {
       // Offline fallback
       setIsWishlisted(!isWishlisted);
@@ -174,18 +181,29 @@ export default function PackageDetailPage() {
     const grandTotal = baseTotal + vehicleCost + hotelUpgrade;
 
     const details = {
+      id: Number(id),
+      type: 'package',
+      title: pkg?.title || 'Tour Package',
       package_title: pkg?.title || 'Tour Package',
-      destination: pkg?.destination || 'Global Destination',
+      destination: pkg?.destination || pkg?.location || 'Global Destination',
       packageId: Number(id),
-      hotel_id: Number(selectedHotelId),
-      vehicle_id: Number(selectedVehicleId),
-      guide_id: Number(selectedGuideId),
+      hotelId: Number(selectedHotelId) || null,
+      hotel_id: Number(selectedHotelId) || null,
+      vehicleId: Number(selectedVehicleId) || null,
+      vehicle_id: Number(selectedVehicleId) || null,
+      guideId: Number(selectedGuideId) || null,
+      guide_id: Number(selectedGuideId) || null,
       notes: bookingNotes,
+      startDate,
+      endDate,
       start_date: startDate,
       end_date: endDate,
       guests,
+      subtotal: grandTotal,
       amount: grandTotal,
       total: grandTotal,
+      price: pkg?.price || 1200,
+      image: pkg?.imageUrl || pkg?.image || '/package-images/1-maldives.webp',
       guide_name: selectedGuideId === '1' 
         ? (pkg?.guide?.name || 'Ibrahim Rasheed') 
         : selectedGuideId === '2' ? 'Elena Rostova' 

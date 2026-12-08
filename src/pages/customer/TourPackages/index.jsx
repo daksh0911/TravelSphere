@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useState, useEffect } from 'react';
 import { ArrowRight, Check, Clock3, FileDown, Globe, Heart, LayoutGrid, MapPin, Search, ShieldCheck, Star, Users, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSearchParams, Link } from 'react-router-dom';
-import api from '../../../services/api';
+import api, { isServerAuthenticated } from '../../../services/api';
 import './TourPackages.css';
 import '../../../styles/showcase-skin.css';
 import './Compare.css';
@@ -57,8 +57,11 @@ export default function TourPackagesPage() {
   const [sort, setSort] = useState('recommended');
   const [viewMode, setViewMode] = useState('grid');
   const [compare, setCompare] = useState([]);
+  const wishKey = user?.email
+    ? `ts_package_wishlist_${String(user.email).trim().toLowerCase().replace(/[^a-z0-9]/g, '_')}`
+    : 'ts_package_wishlist';
   const [wishlist, setWishlist] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('ts_package_wishlist') || '[]'); } catch { return []; }
+    try { return JSON.parse(localStorage.getItem(wishKey) || '[]'); } catch { return []; }
   });
   const [booking, setBooking] = useState(null);
   const [checkInDate, setCheckInDate] = useState('2026-10-15');
@@ -138,8 +141,12 @@ export default function TourPackagesPage() {
     const isSaved = wishlist.includes(id);
     const next = isSaved ? wishlist.filter(item => item !== id) : [...wishlist, id];
     setWishlist(next);
-    try { localStorage.setItem('ts_package_wishlist', JSON.stringify(next)); } catch { /* ignore */ }
+    try {
+      localStorage.setItem(wishKey, JSON.stringify(next));
+      window.dispatchEvent(new Event('ts_wishlist_updated'));
+    } catch { /* ignore */ }
 
+    if (!isServerAuthenticated()) return;
     try {
       if (isSaved) {
         await api.delete(`/wishlist/${id}`);

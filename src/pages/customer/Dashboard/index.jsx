@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { 
@@ -39,7 +39,7 @@ import confetti from 'canvas-confetti';
 import { useAuth } from '../../../context/useAuth';
 import { BUILT_IN_DEMO_ACCOUNTS, changePassword } from '../../../services/authService';
 import dashboardService from '../../../services/dashboardDataService';
-import api from '../../../services/api';
+import api, { isServerAuthenticated } from '../../../services/api';
 import './Dashboard.css';
 import SmartImage from '../../../components/common/SmartImage';
 import { formatDate } from '../../../utils/dateFormat';
@@ -51,20 +51,17 @@ import CurrencySwitcher from '../../../components/common/CurrencySwitcher';
 import usePageTitle from '../../../hooks/usePageTitle';
 import { useCurrency } from '../../../context/useCurrency';
 
-const mergeUniqueTripPlans = (...lists) => {
-  const seen = new Set();
-  const merged = [];
-  for (const list of lists) {
-    if (!Array.isArray(list)) continue;
-    for (const item of list) {
-      if (!item || typeof item !== 'object') continue;
-      const key = String(item.plan_id ?? item.id ?? item.tplan_id ?? '');
-      if (key && seen.has(key)) continue;
-      if (key) seen.add(key);
-      merged.push(item);
-    }
-  }
-  return merged;
+const nextClientId = () => Date.now();
+
+const resolveUserPhone = (email, preferredPhone = '') => {
+  if (preferredPhone) return preferredPhone;
+  const emailLower = String(email || '').trim().toLowerCase();
+  try {
+    const localUsers = JSON.parse(localStorage.getItem('travelsphere_db_users') || '[]');
+    const matched = localUsers.find(u => String(u.email || '').toLowerCase() === emailLower);
+    if (matched?.phone) return matched.phone;
+  } catch { /* ignore */ }
+  return (emailLower && BUILT_IN_DEMO_ACCOUNTS[emailLower]?.phone) || '+91 9876543210';
 };
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -153,15 +150,44 @@ const getActiveEmail = () => {
 
 // Canonical catalog packages mapping ID to title, image and price for wishlist and explore persistence
 const CANONICAL_PACKAGES = [
-  { id: 1, package_id: 1, title: 'Maldives Overwater Luxury Bungalow', price: 1045, rating: 4.9, image_url: '/package-images/1-maldives.webp', destination: 'Maldives' },
-  { id: 2, package_id: 2, title: 'Santorini Villa & Yacht Week', price: 1242, rating: 4.8, image_url: '/package-images/2-santorini.webp', destination: 'Santorini, Greece' },
-  { id: 3, package_id: 3, title: 'Bali Wellness & Temple Trails', price: 636, rating: 4.7, image_url: '/package-images/3-bali.webp', destination: 'Bali, Indonesia' },
-  { id: 4, package_id: 4, title: 'Swiss Alps Scenic Glacier Express', price: 1985, rating: 5.0, image_url: '/package-images/4-swiss-alps.webp', destination: 'Interlaken, Switzerland' },
-  { id: 5, package_id: 5, title: 'Kyoto Culture & Sakura Blossom Tour', price: 955, rating: 4.9, image_url: '/package-images/5-kyoto.webp', destination: 'Kyoto, Japan' },
-  { id: 6, package_id: 6, title: 'Dubai Desert Resort & Luxury Skyscraper', price: 450, rating: 4.9, image_url: '/package-images/6-dubai.webp', destination: 'Dubai, UAE' },
-  { id: 7, package_id: 7, title: 'Paris VIP Art & Seine Culinary Discovery', price: 1650, rating: 4.8, image_url: '/package-images/7-paris.webp', destination: 'Paris, France' },
-  { id: 8, package_id: 8, title: 'Rajasthan Royal Palaces & Desert Safari', price: 1280, rating: 4.8, image_url: '/package-images/8-rajasthan.webp', destination: 'Jaipur & Udaipur, India' }
+  { id: 1, package_id: 1, title: 'Maldives Overwater Luxury Escape', category: 'Beach & Islands', location: 'Maldives', price: 1045, rating: 4.9, days: 5, image_url: '/package-images/1-maldives.webp', destination: 'North Male Atoll, Maldives' },
+  { id: 2, package_id: 2, title: 'Santorini Villa & Yacht Week', category: 'Honeymoon Specials', location: 'Santorini, Greece', price: 1242, rating: 4.8, days: 6, image_url: '/package-images/2-santorini.webp', destination: 'Santorini, Greece' },
+  { id: 3, package_id: 3, title: 'Bali Wellness & Temple Trails', category: 'Luxury & Wellness', location: 'Bali, Indonesia', price: 636, rating: 4.7, days: 5, image_url: '/package-images/3-bali.webp', destination: 'Bali, Indonesia' },
+  { id: 4, package_id: 4, title: 'Swiss Alps Scenic Glacier Express', category: 'Mountain Escapes', location: 'Interlaken, Switzerland', price: 1985, rating: 5.0, days: 8, image_url: '/package-images/4-swiss-alps.webp', destination: 'Interlaken, Switzerland' },
+  { id: 5, package_id: 5, title: 'Kyoto Culture & Sakura Blossom Tour', category: 'Culture & Heritage', location: 'Kyoto, Japan', price: 955, rating: 4.9, days: 7, image_url: '/package-images/5-kyoto.webp', destination: 'Kyoto, Japan' },
+  { id: 6, package_id: 6, title: 'Dubai Desert & Skyline Escape', category: 'Luxury & Wellness', location: 'Dubai, UAE', price: 450, rating: 4.9, days: 4, image_url: '/package-images/6-dubai.webp', destination: 'Dubai, UAE' },
+  { id: 7, package_id: 7, title: 'Paris VIP Art & Seine Gastronomy', category: 'International Getaways', location: 'Paris, France', price: 1650, rating: 4.8, days: 5, image_url: '/package-images/7-paris.webp', destination: 'Paris, France' },
+  { id: 8, package_id: 8, title: 'Rajasthan Royal Palaces & Desert Safari', category: 'Culture & Heritage', location: 'Jaipur & Udaipur, India', price: 1280, rating: 4.8, days: 6, image_url: '/package-images/8-rajasthan.webp', destination: 'Jaipur & Udaipur, India' }
 ];
+
+const parsePhoneWithCountry = (rawPhoneInput) => {
+  const raw = String(rawPhoneInput || '').trim();
+  const sortedByDialDesc = [...COUNTRIES].sort((a, b) => b.dialCode.length - a.dialCode.length);
+  const matched = sortedByDialDesc.find(c => raw.startsWith(c.dialCode)) || COUNTRIES[0];
+  let digits = raw.startsWith(matched.dialCode)
+    ? raw.slice(matched.dialCode.length).replace(/\D/g, '')
+    : raw.replace(/\D/g, '');
+  if (!digits) digits = '9876543210';
+  return {
+    countryCode: matched.code,
+    digits: digits.slice(0, matched.digits)
+  };
+};
+
+const matchesExploreCategory = (pkg, selectedCategory) => {
+  if (!selectedCategory || selectedCategory === 'All') return true;
+  const target = selectedCategory.toLowerCase();
+  const canonical = CANONICAL_PACKAGES.find(c => c.package_id === Number(pkg?.package_id || pkg?.id));
+  const rawCat = String(pkg?.category || canonical?.category || '').toLowerCase().trim();
+  if (rawCat === target) return true;
+  if (target === 'honeymoon specials') return rawCat.includes('honeymoon');
+  if (target === 'beach & islands') return rawCat.includes('beach') || rawCat.includes('island');
+  if (target === 'mountain escapes') return rawCat.includes('mountain') || rawCat.includes('adventure') || rawCat.includes('alpine');
+  if (target === 'culture & heritage') return rawCat.includes('culture') || rawCat.includes('heritage');
+  if (target === 'luxury & wellness') return rawCat.includes('luxury') || rawCat.includes('wellness');
+  if (target === 'international getaways') return rawCat.includes('international') || rawCat.includes('city');
+  return rawCat.includes(target);
+};
 
 const resolveWishlistFromStorage = (email) => {
   try {
@@ -575,6 +601,11 @@ const FastBookingModal = ({ type: modalConfig, onClose, onConfirm, formatPrice, 
   );
 };
 
+const getDefaultUpcomingDate = (daysAhead) => {
+  const d = new Date(Date.now() + daysAhead * 86400000);
+  return d.toISOString().slice(0, 10);
+};
+
 const DEFAULT_CUSTOMER_BOOKINGS = [
   {
     booking_id: 101,
@@ -584,9 +615,9 @@ const DEFAULT_CUSTOMER_BOOKINGS = [
     carrier: 'Air France · SkyTeam Luxury',
     destination_name: 'Paris Charles de Gaulle (CDG)',
     departure_city: 'New York (JFK)',
-    travel_date: '2026-11-25',
-    start_date: '2026-11-25',
-    end_date: '2026-11-25',
+    travel_date: getDefaultUpcomingDate(14),
+    start_date: getDefaultUpcomingDate(14),
+    end_date: getDefaultUpcomingDate(15),
     guests: 2,
     seat: 'Suite 03A, 03B (Business)',
     gate: 'Gate B22',
@@ -604,9 +635,9 @@ const DEFAULT_CUSTOMER_BOOKINGS = [
     carrier: 'JR Central · Nozomi High-Speed',
     destination_name: 'Kyoto Station',
     departure_city: 'Tokyo Central Station',
-    travel_date: '2026-11-22',
-    start_date: '2026-11-22',
-    end_date: '2026-11-22',
+    travel_date: getDefaultUpcomingDate(22),
+    start_date: getDefaultUpcomingDate(22),
+    end_date: getDefaultUpcomingDate(22),
     guests: 2,
     seat: 'Car 07 · 11E, 11F',
     gate: 'Platform 14',
@@ -624,9 +655,9 @@ const DEFAULT_CUSTOMER_BOOKINGS = [
     carrier: 'TravelSphere Alpine Shuttle',
     destination_name: 'Chamonix Mont-Blanc',
     departure_city: 'Geneva Airport Central',
-    travel_date: '2026-11-20',
-    start_date: '2026-11-20',
-    end_date: '2026-11-20',
+    travel_date: getDefaultUpcomingDate(28),
+    start_date: getDefaultUpcomingDate(28),
+    end_date: getDefaultUpcomingDate(28),
     guests: 2,
     seat: 'Seat 02B, 02C',
     gate: 'Bay 4',
@@ -644,9 +675,9 @@ const DEFAULT_CUSTOMER_BOOKINGS = [
     carrier: 'TravelSphere Luxury Fleet',
     destination_name: 'Interlaken Chalets Delivery',
     departure_city: 'Zurich Airport Hub',
-    travel_date: '2026-11-19',
-    start_date: '2026-11-19',
-    end_date: '2026-11-23',
+    travel_date: getDefaultUpcomingDate(32),
+    start_date: getDefaultUpcomingDate(32),
+    end_date: getDefaultUpcomingDate(36),
     guests: 2,
     seat: 'Self-Drive Sedan',
     gate: 'VIP Counter A',
@@ -660,13 +691,14 @@ const DEFAULT_CUSTOMER_BOOKINGS = [
     booking_id: 105,
     display_id: '#TS-PKG-772918',
     booking_type: 'package',
+    package_id: 4,
     package_title: 'Swiss Alps Scenic Glacier Express',
     carrier: 'TravelSphere Signature Journeys',
     destination_name: 'Interlaken, Switzerland',
     departure_city: 'Zurich Intl',
-    travel_date: '2026-11-18',
-    start_date: '2026-11-18',
-    end_date: '2026-11-25',
+    travel_date: getDefaultUpcomingDate(40),
+    start_date: getDefaultUpcomingDate(40),
+    end_date: getDefaultUpcomingDate(47),
     guests: 2,
     seat: 'First Class Tour Pass',
     gate: 'Central Concierge',
@@ -680,7 +712,8 @@ const DEFAULT_CUSTOMER_BOOKINGS = [
     booking_id: 106,
     display_id: '#TS-PKG-551022',
     booking_type: 'package',
-    package_title: 'Santorini Sunset Caldera Villa & Cruise',
+    package_id: 2,
+    package_title: 'Santorini Villa & Yacht Week',
     carrier: 'Aegean Luxury Escapes',
     destination_name: 'Oia, Santorini, Greece',
     departure_city: 'Athens Intl',
@@ -749,17 +782,304 @@ const CERTIFIED_GUIDES = [
   }
 ];
 
+const loadDashboardState = async ({
+  user,
+  formatPrice,
+  isDemoUser,
+  setAllPackages,
+  setLiveGuides,
+  setApiFaqs,
+  setDbUser,
+  setLiveBookings,
+  setLiveWishlist,
+  setReviews,
+  setNotifications,
+  setSavedTripPlans,
+  setUserSupportTickets,
+  setProfileCountryCode,
+  setProfileData
+}) => {
+  if (!user?.email) {
+    return;
+  }
+  const activeEmail = user.email;
+  const activeTripKey = getUserStorageKey(activeEmail, 'ts_trip_requests');
+  const activeWishKey = getUserStorageKey(activeEmail, 'ts_package_wishlist');
+  const activePlansKey = getUserStorageKey(activeEmail, 'ts_customer_trip_plans');
+  const activeReviewsKey = getUserStorageKey(activeEmail, 'ts_user_reviews');
+  const activeAvatarKey = getUserStorageKey(activeEmail, 'ts_user_avatar');
+  const activeNotifKey = getUserStorageKey(activeEmail, 'ts_user_notifications');
+
+  // Always hydrate public catalogs (packages, guides, faqs) without requiring user auth
+  const loadPublicCatalogs = async () => {
+    try {
+      const [pkgRes, guideRes, faqRes] = await Promise.allSettled([
+        api.get('/packages', { timeout: 1500 }),
+        api.get('/tour-guides', { timeout: 1500 }),
+        api.get('/faqs', { timeout: 1500 })
+      ]);
+      if (pkgRes.status === 'fulfilled' && Array.isArray(pkgRes.value.data?.packages) && pkgRes.value.data.packages.length > 0) {
+        setAllPackages(pkgRes.value.data.packages);
+      }
+      if (guideRes.status === 'fulfilled' && Array.isArray(guideRes.value.data?.guides) && guideRes.value.data.guides.length > 0) {
+        setLiveGuides(guideRes.value.data.guides.map(g => ({
+          ...g,
+          id: g.guide_id || g.id,
+          dailyRate: Number(g.dailyRate || g.price_per_day || 350),
+          toursCompleted: g.toursCompleted || g.tours_completed || 120,
+          avatarUrl: g.avatarUrl || g.image_url || g.photo_url || '/guide-avatar.svg',
+          languages: Array.isArray(g.languages) ? g.languages : (() => { try { return JSON.parse(g.languages || '["English"]'); } catch { return ['English']; } })()
+        })));
+      }
+      if (faqRes.status === 'fulfilled' && Array.isArray(faqRes.value.data?.faqs)) {
+        setApiFaqs(faqRes.value.data.faqs);
+      }
+    } catch { /* ignore public catalog fallback */ }
+  };
+
+  try {
+    if (!isServerAuthenticated()) {
+      await loadPublicCatalogs();
+      throw new Error('Offline demo session');
+    }
+
+    const [dashRes, guidesRes, faqsRes] = await Promise.allSettled([
+      api.get('/user-dashboard-data', { params: { email: user.email }, timeout: 2500 }),
+      api.get('/tour-guides', { timeout: 1500 }),
+      api.get('/faqs', { timeout: 1500 })
+    ]);
+
+    if (guidesRes.status === 'fulfilled' && Array.isArray(guidesRes.value.data?.guides) && guidesRes.value.data.guides.length > 0) {
+      setLiveGuides(guidesRes.value.data.guides.map(g => ({
+        ...g,
+        id: g.guide_id || g.id,
+        dailyRate: Number(g.dailyRate || g.price_per_day || 350),
+        toursCompleted: g.toursCompleted || g.tours_completed || 120,
+        avatarUrl: g.avatarUrl || g.image_url || g.photo_url || '/guide-avatar.svg',
+        languages: Array.isArray(g.languages) ? g.languages : (() => { try { return JSON.parse(g.languages || '["English"]'); } catch { return ['English']; } })()
+      })));
+    }
+    if (faqsRes.status === 'fulfilled' && Array.isArray(faqsRes.value.data?.faqs)) {
+      setApiFaqs(faqsRes.value.data.faqs);
+    }
+
+    if (dashRes.status !== 'fulfilled' || !dashRes.value.data?.success) {
+      throw dashRes.reason || new Error('Dashboard fetch failed');
+    }
+
+    const { data } = dashRes.value;
+    setDbUser(data.user);
+
+    // Authoritative bookings from MySQL
+    const serverBookings = Array.isArray(data.bookings) ? data.bookings : [];
+    setLiveBookings(serverBookings);
+    try { localStorage.setItem(activeTripKey, JSON.stringify(serverBookings)); } catch { /* ignore */ }
+
+    // Authoritative wishlist from MySQL
+    const serverWishlist = Array.isArray(data.wishlist) ? data.wishlist.map(w => {
+      const numId = Number(w.package_id || w.id || w.target_id);
+      const canonical = CANONICAL_PACKAGES.find(p => p.id === numId);
+      return {
+        ...w,
+        id: numId,
+        package_id: numId,
+        title: w.title || canonical?.title || `Saved Adventure #${numId}`,
+        price: w.price || canonical?.price || 1045,
+        rating: w.rating || canonical?.rating || 4.9,
+        image_url: w.image_url || canonical?.image_url || '/package-images/1-maldives.webp',
+        destination: w.destination || canonical?.destination || 'Global Destination'
+      };
+    }) : [];
+    setLiveWishlist(serverWishlist);
+    try {
+      localStorage.setItem(activeWishKey, JSON.stringify(serverWishlist.map(w => Number(w.package_id || w.id)).filter(Boolean)));
+    } catch { /* ignore */ }
+
+    // Authoritative reviews, notifications, trip plans & support tickets from MySQL
+    const serverReviews = Array.isArray(data.reviews) ? data.reviews : [];
+    setReviews(serverReviews);
+    try { localStorage.setItem(activeReviewsKey, JSON.stringify(serverReviews)); } catch { /* ignore */ }
+
+    const serverNotifications = Array.isArray(data.notifications) ? data.notifications : [];
+    setNotifications(serverNotifications);
+    try { localStorage.setItem(activeNotifKey, JSON.stringify(serverNotifications)); } catch { /* ignore */ }
+
+    setAllPackages(Array.isArray(data.allPackages) ? data.allPackages : []);
+
+    let serverPlans = Array.isArray(data.tripPlans) ? data.tripPlans : null;
+    if (!serverPlans) {
+      try {
+        const plansRes = await api.get(`/trip-plans?userId=${data.user?.id || user?.id || user?.user_id}`, { timeout: 1500 });
+        serverPlans = Array.isArray(plansRes.data?.plans) ? plansRes.data.plans : [];
+      } catch {
+        serverPlans = [];
+      }
+    }
+    const normalizedPlans = serverPlans.map(p => ({
+      ...p,
+      plan_id: p.plan_id || p.tplan_id || p.id,
+      id: p.plan_id || p.tplan_id || p.id,
+      startDate: p.startDate || p.start_date,
+      endDate: p.endDate || p.end_date,
+      destination: p.destination || p.itinerary?.destinationName || '',
+      itinerary_data: p.itinerary_data || p.itinerary
+    }));
+    setSavedTripPlans(normalizedPlans);
+    try { localStorage.setItem(activePlansKey, JSON.stringify(normalizedPlans)); } catch { /* ignore */ }
+
+    if (Array.isArray(data.supportTickets)) {
+      const localTickets = dashboardService.getCustomerSupportTickets?.(activeEmail) || [];
+      const seen = new Set(data.supportTickets.map(t => String(t.id || t.ticket_code || t.ticket_id)));
+      const mergedTickets = [...data.supportTickets, ...localTickets.filter(t => !seen.has(String(t.id)))];
+      setUserSupportTickets(mergedTickets);
+    }
+
+    // Parse country code and phone number accurately using dialCode
+    const parsedPhone = parsePhoneWithCountry(resolveUserPhone(user?.email, data.user?.phone || user?.phone));
+    setProfileCountryCode(parsedPhone.countryCode);
+    setProfileData(prev => ({
+      name: data.user?.name || user?.name || 'Alice Walker',
+      phone: parsedPhone.digits,
+      avatar_url: data.user?.avatar_url || prev.avatar_url || localStorage.getItem(activeAvatarKey) || '/destination-images/swiss-alps.webp'
+    }));
+  } catch (err) {
+    if (isServerAuthenticated()) {
+      console.warn('Using cached dashboard session:', err);
+    }
+    try {
+      const storedTripsRaw = localStorage.getItem(activeTripKey);
+      const localRequests = storedTripsRaw ? JSON.parse(storedTripsRaw) : [];
+      const fallbackBookings = localRequests.length > 0 ? localRequests.map((r, i) => ({
+        booking_id: r.id || r.booking_id || (101 + i),
+        display_id: r.display_id || (r.id ? ('#' + r.id) : ('#TS-' + (772918 + i))),
+        booking_type: r.booking_type || getBookingType(r),
+        package_id: r.package_id || null,
+        package_title: r.package_title || r.packageTitle || r.destination || 'Swiss Alps Scenic Glacier Express',
+        carrier: r.carrier || '',
+        destination_name: r.destination_name || r.destination || 'Interlaken, Switzerland',
+        departure_city: r.departure_city || 'Zurich Intl',
+        travel_date: r.travel_date || r.startDate || getDefaultUpcomingDate(14),
+        start_date: r.start_date || r.startDate || getDefaultUpcomingDate(14),
+        end_date: r.end_date || r.endDate || getDefaultUpcomingDate(21),
+        guests: r.guests || 2,
+        seat: r.seat || '',
+        gate: r.gate || '',
+        total_amount: r.total_amount || r.amount || 1985,
+        booking_status: r.booking_status || r.status || 'Confirmed',
+        status: r.status || 'confirmed',
+        package_image: r.package_image || r.image || '/destination-images/swiss-alps.webp',
+        notes: r.notes || ''
+      })) : (storedTripsRaw === null && isDemoUser ? DEFAULT_CUSTOMER_BOOKINGS : []);
+      setLiveBookings(fallbackBookings);
+
+      const parsedPhone = parsePhoneWithCountry(resolveUserPhone(user?.email, user?.phone));
+      setProfileCountryCode(parsedPhone.countryCode);
+      setProfileData(prev => ({
+        name: user?.name || 'Traveler',
+        phone: parsedPhone.digits,
+        avatar_url: user?.avatar_url || prev.avatar_url || localStorage.getItem(activeAvatarKey) || '/destination-images/swiss-alps.webp'
+      }));
+
+      try {
+        const wishRaw = localStorage.getItem(activeWishKey);
+        const fromStorage = resolveWishlistFromStorage(activeEmail);
+        if (wishRaw !== null) {
+          setLiveWishlist(fromStorage);
+        } else if (isDemoUser) {
+          const defaultCatalog = [
+            { id: 1, package_id: 1, title: 'Maldives Overwater Luxury Escape', price: 1045, rating: 4.9, image_url: '/package-images/1-maldives.webp', destination: 'North Male Atoll, Maldives' },
+            { id: 2, package_id: 2, title: 'Santorini Villa & Yacht Week', price: 1242, rating: 4.8, image_url: '/package-images/2-santorini.webp', destination: 'Santorini, Greece' }
+          ];
+          setLiveWishlist(defaultCatalog);
+          localStorage.setItem(activeWishKey, JSON.stringify([1, 2]));
+        } else {
+          setLiveWishlist([]);
+        }
+      } catch { /* ignore */ }
+
+      try {
+        const reviewsRaw = localStorage.getItem(activeReviewsKey);
+        if (reviewsRaw !== null) {
+          setReviews(JSON.parse(reviewsRaw));
+        } else if (isDemoUser) {
+          const demoReviews = [
+            { id: 1, review_id: 1, package_id: 4, package_title: 'Swiss Alps Scenic Glacier Express', rating: 5, comment: 'Unbelievable alpine panoramas, smooth rail journeys, and warm mountain hospitality.', created_at: '2026-10-24' },
+            { id: 2, review_id: 2, package_id: 2, package_title: 'Santorini Villa & Yacht Week', rating: 5, comment: 'The caldera villa views and private sunset cruise exceeded all expectations.', created_at: '2026-09-18' }
+          ];
+          setReviews(demoReviews);
+          localStorage.setItem(activeReviewsKey, JSON.stringify(demoReviews));
+        } else {
+          setReviews([]);
+        }
+      } catch { /* ignore */ }
+
+      try {
+        const notifRaw = localStorage.getItem(activeNotifKey);
+        if (notifRaw !== null) {
+          setNotifications(JSON.parse(notifRaw));
+        } else if (isDemoUser) {
+          const demoNotifs = [
+            { id: 1, notification_id: 1, title: '✈️ Boarding Pass Ready', message: 'Your e-ticket & PDF voucher for Air France AF-104 is generated and ready to download.', is_read: 0, created_at: '2026-11-20 09:30' },
+            { id: 2, notification_id: 2, title: '🏨 Hotel Check-In Confirmation', message: 'Aman Kyoto confirmed your reservation for Susuki Pavilion.', is_read: 1, created_at: '2026-10-14 14:15' },
+            { id: 3, notification_id: 3, title: '💳 Booking Payment Confirmed', message: `Payment for Swiss Alps Glacier Express (${formatPrice(1985)}) successfully processed.`, is_read: 1, created_at: '2026-10-01 11:00' }
+          ];
+          setNotifications(demoNotifs);
+          localStorage.setItem(activeNotifKey, JSON.stringify(demoNotifs));
+        } else {
+          setNotifications([]);
+        }
+      } catch { /* ignore */ }
+
+      try {
+        const plansRaw = localStorage.getItem(activePlansKey);
+        if (plansRaw !== null) {
+          setSavedTripPlans(JSON.parse(plansRaw));
+        } else if (isDemoUser) {
+          const demoPlans = [
+            {
+              plan_id: 1,
+              title: 'Autumn in Kyoto & Hakone Onsen',
+              destination: 'Kyoto, Japan',
+              startDate: getDefaultUpcomingDate(20),
+              endDate: getDefaultUpcomingDate(27),
+              budget: 1950,
+              status: 'Planning',
+              notes: 'Arashiyama bamboo grove, traditional kaiseki dinners, and tea ceremony.'
+            },
+            {
+              plan_id: 2,
+              title: 'Swiss Glacier Panorama & Ski Expedition',
+              destination: 'Interlaken & Zermatt, Switzerland',
+              startDate: getDefaultUpcomingDate(35),
+              endDate: getDefaultUpcomingDate(43),
+              budget: 2850,
+              status: 'Confirmed',
+              notes: 'First-class Glacier Express scenic train and luxury alpine chalets.'
+            }
+          ];
+          setSavedTripPlans(demoPlans);
+          localStorage.setItem(activePlansKey, JSON.stringify(demoPlans));
+        } else {
+          setSavedTripPlans([]);
+        }
+      } catch { /* ignore */ }
+    } catch { /* ignore fallback */ }
+  }
+};
+
 const CustomerDashboard = () => {
   usePageTitle('My Dashboard');
   const { user, logout } = useAuth();
   const isDemoUser = Boolean(user?.email && BUILT_IN_DEMO_ACCOUNTS[String(user.email).trim().toLowerCase()]);
   // User-scoped storage helper — avoids data bleed between accounts
   const userEmail = user?.email || '';
-  const tripKey    = getUserStorageKey(userEmail, 'ts_trip_requests');
-  const wishKey    = getUserStorageKey(userEmail, 'ts_package_wishlist');
-  const plansKey   = getUserStorageKey(userEmail, 'ts_customer_trip_plans');
-  const reviewsKey = getUserStorageKey(userEmail, 'ts_user_reviews');
-  const avatarKey  = getUserStorageKey(userEmail, 'ts_user_avatar');
+  const tripKey      = getUserStorageKey(userEmail, 'ts_trip_requests');
+  const wishKey      = getUserStorageKey(userEmail, 'ts_package_wishlist');
+  const plansKey     = getUserStorageKey(userEmail, 'ts_customer_trip_plans');
+  const reviewsKey   = getUserStorageKey(userEmail, 'ts_user_reviews');
+  const avatarKey    = getUserStorageKey(userEmail, 'ts_user_avatar');
+  const notifKey     = getUserStorageKey(userEmail, 'ts_user_notifications');
+  const checklistKey = getUserStorageKey(userEmail, 'ts_travel_checklist');
   const { formatPrice } = useCurrency();
   const navigate = useNavigate();
 
@@ -770,14 +1090,7 @@ const CustomerDashboard = () => {
   const [showFastBookingModal, setShowFastBookingModal] = useState(null);
   const [dbUser, setDbUser] = useState(null);
 
-  const userPhone = dbUser?.phone || user?.phone || (() => {
-    try {
-      const localUsers = JSON.parse(localStorage.getItem('travelsphere_db_users') || '[]');
-      const matched = localUsers.find(u => (u.email || '').toLowerCase() === (user?.email || '').toLowerCase());
-      if (matched?.phone) return matched.phone;
-    } catch { /* ignore */ }
-    return (user?.email && BUILT_IN_DEMO_ACCOUNTS[user.email.toLowerCase()]?.phone) || '+91 9876543210';
-  })();
+  const userPhone = resolveUserPhone(user?.email, dbUser?.phone || user?.phone);
 
   const [activeTab, setActiveTab] = useState('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
@@ -829,6 +1142,7 @@ const CustomerDashboard = () => {
         list.push({
           id,
           package_id: id,
+          realPackageId: b.package_id || null,
           title,
           type,
           location: b.destination_name || b.destination || b.departure_city || 'Booked Service',
@@ -846,7 +1160,7 @@ const CustomerDashboard = () => {
     if (fromStorage.length > 0) return fromStorage;
     if (!isDemoUser) return [];
     return [
-      { id: 1, package_id: 1, title: 'Maldives Overwater Luxury Bungalow', price: 1045, rating: 4.9, image_url: '/package-images/1-maldives.webp', destination: 'Maldives' },
+      { id: 1, package_id: 1, title: 'Maldives Overwater Luxury Escape', price: 1045, rating: 4.9, image_url: '/package-images/1-maldives.webp', destination: 'North Male Atoll, Maldives' },
       { id: 2, package_id: 2, title: 'Santorini Villa & Yacht Week', price: 1242, rating: 4.8, image_url: '/package-images/2-santorini.webp', destination: 'Santorini, Greece' }
     ];
   });
@@ -917,16 +1231,13 @@ const CustomerDashboard = () => {
 
   // Profile edit state
   const [isSavingProfile, setIsSavingProfile] = useState(false);
-  const [profileCountryCode, setProfileCountryCode] = useState('+91');
-  const [profileData, setProfileData] = useState(() => {
-    const raw = userPhone || '+91 9876543210';
-    const digits = raw.replace(/\D/g, '').slice(-10);
-    return {
-      name: user?.name || 'Alice Walker',
-      phone: digits || '9876543210',
-      avatar_url: user?.avatar_url || localStorage.getItem(getUserStorageKey(getActiveEmail(), 'ts_user_avatar')) || '/destination-images/swiss-alps.webp'
-    };
-  });
+  const initialPhoneParsed = parsePhoneWithCountry(userPhone || '+91 9876543210');
+  const [profileCountryCode, setProfileCountryCode] = useState(initialPhoneParsed.countryCode);
+  const [profileData, setProfileData] = useState(() => ({
+    name: user?.name || 'Alice Walker',
+    phone: initialPhoneParsed.digits,
+    avatar_url: user?.avatar_url || localStorage.getItem(getUserStorageKey(getActiveEmail(), 'ts_user_avatar')) || '/destination-images/swiss-alps.webp'
+  }));
   const [profileSavedMsg, setProfileSavedMsg] = useState('');
   const [profileError, setProfileError] = useState('');
 
@@ -936,6 +1247,8 @@ const CustomerDashboard = () => {
   const [passwordError, setPasswordError] = useState('');
 
   const [allPackages, setAllPackages] = useState([]);
+  const [liveGuides, setLiveGuides] = useState(CERTIFIED_GUIDES);
+  const [apiFaqs, setApiFaqs] = useState([]);
   const [liveTransportServices, setLiveTransportServices] = useState(() => {
     try {
       return dashboardService.getTransportDataSync?.().services || [];
@@ -1066,10 +1379,10 @@ const CustomerDashboard = () => {
   const [pkgSearch, setPkgSearch] = useState('');
   const [sortBy, setSortBy] = useState('recommended');
 
-  // Pre-Trip Checklist state
+  // Pre-Trip Checklist state (user-scoped)
   const [checklist, setChecklist] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('ts_travel_checklist') || '{"passport":true,"voucher":true}');
+      return JSON.parse(localStorage.getItem(checklistKey) || localStorage.getItem('ts_travel_checklist') || '{"passport":true,"voucher":true}');
     } catch {
       return { passport: true, voucher: true };
     }
@@ -1078,7 +1391,7 @@ const CustomerDashboard = () => {
   const toggleChecklistItem = (id) => {
     setChecklist(prev => {
       const next = { ...prev, [id]: !prev[id] };
-      try { localStorage.setItem('ts_travel_checklist', JSON.stringify(next)); } catch { /* ignore */ }
+      try { localStorage.setItem(checklistKey, JSON.stringify(next)); } catch { /* ignore */ }
       const allChecked = DEFAULT_CHECKLIST.every(item => next[item.id]);
       if (allChecked && !prev[id]) {
         confetti({ particleCount: 65, spread: 55, origin: { y: 0.6 } });
@@ -1114,9 +1427,9 @@ const CustomerDashboard = () => {
     const typeLabel = rawType === 'flight' ? 'Flight' : rawType === 'train' ? 'Train' : rawType === 'bus' ? 'Bus' : 'Car Rental';
 
     setCheckoutDetails({
-      id: Date.now(),
+      id: bookingData.serviceId || null,
+      vehicleId: bookingData.serviceId || null,
       serviceId: bookingData.serviceId || null,
-      packageId: rawType === 'flight' ? 101 : rawType === 'train' ? 102 : rawType === 'bus' ? 103 : 104,
       type: rawType,
       item_type: rawType,
       title: bookingData.title,
@@ -1145,25 +1458,41 @@ const CustomerDashboard = () => {
     setShowCheckoutModal(true);
   };
 
-  const handleCancelBooking = (bookingId) => {
-    if (!window.confirm('Are you sure you want to cancel this booking? This will update your reservation status to Cancelled.')) {
-      return;
-    }
+  const handleCancelBooking = async (bookingId) => {
     const targetBooking = liveBookings.find(b => (
       String(b.booking_id) === String(bookingId) ||
       String(b.id) === String(bookingId) ||
       String(b.display_id) === String(bookingId)
     ));
+    if (targetBooking && getBookingStatusDisplay(targetBooking).label === 'Finished') {
+      setBookingMsg('Completed or past trips cannot be cancelled.');
+      setTimeout(() => setBookingMsg(''), 4000);
+      return;
+    }
+    if (!window.confirm('Are you sure you want to cancel this booking? This will update your reservation status to Cancelled.')) {
+      return;
+    }
+
+    const cleanNumericId = String(targetBooking?.booking_id || bookingId || '').replace(/\D/g, '');
+    if (cleanNumericId && isServerAuthenticated()) {
+      try {
+        await api.put(`/bookings/${cleanNumericId}/status`, { action: 'cancelled' });
+      } catch (err) {
+        if (err.response?.status && err.response.status < 500) {
+          setBookingMsg(err.response.data?.message || 'Unable to cancel this booking.');
+          setTimeout(() => setBookingMsg(''), 4000);
+          return;
+        }
+      }
+    }
+
     if (targetBooking && String(targetBooking.status || '').toLowerCase() !== 'cancelled') {
       const bType = getBookingType(targetBooking);
       if (['flight', 'train', 'bus', 'car'].includes(bType)) {
         dashboardService.restoreTransportSeats(targetBooking.service_id || targetBooking.serviceId, targetBooking.guests || 1, targetBooking.package_title);
       }
     }
-    const cleanNumericId = String(bookingId || '').replace(/\D/g, '');
-    if (cleanNumericId) {
-      api.put(`/agent-bookings/${cleanNumericId}/status`, { action: 'cancelled' }).catch(() => {});
-    }
+
     setLiveBookings(prev => {
       const updated = prev.map(b => (
         String(b.booking_id) === String(bookingId) ||
@@ -1191,30 +1520,33 @@ const CustomerDashboard = () => {
     const endStr = e.toISOString().split('T')[0];
 
     setCheckoutDetails({
-      id: guide.id,
-      item_id: guide.id,
+      id: guide.id || guide.guide_id,
+      guideId: guide.guide_id || guide.id,
+      guide_id: guide.guide_id || guide.id,
+      guideName: guide.name,
+      guide_name: guide.name,
+      item_id: guide.id || guide.guide_id,
       type: 'guide',
       item_type: 'guide',
       title: `Private Guided Excursion with ${guide.name}`,
       destination: guide.location,
-      image: guide.avatarUrl,
-      subtotal: guide.dailyRate,
-      price: guide.dailyRate,
+      image: guide.avatarUrl || guide.image_url,
+      subtotal: guide.dailyRate || guide.price_per_day || 350,
+      price: guide.dailyRate || guide.price_per_day || 350,
       guests: 2,
       startDate: startStr,
       endDate: endStr,
-      notes: `Certified Guide: ${guide.name} (${guide.languages.join(', ')})`
+      notes: `Certified Guide: ${guide.name} (${Array.isArray(guide.languages) ? guide.languages.join(', ') : 'English'})`
     });
     setShowCheckoutModal(true);
   };
 
-  const handleSaveTripPlan = (e) => {
+  const handleSaveTripPlan = async (e) => {
     e.preventDefault();
-    // eslint-disable-next-line react-hooks/purity
-    const newId = Date.now();
-    const newPlan = {
-      plan_id: newId,
-      id: newId,
+    const fallbackId = nextClientId();
+    const draftPlan = {
+      plan_id: fallbackId,
+      id: fallbackId,
       title: planForm.title || `${planForm.destination} Custom Tour`,
       destination: planForm.destination,
       startDate: planForm.startDate,
@@ -1224,29 +1556,61 @@ const CustomerDashboard = () => {
       notes: planForm.notes,
       created_at: new Date().toISOString()
     };
-    const updated = [newPlan, ...savedTripPlans];
+
+    let savedPlan = draftPlan;
+    if (isServerAuthenticated()) {
+      try {
+        const res = await api.post('/trip-plans', {
+          userId: liveUser?.user_id || liveUser?.id,
+          title: draftPlan.title,
+          startDate: draftPlan.startDate,
+          endDate: draftPlan.endDate,
+          budget: draftPlan.budget,
+          status: draftPlan.status,
+          itinerary: { destinationName: draftPlan.destination, notes: draftPlan.notes, status: draftPlan.status }
+        });
+        if (res.data?.plan) {
+          const dbId = res.data.plan.tplan_id || res.data.plan.plan_id || res.data.plan.id;
+          savedPlan = { ...draftPlan, ...res.data.plan, plan_id: dbId, id: dbId };
+        }
+      } catch (err) {
+        if (err.response?.status && err.response.status < 500) {
+          setBookingMsg(err.response.data?.message || 'Unable to save trip plan.');
+          setTimeout(() => setBookingMsg(''), 4000);
+          return;
+        }
+      }
+    }
+
+    const updated = [savedPlan, ...savedTripPlans];
     setSavedTripPlans(updated);
     try {
       localStorage.setItem(plansKey, JSON.stringify(updated));
     } catch (_err) {
       void _err;
     }
-    api.post('/trip-plans', {
-      userId: liveUser?.user_id || liveUser?.id || 2,
-      title: newPlan.title,
-      startDate: newPlan.startDate,
-      endDate: newPlan.endDate,
-      budget: newPlan.budget,
-      itinerary: { destinationName: newPlan.destination, notes: newPlan.notes, status: newPlan.status }
-    }).catch(() => {});
     setShowAddPlanModal(false);
     confetti({ particleCount: 50, spread: 50, origin: { y: 0.6 } });
-    setBookingMsg(`🎉 Trip plan "${newPlan.title}" created successfully!`);
+    setBookingMsg(`🎉 Trip plan "${savedPlan.title}" created successfully!`);
     setTimeout(() => setBookingMsg(''), 4000);
   };
 
-  const handleDeleteTripPlan = (planId) => {
+  const handleDeleteTripPlan = async (planId) => {
     if (planId == null) return;
+    if (isServerAuthenticated()) {
+      const numericId = Number(planId);
+      if (Number.isInteger(numericId) && numericId > 0 && numericId < 1e12) {
+        try {
+          await api.delete(`/trip-plans/${numericId}`);
+        } catch (err) {
+          if (err.response?.status && err.response.status !== 404 && err.response.status < 500) {
+            setBookingMsg(err.response.data?.message || 'Unable to delete trip plan.');
+            setTimeout(() => setBookingMsg(''), 4000);
+            return;
+          }
+        }
+      }
+    }
     const updated = savedTripPlans.filter(p => {
       const pid = p.plan_id ?? p.id ?? p.tplan_id;
       if (pid == null) return true;
@@ -1255,10 +1619,11 @@ const CustomerDashboard = () => {
     setSavedTripPlans(updated);
     try {
       localStorage.setItem(plansKey, JSON.stringify(updated));
-      localStorage.setItem('ts_saved_itineraries', JSON.stringify(updated));
     } catch (_err) {
       void _err;
     }
+    setBookingMsg('Trip plan removed.');
+    setTimeout(() => setBookingMsg(''), 3000);
   };
 
   const handleChangePassword = async (e) => {
@@ -1293,238 +1658,48 @@ const CustomerDashboard = () => {
     navigate('/login');
   };
 
-  // Fetch live user profile and dashboard data from backend API
-  const fetchLiveDashboard = useCallback(async () => {
-    if (!user?.email) { 
-      return; 
-    }
-    try {
-      const { data } = await api.get('/user-dashboard-data', { params: { email: user.email }, timeout: 1200 });
-      if (data.success) {
-        setDbUser(data.user);
-        
-        // Merge API bookings with any locally drafted bookings so they are never lost
-        const localRequests = JSON.parse(localStorage.getItem(tripKey) || '[]');
-        const combined = [...(data.bookings || [])];
-        localRequests.forEach(req => {
-          const reqId = req.display_id || req.id;
-          if (!combined.some(b => (b.display_id || b.booking_id) === reqId)) {
-            combined.push({
-              booking_id: req.booking_id || Date.now(),
-              display_id: reqId,
-              booking_type: req.booking_type || getBookingType(req),
-              package_title: req.package_title || req.packageTitle || req.destination || 'Travel Reservation',
-              destination_name: req.destination_name || req.destination || '',
-              departure_city: req.departure_city || '',
-              carrier: req.carrier || '',
-              seat: req.seat || '',
-              gate: req.gate || '',
-              travel_date: req.travel_date || req.startDate || '2026-11-20',
-              start_date: req.start_date || req.startDate || '2026-11-20',
-              end_date: req.end_date || req.endDate || '2026-11-20',
-              guests: req.guests || 2,
-              total_amount: req.total_amount || req.amount || 1200,
-              booking_status: req.booking_status || req.status || 'Confirmed',
-              status: req.status || 'confirmed',
-              package_image: req.package_image || req.image || '/destination-images/swiss-alps.webp',
-              notes: req.notes || ''
-            });
-          }
-        });
-        // Ensure rich authentic bookings are available for demo accounts even if backend returned empty array
-        if (combined.length === 0 && isDemoUser) {
-          combined.push(...DEFAULT_CUSTOMER_BOOKINGS);
-        }
-        setLiveBookings(combined);
-
-        let loadedWishlist = [];
-        const fromStorage = resolveWishlistFromStorage(userEmail);
-        if (fromStorage.length > 0) {
-          loadedWishlist = [...fromStorage];
-        }
-
-        if (data.wishlist && Array.isArray(data.wishlist) && data.wishlist.length > 0) {
-          const existingIds = new Set(loadedWishlist.map(w => Number(w.package_id || w.id)));
-          data.wishlist.forEach(w => {
-            const numId = Number(w.package_id || w.id || w.target_id);
-            if (numId && !existingIds.has(numId)) {
-              const canonical = CANONICAL_PACKAGES.find(p => p.id === numId);
-              loadedWishlist.push({
-                ...w,
-                id: numId,
-                package_id: numId,
-                title: w.title || canonical?.title || `Saved Adventure #${numId}`,
-                price: w.price || canonical?.price || 1045,
-                rating: w.rating || canonical?.rating || 4.9,
-                image_url: w.image_url || canonical?.image_url || '/package-images/1-maldives.webp',
-                destination: w.destination || canonical?.destination || 'Global Destination'
-              });
-              existingIds.add(numId);
-            }
-          });
-        }
-
-        if (loadedWishlist.length === 0 && isDemoUser) {
-          loadedWishlist = [
-            { id: 1, package_id: 1, title: 'Maldives Overwater Luxury Bungalow', price: 1045, rating: 4.9, image_url: '/package-images/1-maldives.webp', destination: 'Maldives' },
-            { id: 2, package_id: 2, title: 'Santorini Villa & Yacht Week', price: 1242, rating: 4.8, image_url: '/package-images/2-santorini.webp', destination: 'Santorini, Greece' }
-          ];
-          try {
-            localStorage.setItem(wishKey, JSON.stringify([1, 2]));
-          } catch { /* ignore */ }
-        } else {
-          try {
-            const ids = loadedWishlist.map(w => Number(w.package_id || w.id)).filter(Boolean);
-            localStorage.setItem(wishKey, JSON.stringify(ids));
-          } catch { /* ignore */ }
-        }
-        setLiveWishlist(loadedWishlist);
-
-        const fallbackReviews = isDemoUser ? [
-          { id: 1, review_id: 1, package_id: 3, package_title: 'Swiss Alps Scenic Glacier Express', rating: 5, comment: 'Unbelievable alpine panoramas, smooth rail journeys, and warm mountain hospitality.', created_at: '2026-10-24' },
-          { id: 2, review_id: 2, package_id: 1, package_title: 'Kyoto Culture & Sakura Blossom Tour', rating: 5, comment: 'Kenji Sato was an extraordinary tour guide. The Ryokan onsen in Aman Kyoto was life-changing.', created_at: '2026-09-15' }
-        ] : [];
-        const loadedReviews = (data.reviews && data.reviews.length > 0) ? data.reviews : fallbackReviews;
-        setReviews(loadedReviews);
-
-        const fallbackNotifications = isDemoUser ? [
-          { id: 1, notification_id: 1, title: '✈️ Boarding Pass Ready', message: 'Your e-ticket & PDF voucher for Air France AF-104 is generated and ready to download.', is_read: 0, created_at: '2026-11-20 09:30' },
-          { id: 2, notification_id: 2, title: '🏨 Hotel Check-In Confirmation', message: 'Aman Kyoto confirmed your reservation for Susuki Pavilion from 15 Oct to 20 Oct.', is_read: 1, created_at: '2026-10-14 14:15' },
-          { id: 3, notification_id: 3, title: '💳 Booking Payment Confirmed', message: `Payment for Swiss Alps Glacier Express (${formatPrice(1985)}) successfully processed.`, is_read: 1, created_at: '2026-10-01 11:00' }
-        ] : [];
-        const loadedNotifications = (data.notifications && data.notifications.length > 0) ? data.notifications : fallbackNotifications;
-        setNotifications(loadedNotifications);
-
-        setAllPackages(data.allPackages || []);
-
-        if (loadedWishlist.length > 0) {
-          try {
-            const wishIds = loadedWishlist.map(w => w.package_id || w.id).filter(Boolean);
-            localStorage.setItem(wishKey, JSON.stringify(wishIds));
-          } catch { /* ignore */ }
-        }
-        if (data.reviews) {
-          try { localStorage.setItem(reviewsKey, JSON.stringify(data.reviews)); } catch { /* ignore */ }
-        }
-        if (data.notifications) {
-          try { localStorage.setItem('ts_user_notifications', JSON.stringify(data.notifications)); } catch { /* ignore */ }
-        }
-
-        // Load trip plans from backend and merge with user-scoped local plans (Task 8)
-        try {
-          let apiPlans = [];
-          try {
-            const plansRes = await api.get(`/trip-plans?userId=${data.user?.id || user?.id || user?.user_id || 2}`, { timeout: 800 });
-            const rawPlans = Array.isArray(plansRes.data)
-              ? plansRes.data
-              : (Array.isArray(plansRes.data?.plans) ? plansRes.data.plans : []);
-            apiPlans = rawPlans.map(p => ({
-              ...p,
-              plan_id: p.plan_id || p.tplan_id || p.id,
-              startDate: p.startDate || p.start_date,
-              endDate: p.endDate || p.end_date,
-              itinerary_data: p.itinerary_data || p.itinerary
-            }));
-          } catch { /* ignore */ }
-          const scopedPlans = JSON.parse(localStorage.getItem(getUserStorageKey(userEmail, 'ts_customer_trip_plans')) || '[]');
-          const sharedPlans = isDemoUser ? JSON.parse(localStorage.getItem('ts_saved_itineraries') || '[]') : [];
-          setSavedTripPlans(mergeUniqueTripPlans(apiPlans, scopedPlans, sharedPlans));
-        } catch { /* ignore */ }
-
-        // Parse country code and phone number
-        const rawPhone = data.user?.phone || userPhone || '+91 9876543210';
-        const matchedCountry = COUNTRIES.find(c => rawPhone.startsWith(c.code)) || COUNTRIES[0];
-        setProfileCountryCode(matchedCountry.code);
-        const digits = rawPhone.replace(matchedCountry.code, '').replace(/\D/g, '').slice(0, matchedCountry.digits);
-        setProfileData({
-          name: data.user?.name || user?.name || 'Alice Walker',
-          phone: digits || '9876543210'
-        });
-      }
-    } catch (err) {
-      console.warn('Using cached dashboard session:', err);
-      try {
-        const localRequests = JSON.parse(localStorage.getItem(tripKey) || '[]');
-        const fallbackBookings = localRequests.length > 0 ? localRequests.map((r, i) => ({
-          booking_id: r.id || r.booking_id || (101 + i),
-          display_id: r.display_id || (r.id ? ('#' + r.id) : ('#TS-' + (772918 + i))),
-          booking_type: r.booking_type || getBookingType(r),
-          package_title: r.package_title || r.packageTitle || r.destination || 'Swiss Alps Scenic Glacier Express',
-          carrier: r.carrier || '',
-          destination_name: r.destination_name || r.destination || 'Interlaken, Switzerland',
-          departure_city: r.departure_city || 'Zurich Intl',
-          travel_date: r.travel_date || r.startDate || '2026-11-18',
-          start_date: r.start_date || r.startDate || '2026-11-18',
-          end_date: r.end_date || r.endDate || '2026-11-25',
-          guests: r.guests || 2,
-          seat: r.seat || '',
-          gate: r.gate || '',
-          total_amount: r.total_amount || r.amount || 1985,
-          booking_status: r.booking_status || r.status || 'Confirmed',
-          status: r.status || 'confirmed',
-          package_image: r.package_image || r.image || '/destination-images/swiss-alps.webp',
-          notes: r.notes || ''
-        })) : (isDemoUser ? DEFAULT_CUSTOMER_BOOKINGS : []);
-        setLiveBookings(fallbackBookings);
-
-        // Phone number initialization in fallback
-        const rawPhone = userPhone;
-        const matchedCountry = COUNTRIES.find(c => rawPhone.startsWith(c.code)) || COUNTRIES[0];
-        setProfileCountryCode(matchedCountry.code);
-        setProfileData({
-          name: user?.name || 'Traveler',
-          phone: rawPhone ? rawPhone.replace(matchedCountry.code, '').replace(/\D/g, '').slice(0, matchedCountry.digits) : '9876543210'
-        });
-
-        try {
-          const fromStorage = resolveWishlistFromStorage(userEmail);
-          if (fromStorage.length > 0) {
-            setLiveWishlist(fromStorage);
-          } else if (isDemoUser) {
-            const defaultCatalog = [
-              { id: 1, package_id: 1, title: 'Maldives Overwater Luxury Bungalow', price: 1045, rating: 4.9, image_url: '/package-images/1-maldives.webp', destination: 'Maldives' },
-              { id: 2, package_id: 2, title: 'Santorini Villa & Yacht Week', price: 1242, rating: 4.8, image_url: '/package-images/2-santorini.webp', destination: 'Santorini, Greece' }
-            ];
-            setLiveWishlist(defaultCatalog);
-            localStorage.setItem(wishKey, JSON.stringify([1, 2]));
-          } else {
-            setLiveWishlist([]);
-          }
-        } catch { /* ignore */ }
-
-        try {
-          const localReviews = JSON.parse(localStorage.getItem(reviewsKey) || '[]');
-          if (localReviews.length > 0) {
-            setReviews(localReviews);
-          }
-        } catch { /* ignore */ }
-
-        try {
-          const localNotifs = JSON.parse(localStorage.getItem('ts_user_notifications') || '[]');
-          if (localNotifs.length > 0) {
-            setNotifications(localNotifs);
-          }
-        } catch { /* ignore */ }
-
-        try {
-          const scopedPlans = JSON.parse(localStorage.getItem(getUserStorageKey(userEmail, 'ts_customer_trip_plans')) || '[]');
-          const sharedPlans = isDemoUser ? JSON.parse(localStorage.getItem('ts_saved_itineraries') || '[]') : [];
-          setSavedTripPlans(mergeUniqueTripPlans(scopedPlans, sharedPlans));
-        } catch { /* ignore */ }
-      } catch { /* ignore fallback */ }
-    } finally {
-      // Completed loading
-    }
-  }, [user, userPhone, formatPrice, isDemoUser, reviewsKey, tripKey, userEmail, wishKey, setProfileCountryCode, setProfileData]);
+  // Fetch live user profile and dashboard data from backend API (or hydrate cleanly in offline demo mode)
+  const fetchLiveDashboard = () => loadDashboardState({
+    user,
+    formatPrice,
+    isDemoUser,
+    setAllPackages,
+    setLiveGuides,
+    setApiFaqs,
+    setDbUser,
+    setLiveBookings,
+    setLiveWishlist,
+    setReviews,
+    setNotifications,
+    setSavedTripPlans,
+    setUserSupportTickets,
+    setProfileCountryCode,
+    setProfileData
+  });
 
   useEffect(() => {
     if (!user) {
       navigate('/login');
       return;
     }
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchLiveDashboard();
-  }, [user, navigate, fetchLiveDashboard]);
+    loadDashboardState({
+      user,
+      formatPrice,
+      isDemoUser,
+      setAllPackages,
+      setLiveGuides,
+      setApiFaqs,
+      setDbUser,
+      setLiveBookings,
+      setLiveWishlist,
+      setReviews,
+      setNotifications,
+      setSavedTripPlans,
+      setUserSupportTickets,
+      setProfileCountryCode,
+      setProfileData
+    });
+  }, [user, navigate, formatPrice, isDemoUser]);
 
   const liveUser = dbUser || user;
   const unreadNotifCount = notifications.filter(n => !n.is_read).length;
@@ -1590,19 +1765,21 @@ const CustomerDashboard = () => {
       localStorage.setItem(wishKey, JSON.stringify(local));
     } catch { /* ignore */ }
 
-    try {
-      const { data } = await api.post('/wishlist', {
-        userId: liveUser?.user_id || liveUser?.id,
-        packageId: pkgId
-      });
-      if (data.success) {
-        setBookingMsg(`❤️ Saved "${pkg.title}" to your wishlist!`);
-        await fetchLiveDashboard();
-        setTimeout(() => setBookingMsg(''), 4000);
-        return;
+    if (isServerAuthenticated()) {
+      try {
+        const { data } = await api.post('/wishlist', {
+          userId: liveUser?.user_id || liveUser?.id,
+          packageId: pkgId
+        });
+        if (data.success) {
+          setBookingMsg(`❤️ Saved "${pkg.title}" to your wishlist!`);
+          await fetchLiveDashboard();
+          setTimeout(() => setBookingMsg(''), 4000);
+          return;
+        }
+      } catch {
+        /* Fallback to state */
       }
-    } catch {
-      /* Fallback to state */
     }
 
     setLiveWishlist(prev => [newWish, ...prev.filter(w => (w.package_id || w.id) !== pkgId)]);
@@ -1611,42 +1788,52 @@ const CustomerDashboard = () => {
   };
 
   const handleRemoveFromWishlist = async (pkgId) => {
-    // Keep localStorage synchronized
+    if (isServerAuthenticated()) {
+      try {
+        await api.delete(`/wishlist/${pkgId}`);
+      } catch (err) {
+        if (err.response?.status && err.response.status < 500 && err.response.status !== 404) {
+          setBookingMsg(err.response.data?.message || 'Unable to remove wishlist item.');
+          setTimeout(() => setBookingMsg(''), 3000);
+          return;
+        }
+      }
+    }
+
     try {
       const local = JSON.parse(localStorage.getItem(wishKey) || '[]').filter(x => Number(x) !== Number(pkgId) && x !== pkgId);
       localStorage.setItem(wishKey, JSON.stringify(local));
     } catch { /* ignore */ }
 
-    try {
-      await api.delete(`/wishlist/${pkgId}`);
-    } catch (err) {
-      console.warn('Wishlist remove failed:', err);
-    }
-    setLiveWishlist(prev => prev.filter(w => (w.package_id || w.id) !== pkgId));
+    setLiveWishlist(prev => prev.filter(w => Number(w.package_id || w.id) !== Number(pkgId)));
     setBookingMsg('Package removed from your wishlist.');
     setTimeout(() => setBookingMsg(''), 3000);
   };
 
   // Notification Handlers
   const handleMarkAllNotificationsRead = async () => {
-    try {
-      await api.put('/notifications/read-all');
-    } catch { /* ignore */ }
+    if (isServerAuthenticated()) {
+      try {
+        await api.put('/notifications/read-all');
+      } catch { /* ignore */ }
+    }
     setNotifications(prev => {
       const next = prev.map(n => ({ ...n, is_read: 1 }));
-      try { localStorage.setItem('ts_user_notifications', JSON.stringify(next)); } catch { /* ignore */ }
+      try { localStorage.setItem(notifKey, JSON.stringify(next)); } catch { /* ignore */ }
       return next;
     });
   };
 
   const handleMarkNotificationRead = async (notifId) => {
     if (notifId == null) return;
-    try {
-      await api.put(`/notifications/${notifId}/read`);
-    } catch { /* ignore */ }
+    if (isServerAuthenticated()) {
+      try {
+        await api.put(`/notifications/${notifId}/read`);
+      } catch { /* ignore */ }
+    }
     setNotifications(prev => {
       const next = prev.map(n => (n.notification_id ?? n.id) === notifId ? { ...n, is_read: 1 } : n);
-      try { localStorage.setItem('ts_user_notifications', JSON.stringify(next)); } catch { /* ignore */ }
+      try { localStorage.setItem(notifKey, JSON.stringify(next)); } catch { /* ignore */ }
       return next;
     });
   };
@@ -1657,16 +1844,14 @@ const CustomerDashboard = () => {
     setProfileError('');
     setProfileSavedMsg('');
 
-    // Full Name validation: alphabetic characters and spaces only
     const trimmedName = profileData.name.trim();
     if (!/^[A-Za-z\s]{2,100}$/.test(trimmedName)) {
       setProfileError('Full Name must contain only alphabetic characters and spaces (2-100 characters).');
       return;
     }
 
-    // Phone validation according to selected country
     const phoneDigits = profileData.phone.replace(/\D/g, '');
-    if (activeCountry.code === '+91' && phoneDigits.length !== 10) {
+    if (activeCountry.code === 'IN' && phoneDigits.length !== 10) {
       setProfileError('For India (+91), the mobile number must be exactly 10 digits.');
       return;
     }
@@ -1675,26 +1860,35 @@ const CustomerDashboard = () => {
       return;
     }
 
-    const fullPhoneNumber = `${activeCountry.code} ${phoneDigits}`;
+    const fullPhoneNumber = `${activeCountry.dialCode} ${phoneDigits}`;
     setIsSavingProfile(true);
 
-    try {
-      const { data } = await api.put('/users/profile', {
-        userId: liveUser?.user_id || liveUser?.id,
-        name: trimmedName,
-        phone: fullPhoneNumber,
-        countryCode: activeCountry.code
-      });
-      if (data.success && data.user) {
-        setDbUser(data.user);
-        setProfileSavedMsg('Profile updated successfully!');
-        return;
+    if (isServerAuthenticated()) {
+      try {
+        const { data } = await api.put('/users/profile', {
+          userId: liveUser?.user_id || liveUser?.id,
+          name: trimmedName,
+          phone: fullPhoneNumber,
+          countryCode: activeCountry.dialCode,
+          avatar_url: profileData.avatar_url
+        });
+        if (data.success && data.user) {
+          setDbUser(data.user);
+          if (profileData.avatar_url) {
+            try { localStorage.setItem(avatarKey, profileData.avatar_url); } catch { /* ignore */ }
+          }
+          setProfileSavedMsg('Profile updated successfully!');
+          setIsSavingProfile(false);
+          setTimeout(() => setProfileSavedMsg(''), 4000);
+          return;
+        }
+      } catch (err) {
+        if (err.response?.status && err.response.status < 500) {
+          setProfileError(err.response.data?.message || 'Unable to update profile.');
+          setIsSavingProfile(false);
+          return;
+        }
       }
-    } catch (err) {
-      console.warn('Profile save warning:', err);
-    } finally {
-      setIsSavingProfile(false);
-      setTimeout(() => setProfileSavedMsg(''), 4000);
     }
 
     const updatedUser = {
@@ -1711,6 +1905,8 @@ const CustomerDashboard = () => {
       }
     } catch { /* ignore */ }
     setProfileSavedMsg('Profile updated successfully!');
+    setIsSavingProfile(false);
+    setTimeout(() => setProfileSavedMsg(''), 4000);
   };
 
   // Review & Feedback Form Handlers
@@ -1736,64 +1932,74 @@ const CustomerDashboard = () => {
     try {
       if (editingReview) {
         const targetRevId = editingReview.review_id ?? editingReview.id;
-        // Edit existing review: updates in-place without creating a duplicate
-        const { data } = await api.put(`/reviews/${targetRevId}`, {
-          userId: liveUser?.user_id || liveUser?.id,
-          rating: reviewForm.rating,
-          comment: reviewForm.comment.trim()
-        });
-        if (data.success) {
-          const updated = reviews.map(r => (r.review_id ?? r.id) === targetRevId ? {
-            ...r,
+        if (isServerAuthenticated()) {
+          const { data } = await api.put(`/reviews/${targetRevId}`, {
+            userId: liveUser?.user_id || liveUser?.id,
             rating: reviewForm.rating,
-            comment: reviewForm.comment.trim(),
-            updated_at: new Date().toISOString()
-          } : r);
-          setReviews(updated);
-          try { localStorage.setItem(reviewsKey, JSON.stringify(updated)); } catch { /* ignore */ }
-          setEditingReview(null);
-          setReviewForm({ rating: 5, comment: '', packageId: '' });
-          setReviewStatusMsg('✓ Review updated successfully in your account!');
-          setIsSubmittingReview(false);
-          setTimeout(() => setReviewStatusMsg(''), 4000);
-          return;
+            comment: reviewForm.comment.trim()
+          });
+          if (data.success) {
+            const updated = reviews.map(r => (r.review_id ?? r.id) === targetRevId ? {
+              ...r,
+              rating: reviewForm.rating,
+              comment: reviewForm.comment.trim(),
+              updated_at: new Date().toISOString()
+            } : r);
+            setReviews(updated);
+            try { localStorage.setItem(reviewsKey, JSON.stringify(updated)); } catch { /* ignore */ }
+            setEditingReview(null);
+            setReviewForm({ rating: 5, comment: '', packageId: '' });
+            setReviewStatusMsg('✓ Review updated successfully in your account!');
+            setIsSubmittingReview(false);
+            setTimeout(() => setReviewStatusMsg(''), 4000);
+            return;
+          }
         }
       } else {
-        // Submit new review
-        const chosenPkg = chosenBooked 
-          || allPackages.find(p => String(p.package_id || p.id) === String(reviewForm.packageId)) 
+        const chosenPkg = chosenBooked
+          || allPackages.find(p => String(p.package_id || p.id) === String(reviewForm.packageId))
           || { title: 'Tour Package' };
-        const { data } = await api.post('/reviews', {
-          userId: liveUser?.user_id || liveUser?.id,
-          packageId: chosenPkg ? (chosenPkg.package_id || chosenPkg.id) : 1,
-          rating: reviewForm.rating,
-          comment: reviewForm.comment.trim()
-        });
-        if (data.success) {
-          const newRev = {
-            // eslint-disable-next-line react-hooks/purity
-            review_id: data.reviewId || Date.now(),
-            user_id: liveUser?.user_id || liveUser?.id,
+        if (isServerAuthenticated()) {
+          const { data } = await api.post('/reviews', {
+            userId: liveUser?.user_id || liveUser?.id,
+            bookingId: chosenBooked?.booking_id || null,
+            packageId: chosenBooked?.realPackageId || (Number(chosenPkg?.package_id || chosenPkg?.id) > 0 && Number(chosenPkg?.package_id || chosenPkg?.id) < 100 ? Number(chosenPkg?.package_id || chosenPkg?.id) : null),
+            packageTitle: chosenPkg?.title || 'Tour Experience',
             rating: reviewForm.rating,
-            comment: reviewForm.comment.trim(),
-            package_title: chosenPkg?.title || 'Tour Package',
-            created_at: new Date().toISOString()
-          };
-          const next = [newRev, ...reviews];
-          setReviews(next);
-          try { localStorage.setItem(reviewsKey, JSON.stringify(next)); } catch { /* ignore */ }
-          setReviewForm({ rating: 5, comment: '', packageId: '' });
-          setReviewStatusMsg('✓ Thank you! Your review has been submitted.');
-          setIsSubmittingReview(false);
-          setTimeout(() => setReviewStatusMsg(''), 4000);
-          return;
+            comment: reviewForm.comment.trim()
+          });
+          if (data.success) {
+            const newRev = {
+              review_id: data.reviewId || nextClientId(),
+              user_id: liveUser?.user_id || liveUser?.id,
+              booking_id: data.booking_id || chosenBooked?.booking_id || null,
+              package_id: data.package_id || chosenBooked?.realPackageId || null,
+              rating: reviewForm.rating,
+              comment: reviewForm.comment.trim(),
+              package_title: data.package_title || chosenPkg?.title || 'Tour Experience',
+              created_at: new Date().toISOString()
+            };
+            const next = [newRev, ...reviews];
+            setReviews(next);
+            try { localStorage.setItem(reviewsKey, JSON.stringify(next)); } catch { /* ignore */ }
+            setReviewForm({ rating: 5, comment: '', packageId: '' });
+            setReviewStatusMsg('✓ Thank you! Your review has been submitted.');
+            setIsSubmittingReview(false);
+            setTimeout(() => setReviewStatusMsg(''), 4000);
+            return;
+          }
         }
       }
     } catch (err) {
-      console.warn('Review save error:', err);
+      if (isServerAuthenticated() && err.response?.status && err.response.status < 500) {
+        setReviewStatusMsg(err.response.data?.message || 'Unable to save review.');
+        setIsSubmittingReview(false);
+        return;
+      }
+      console.warn('Review save fallback:', err);
     }
 
-    // Local fallback update
+    // Local fallback update for offline mode
     if (editingReview) {
       const targetRevId = editingReview.review_id ?? editingReview.id;
       const updated = reviews.map(r => (r.review_id ?? r.id) === targetRevId ? {
@@ -1807,8 +2013,8 @@ const CustomerDashboard = () => {
       setEditingReview(null);
       setReviewStatusMsg('✓ Review updated successfully!');
     } else {
-      const chosenPkg = chosenBooked 
-        || allPackages.find(p => String(p.package_id || p.id) === String(reviewForm.packageId)) 
+      const chosenPkg = chosenBooked
+        || allPackages.find(p => String(p.package_id || p.id) === String(reviewForm.packageId))
         || { title: 'Tour Package' };
       const fallbackRev = createFallbackReview(
         chosenPkg?.title || 'Tour Package',
@@ -1823,6 +2029,26 @@ const CustomerDashboard = () => {
     setReviewForm({ rating: 5, comment: '', packageId: '' });
     setIsSubmittingReview(false);
     setTimeout(() => setReviewStatusMsg(''), 4000);
+  };
+
+  const handleDeleteReview = async (rev) => {
+    const targetRevId = rev.review_id ?? rev.id;
+    if (targetRevId == null) return;
+    if (isServerAuthenticated() && Number(targetRevId) < 1e12) {
+      try {
+        await api.delete(`/reviews/${targetRevId}`);
+      } catch (err) {
+        if (err.response?.status && err.response.status !== 404 && err.response.status < 500) {
+          setReviewStatusMsg(err.response.data?.message || 'Unable to delete review.');
+          return;
+        }
+      }
+    }
+    const next = reviews.filter(r => String(r.review_id ?? r.id) !== String(targetRevId));
+    setReviews(next);
+    try { localStorage.setItem(reviewsKey, JSON.stringify(next)); } catch { /* ignore */ }
+    setReviewStatusMsg('Review deleted.');
+    setTimeout(() => setReviewStatusMsg(''), 3000);
   };
 
   const handleStartEditReview = (rev) => {
@@ -1844,20 +2070,34 @@ const CustomerDashboard = () => {
   // Submit quick feedback from dashboard overview card
   const handleQuickOverviewReview = async () => {
     if (!overviewComment.trim()) return;
-    try {
-      await api.post('/reviews', {
-        userId: liveUser?.user_id || liveUser?.id,
-        packageId: liveBookings[0]?.package_id || 1,
-        rating: overviewRating,
-        comment: overviewComment.trim()
-      });
-    } catch { /* ignore */ }
+    const completedBooking = liveBookings.find(b => getBookingStatusDisplay(b).label === 'Finished') || liveBookings[0];
+    const targetTitle = completedBooking?.package_title || 'TravelSphere Journey';
+    let createdReviewId = nextClientId();
 
-    const quickRev = createFallbackReview(
-      liveBookings[0]?.package_title || 'Swiss Alps Glacier Pass',
-      overviewRating,
-      overviewComment.trim()
-    );
+    if (isServerAuthenticated()) {
+      try {
+        const res = await api.post('/reviews', {
+          userId: liveUser?.user_id || liveUser?.id,
+          bookingId: completedBooking?.booking_id || null,
+          packageId: completedBooking?.package_id || 1,
+          packageTitle: targetTitle,
+          rating: overviewRating,
+          comment: overviewComment.trim()
+        });
+        if (res.data?.reviewId) createdReviewId = res.data.reviewId;
+      } catch (err) {
+        if (err.response?.status && err.response.status < 500) {
+          setBookingMsg(err.response.data?.message || 'Complete a trip first to submit a review.');
+          setTimeout(() => setBookingMsg(''), 4000);
+          return;
+        }
+      }
+    }
+
+    const quickRev = {
+      ...createFallbackReview(targetTitle, overviewRating, overviewComment.trim()),
+      review_id: createdReviewId
+    };
     const next = [quickRev, ...reviews];
     setReviews(next);
     try { localStorage.setItem(reviewsKey, JSON.stringify(next)); } catch { /* ignore */ }
@@ -2416,7 +2656,17 @@ const CustomerDashboard = () => {
                       Welcome back, {liveUser?.name ? liveUser.name.split(' ')[0] : 'Traveler'}! 🌍
                     </h1>
                     <p className="ts-hero-sub">
-                      You have <strong>{liveBookings.length} upcoming trip{liveBookings.length === 1 ? '' : 's'}</strong>. {liveBookings.length === 0 ? 'Ready to pack your bags and explore the world?' : 'Get ready for your journey!'}
+                      {(() => {
+                        const upcomingCount = liveBookings.filter(b => {
+                          const lbl = getBookingStatusDisplay(b).label;
+                          return lbl !== 'Cancelled' && lbl !== 'Finished';
+                        }).length;
+                        return (
+                          <>
+                            You have <strong>{upcomingCount} upcoming trip{upcomingCount === 1 ? '' : 's'}</strong>. {upcomingCount === 0 ? 'Ready to pack your bags and explore the world?' : 'Get ready for your journey!'}
+                          </>
+                        );
+                      })()}
                     </p>
                   </div>
 
@@ -2437,7 +2687,12 @@ const CustomerDashboard = () => {
                       💼
                     </div>
                     <div>
-                      <div className="ts-metric-num">{liveBookings.filter(b => b.status === 'confirmed').length} Active</div>
+                      <div className="ts-metric-num">
+                        {liveBookings.filter(b => {
+                          const lbl = getBookingStatusDisplay(b).label;
+                          return lbl === 'Confirmed' || lbl === 'Upcoming';
+                        }).length} Active
+                      </div>
                       <div className="ts-metric-label">Booked & Confirmed</div>
                     </div>
                   </div>
@@ -2479,130 +2734,152 @@ const CustomerDashboard = () => {
                 
                 {/* LEFT HERO TOUR HIGHLIGHT CARD */}
                 <div className="ts-tour-highlight-card">
-                  {liveBookings.length > 0 ? (
-                    <>
-                      <div 
-                        className="ts-tour-banner-img" 
-                        style={{ backgroundImage: `url('${liveBookings[0].package_image || '/destination-images/swiss-alps.webp'}')` }}
-                      >
-                        <div className="ts-banner-content-top">
-                          <div className="ts-banner-badges">
-                            <span className="ts-badge-pill-orange">● Live Booking</span>
-                            <span className="ts-badge-pill-slate">
-                              ⏳ {getDaysUntilTrip(liveBookings[0].start_date)} Days to Departure
-                            </span>
-                          </div>
-                          <span className="ts-ref-code">Ref: {liveBookings[0].display_id || `TS-${liveBookings[0].booking_id}`}</span>
-                        </div>
+                  {(() => {
+                    const upcomingBookings = liveBookings.filter(b => {
+                      const lbl = getBookingStatusDisplay(b).label;
+                      return lbl !== 'Cancelled' && lbl !== 'Finished';
+                    });
+                    const highlightBooking = upcomingBookings[0] || liveBookings[0] || null;
+                    if (!highlightBooking) {
+                      return null;
+                    }
+                    const highlightStatus = getBookingStatusDisplay(highlightBooking);
+                    const daysLeft = getDaysUntilTrip(highlightBooking.start_date);
+                    const isCancelled = highlightStatus.label === 'Cancelled';
+                    const isFinished = highlightStatus.label === 'Finished';
+                    const isPending = highlightStatus.label === 'Pending';
 
-                        <div className="ts-banner-content-bottom">
-                          <div className="ts-banner-eyebrow">
-                            UPCOMING TOUR HIGHLIGHT
+                    return (
+                      <>
+                        <div 
+                          className="ts-tour-banner-img" 
+                          style={{ backgroundImage: `url('${highlightBooking.package_image || '/destination-images/swiss-alps.webp'}')` }}
+                        >
+                          <div className="ts-banner-content-top">
+                            <div className="ts-banner-badges">
+                              <span className="ts-badge-pill-orange">
+                                {isCancelled ? '● Cancelled' : isFinished ? '✓ Trip Completed' : '● Live Booking'}
+                              </span>
+                              <span className="ts-badge-pill-slate">
+                                {isFinished
+                                  ? '✓ Completed'
+                                  : isCancelled
+                                    ? 'Booking Cancelled'
+                                    : `⏳ ${daysLeft} Day${daysLeft === 1 ? '' : 's'} to Departure`}
+                              </span>
+                            </div>
+                            <span className="ts-ref-code">Ref: {highlightBooking.display_id || `TS-${highlightBooking.booking_id}`}</span>
                           </div>
-                          <h2 className="ts-tour-hero-title">
-                            {liveBookings[0].package_title || 'Custom Tour Booking'}
-                          </h2>
-                          <div className="ts-tour-hero-route">
-                            <span>📍 {liveBookings[0].destination_name || 'Destination'}</span>
-                            <span aria-hidden="true">•</span>
-                            <span>👥 {liveBookings[0].guests || 1} Traveler(s)</span>
-                          </div>
-                        </div>
-                      </div>
 
-                      <div className="ts-tour-card-body">
-                        <div className="ts-stepper-wrap">
-                          <div className="ts-step-item done">
-                            <CheckCircle size={14} />
-                            <span>Booking Placed</span>
-                          </div>
-                          <div className="ts-step-item done">
-                            <CheckCircle size={14} />
-                            <span>Confirmed</span>
-                          </div>
-                          <div className="ts-step-item done">
-                            <CheckCircle size={14} />
-                            <span>Vouchers Ready</span>
-                          </div>
-                        </div>
-
-                        <div className="ts-details-4grid">
-                          <div className="ts-detail-box">
-                            <div className="ts-detail-label">Dates</div>
-                            <div className="ts-detail-val">{liveBookings[0].start_date ? formatDate(liveBookings[0].start_date) : (liveBookings[0].travel_date || '18-11-2026')}</div>
-                          </div>
-                          <div className="ts-detail-box">
-                            <div className="ts-detail-label">Status</div>
-                            <div className="ts-detail-val" style={{ color: '#16a34a' }}>{liveBookings[0].status}</div>
-                          </div>
-                          <div className="ts-detail-box">
-                            <div className="ts-detail-label">Total Amount</div>
-                            <div className="ts-detail-val">{formatPrice(liveBookings[0].total_amount)}</div>
+                          <div className="ts-banner-content-bottom">
+                            <div className="ts-banner-eyebrow">
+                              {isFinished ? 'RECENT COMPLETED TRIP' : isCancelled ? 'BOOKING SUMMARY' : 'UPCOMING TOUR HIGHLIGHT'}
+                            </div>
+                            <h2 className="ts-tour-hero-title">
+                              {highlightBooking.package_title || 'Custom Tour Booking'}
+                            </h2>
+                            <div className="ts-tour-hero-route">
+                              <span>📍 {highlightBooking.destination_name || 'Destination'}</span>
+                              <span aria-hidden="true">•</span>
+                              <span>👥 {highlightBooking.guests || 1} Traveler(s)</span>
+                            </div>
                           </div>
                         </div>
 
-                        {/* INTERACTIVE PRE-TRIP CHECKLIST */}
-                        <div className="ts-pre-trip-box">
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.45rem', flexWrap: 'wrap', gap: '0.4rem' }}>
-                            <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--color-text-dark)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                              <CheckCircle size={14} color="#16a34a" /> Pre-Trip Preparation Checklist
-                            </span>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a' }}>
-                              {checklistCount} of {DEFAULT_CHECKLIST.length} Ready ({Math.round((checklistCount / DEFAULT_CHECKLIST.length) * 100)}%)
-                            </span>
+                        <div className="ts-tour-card-body">
+                          <div className="ts-stepper-wrap">
+                            <div className="ts-step-item done">
+                              <CheckCircle size={14} />
+                              <span>Booking Placed</span>
+                            </div>
+                            <div className={`ts-step-item ${!isCancelled && !isPending ? 'done' : ''}`}>
+                              <CheckCircle size={14} />
+                              <span>{isCancelled ? 'Cancelled' : isPending ? 'Awaiting Confirmation' : 'Confirmed'}</span>
+                            </div>
+                            <div className={`ts-step-item ${!isCancelled && !isPending ? 'done' : ''}`}>
+                              <CheckCircle size={14} />
+                              <span>{isCancelled ? 'Voided' : 'Vouchers Ready'}</span>
+                            </div>
                           </div>
 
-                          <div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '999px', overflow: 'hidden', marginBottom: '0.65rem' }}>
-                            <div style={{ width: `${(checklistCount / DEFAULT_CHECKLIST.length) * 100}%`, height: '100%', background: '#16a34a', transition: 'width 0.3s ease' }} />
+                          <div className="ts-details-4grid">
+                            <div className="ts-detail-box">
+                              <div className="ts-detail-label">Dates</div>
+                              <div className="ts-detail-val">{highlightBooking.start_date ? formatDate(highlightBooking.start_date) : (highlightBooking.travel_date || '18-11-2026')}</div>
+                            </div>
+                            <div className="ts-detail-box">
+                              <div className="ts-detail-label">Status</div>
+                              <div className="ts-detail-val" style={{ color: highlightStatus.color }}>{highlightStatus.label}</div>
+                            </div>
+                            <div className="ts-detail-box">
+                              <div className="ts-detail-label">Total Amount</div>
+                              <div className="ts-detail-val">{formatPrice(highlightBooking.total_amount)}</div>
+                            </div>
                           </div>
 
-                          <div className="ts-checklist-grid">
-                            {DEFAULT_CHECKLIST.map((item) => (
-                              <label key={item.id} className="ts-checklist-item" style={{ color: checklist[item.id] ? '#16a34a' : '#475569' }}>
-                                <input 
-                                  type="checkbox" 
-                                  checked={Boolean(checklist[item.id])} 
-                                  onChange={() => toggleChecklistItem(item.id)}
-                                />
-                                <span style={{ textDecoration: checklist[item.id] ? 'line-through' : 'none' }}>{item.text}</span>
-                              </label>
-                            ))}
+                          {/* INTERACTIVE PRE-TRIP CHECKLIST */}
+                          <div className="ts-pre-trip-box">
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.45rem', flexWrap: 'wrap', gap: '0.4rem' }}>
+                              <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--color-text-dark)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                <CheckCircle size={14} color="#16a34a" /> Pre-Trip Preparation Checklist
+                              </span>
+                              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a' }}>
+                                {checklistCount} of {DEFAULT_CHECKLIST.length} Ready ({Math.round((checklistCount / DEFAULT_CHECKLIST.length) * 100)}%)
+                              </span>
+                            </div>
+
+                            <div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '999px', overflow: 'hidden', marginBottom: '0.65rem' }}>
+                              <div style={{ width: `${(checklistCount / DEFAULT_CHECKLIST.length) * 100}%`, height: '100%', background: '#16a34a', transition: 'width 0.3s ease' }} />
+                            </div>
+
+                            <div className="ts-checklist-grid">
+                              {DEFAULT_CHECKLIST.map((item) => (
+                                <label key={item.id} className="ts-checklist-item" style={{ color: checklist[item.id] ? '#16a34a' : '#475569' }}>
+                                  <input 
+                                    type="checkbox" 
+                                    checked={Boolean(checklist[item.id])} 
+                                    onChange={() => toggleChecklistItem(item.id)}
+                                  />
+                                  <span style={{ textDecoration: checklist[item.id] ? 'line-through' : 'none' }}>{item.text}</span>
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="ts-hero-tour-actions">
+                            <button
+                              type="button"
+                              className="ts-btn-primary ts-voucher-download-btn"
+                              onClick={() => generateBookingPDF({
+                                id: highlightBooking.display_id || highlightBooking.booking_id,
+                                title: highlightBooking.package_title,
+                                amount: highlightBooking.total_amount,
+                                status: highlightStatus.label,
+                                startDate: highlightBooking.start_date,
+                                endDate: highlightBooking.end_date,
+                                guests: highlightBooking.guests,
+                                guestName: liveUser?.name || 'Verified Traveler',
+                                email: liveUser?.email
+                              })}
+                            >
+                              <FileDown size={15} />
+                              <span>Download Official Voucher &amp; Boarding Pass (PDF)</span>
+                            </button>
+
+                            <a
+                              href={`https://wa.me/?text=${encodeURIComponent(`✈️ Great news! Our trip to "${highlightBooking.package_title}" is ${highlightStatus.label.toLowerCase()}! Booking Ref: ${highlightBooking.display_id || highlightBooking.booking_id}. Destination: ${highlightBooking.destination_name || 'Global Destination'}. Travel Date: ${highlightBooking.start_date ? formatDate(highlightBooking.start_date) : '18-11-2026'}. View details on TravelSphere!`)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="ts-btn-outline ts-whatsapp-share-btn"
+                              title="Share booking with family on WhatsApp"
+                            >
+                              <span>💬 WhatsApp Family</span>
+                            </a>
                           </div>
                         </div>
-
-                        <div className="ts-hero-tour-actions">
-                          <button
-                            type="button"
-                            className="ts-btn-primary ts-voucher-download-btn"
-                            onClick={() => generateBookingPDF({
-                              id: liveBookings[0].display_id || liveBookings[0].booking_id,
-                              title: liveBookings[0].package_title,
-                              amount: liveBookings[0].total_amount,
-                              status: liveBookings[0].status,
-                              startDate: liveBookings[0].start_date,
-                              endDate: liveBookings[0].end_date,
-                              guests: liveBookings[0].guests,
-                              guestName: liveUser?.name || 'Verified Traveler',
-                              email: liveUser?.email
-                            })}
-                          >
-                            <FileDown size={15} />
-                            <span>Download Official Voucher &amp; Boarding Pass (PDF)</span>
-                          </button>
-
-                          <a
-                            href={`https://wa.me/?text=${encodeURIComponent(`✈️ Great news! Our trip to "${liveBookings[0].package_title}" is confirmed! Booking Ref: ${liveBookings[0].display_id || liveBookings[0].booking_id}. Destination: ${liveBookings[0].destination_name || 'Global Destination'}. Travel Date: ${liveBookings[0].start_date ? formatDate(liveBookings[0].start_date) : '18-11-2026'}. View details on TravelSphere!`)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="ts-btn-outline ts-whatsapp-share-btn"
-                            title="Share booking with family on WhatsApp"
-                          >
-                            <span>💬 WhatsApp Family</span>
-                          </a>
-                        </div>
-                      </div>
-                    </>
-                  ) : (
+                      </>
+                    );
+                  })() || (
                     <div style={{ padding: '3rem 2rem', textTransform: 'none', textAlign: 'center' }}>
                       <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🗺️</div>
                       <h3 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '0.5rem', color: 'var(--color-text-dark)' }}>
@@ -2789,17 +3066,24 @@ const CustomerDashboard = () => {
                                 >
                                   <FileDown size={13} /> <span>Voucher PDF</span>
                                 </button>
-                                {b.status !== 'Cancelled' && b.status !== 'cancelled' ? (
-                                  <button 
-                                    type="button"
-                                    className="ts-btn-outline ts-table-action-btn ts-action-cancel" 
-                                    onClick={() => handleCancelBooking(b.booking_id || b.id || b.display_id)}
-                                  >
-                                    Cancel
-                                  </button>
-                                ) : (
-                                  <span className="ts-cancelled-label">Cancelled</span>
-                                )}
+                                {(() => {
+                                  const statusLabel = getBookingStatusDisplay(b).label;
+                                  if (statusLabel === 'Cancelled') {
+                                    return <span className="ts-cancelled-label">Cancelled</span>;
+                                  }
+                                  if (statusLabel === 'Finished') {
+                                    return <span className="ts-cancelled-label" style={{ color: '#64748b' }}>Finished</span>;
+                                  }
+                                  return (
+                                    <button 
+                                      type="button"
+                                      className="ts-btn-outline ts-table-action-btn ts-action-cancel" 
+                                      onClick={() => handleCancelBooking(b.booking_id || b.id || b.display_id)}
+                                    >
+                                      Cancel
+                                    </button>
+                                  );
+                                })()}
                                 {getBookingStatusDisplay(b).label === 'Finished' && (
                                   <button 
                                     type="button"
@@ -2887,18 +3171,25 @@ const CustomerDashboard = () => {
                           >
                             <FileDown size={14} /> Voucher PDF
                           </button>
-                          {b.status !== 'Cancelled' && b.status !== 'cancelled' ? (
-                            <button 
-                              type="button"
-                              className="ts-btn-outline" 
-                              style={{ color: '#dc2626', borderColor: '#fecaca' }}
-                              onClick={() => handleCancelBooking(b.booking_id || b.id || b.display_id)}
-                            >
-                              Cancel
-                            </button>
-                          ) : (
-                            <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic', alignSelf: 'center', padding: '0 0.5rem' }}>Cancelled</span>
-                          )}
+                          {(() => {
+                            const statusLabel = getBookingStatusDisplay(b).label;
+                            if (statusLabel === 'Cancelled') {
+                              return <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic', alignSelf: 'center', padding: '0 0.5rem' }}>Cancelled</span>;
+                            }
+                            if (statusLabel === 'Finished') {
+                              return <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600, alignSelf: 'center', padding: '0 0.5rem' }}>Finished</span>;
+                            }
+                            return (
+                              <button 
+                                type="button"
+                                className="ts-btn-outline" 
+                                style={{ color: '#dc2626', borderColor: '#fecaca' }}
+                                onClick={() => handleCancelBooking(b.booking_id || b.id || b.display_id)}
+                              >
+                                Cancel
+                              </button>
+                            );
+                          })()}
                           {getBookingStatusDisplay(b).label === 'Finished' && (
                             <button 
                               type="button"
@@ -3003,7 +3294,7 @@ const CustomerDashboard = () => {
                 <div>
                   <div className="ts-section-tag">RESERVATION DIRECTORY</div>
                   <div className="ts-section-title">
-                    {bookingFilter === 'flight' ? 'Flight Bookings' : bookingFilter === 'train' ? 'Train Bookings' : bookingFilter === 'bus' ? 'Bus Bookings' : bookingFilter === 'car' ? 'Car Rental Bookings' : bookingFilter === 'package' ? 'Tour Package Bookings' : 'All Travel Bookings'} ({displayedBookings.length})
+                    {bookingFilter === 'flight' ? 'Flight Bookings' : bookingFilter === 'train' ? 'Train Bookings' : bookingFilter === 'bus' ? 'Bus Bookings' : bookingFilter === 'car' ? 'Car Rental Bookings' : bookingFilter === 'guide' ? 'Tour Guide Bookings' : bookingFilter === 'package' ? 'Tour Package Bookings' : 'All Travel Bookings'} ({displayedBookings.length})
                   </div>
                 </div>
 
@@ -3955,17 +4246,24 @@ const CustomerDashboard = () => {
                               >
                                 <FileDown size={13} /> <span>Voucher PDF</span>
                               </button>
-                              {b.status !== 'Cancelled' && b.status !== 'cancelled' ? (
-                                <button 
-                                  type="button"
-                                  className="ts-btn-outline ts-table-action-btn ts-action-cancel" 
-                                  onClick={() => handleCancelBooking(b.booking_id || b.id || b.display_id)}
-                                >
-                                  Cancel
-                                </button>
-                              ) : (
-                                <span className="ts-cancelled-label">Cancelled</span>
-                              )}
+                              {(() => {
+                                const statusLabel = getBookingStatusDisplay(b).label;
+                                if (statusLabel === 'Cancelled') {
+                                  return <span className="ts-cancelled-label">Cancelled</span>;
+                                }
+                                if (statusLabel === 'Finished') {
+                                  return <span className="ts-cancelled-label" style={{ color: '#64748b' }}>Finished</span>;
+                                }
+                                return (
+                                  <button 
+                                    type="button"
+                                    className="ts-btn-outline ts-table-action-btn ts-action-cancel" 
+                                    onClick={() => handleCancelBooking(b.booking_id || b.id || b.display_id)}
+                                  >
+                                    Cancel
+                                  </button>
+                                );
+                              })()}
                               {getBookingStatusDisplay(b).label === 'Finished' && (
                                 <button 
                                   type="button"
@@ -4105,18 +4403,25 @@ const CustomerDashboard = () => {
                         >
                           <FileDown size={14} /> Voucher PDF
                         </button>
-                        {b.status !== 'Cancelled' && b.status !== 'cancelled' ? (
-                          <button 
-                            type="button"
-                            className="ts-btn-outline" 
-                            style={{ color: '#dc2626', borderColor: '#fecaca' }}
-                            onClick={() => handleCancelBooking(b.booking_id || b.id || b.display_id)}
-                          >
-                            Cancel
-                          </button>
-                        ) : (
-                          <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic', alignSelf: 'center', padding: '0 0.5rem' }}>Cancelled</span>
-                        )}
+                        {(() => {
+                          const statusLabel = getBookingStatusDisplay(b).label;
+                          if (statusLabel === 'Cancelled') {
+                            return <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic', alignSelf: 'center', padding: '0 0.5rem' }}>Cancelled</span>;
+                          }
+                          if (statusLabel === 'Finished') {
+                            return <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600, alignSelf: 'center', padding: '0 0.5rem' }}>Finished</span>;
+                          }
+                          return (
+                            <button 
+                              type="button"
+                              className="ts-btn-outline" 
+                              style={{ color: '#dc2626', borderColor: '#fecaca' }}
+                              onClick={() => handleCancelBooking(b.booking_id || b.id || b.display_id)}
+                            >
+                              Cancel
+                            </button>
+                          );
+                        })()}
                         {getBookingStatusDisplay(b).label === 'Finished' && (
                           <button 
                             type="button"
@@ -4431,14 +4736,24 @@ const CustomerDashboard = () => {
                           </div>
                         </div>
 
-                        <button 
-                          type="button"
-                          className="ts-btn-outline" 
-                          style={{ padding: '0.35rem 0.75rem', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
-                          onClick={() => handleStartEditReview(rev)}
-                        >
-                          <Edit size={13} /> Edit Review
-                        </button>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                          <button 
+                            type="button"
+                            className="ts-btn-outline" 
+                            style={{ padding: '0.35rem 0.75rem', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                            onClick={() => handleStartEditReview(rev)}
+                          >
+                            <Edit size={13} /> Edit Review
+                          </button>
+                          <button 
+                            type="button"
+                            className="ts-btn-outline" 
+                            style={{ padding: '0.35rem 0.75rem', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#dc2626', borderColor: '#fecaca' }}
+                            onClick={() => handleDeleteReview(rev)}
+                          >
+                            <Trash2 size={13} /> Delete
+                          </button>
+                        </div>
                       </div>
 
                       <div className="ts-review-body">
@@ -4545,11 +4860,11 @@ const CustomerDashboard = () => {
                     { package_id: 3, title: 'Bali Beach Villa & Temple Discovery', category: 'Beach & Islands', location: 'Bali, Indonesia', days: 5, price: '1120.00', rating: '4.7', image_url: '/destination-images/bali.webp', description: 'Tropical beaches, Sacred Monkey Forest, Ubud rice terraces, and spiritual spa wellness.', inclusions: '✈ Flights • 🏨 4★ Resort • 🚗 Transfers • 🎟 Sightseeing' },
                     { package_id: 4, title: 'Swiss Alps Glacier & Scenic Express', category: 'Mountain Escapes', location: 'Interlaken, Switzerland', days: 8, price: '1985.00', rating: '5.0', image_url: '/destination-images/swiss-alps.webp', description: 'Majestic glacier peaks, first class panoramic trains, and Interlaken alpine lakes.', inclusions: '✈ Flights • 🚆 Glacier Express • 🏨 Chalet Stay • 🥐 Daily Meals' },
                     { package_id: 5, title: 'Kyoto Temple & Cherry Blossom Tour', category: 'Culture & Heritage', location: 'Kyoto, Japan', days: 7, price: '1450.00', rating: '4.9', image_url: '/destination-images/kyoto.webp', description: 'Historic UNESCO temples, blooming sakura gardens, tea ceremonies, and bamboo groves.', inclusions: '✈ Flights • 🚆 Bullet Train • 🏨 Traditional Ryokan • 🍵 Tea Ceremony' },
-                    { package_id: 6, title: 'Manali & Solang Valley Snow Expedition', category: 'Mountain Escapes', location: 'Himachal Pradesh, India', days: 5, price: '750.00', rating: '4.6', image_url: '/destination-images/manali.webp', description: 'Snow activities in Solang, Rohtang Pass excursions, and scenic pine valley retreats.', inclusions: '🚌 Luxury Bus • 🏨 Mountain Resort • 🎿 Snow Sports • 🍽 Meals' },
-                    { package_id: 7, title: 'Phuket & Krabi Island Hopping Quest', category: 'Beach & Islands', location: 'Thailand', days: 6, price: '980.00', rating: '4.8', image_url: '/destination-images/phuket.webp', description: 'Coral island speedboat excursions, Maya Bay snorkeling, and vibrant night markets.', inclusions: '✈ Flights • 🏨 Beachfront Hotel • 🚤 Speedboat • 🍽 Breakfast' },
+                    { package_id: 6, title: 'Dubai Desert Resort & Luxury Skyscraper', category: 'Luxury & Wellness', location: 'Dubai, UAE', days: 4, price: '2450.00', rating: '4.9', image_url: '/destination-images/dubai.webp', description: 'Burj Al Arab dining, dune bashing safari, private yacht rental, and helicopter city flight.', inclusions: '✈ Flights • 🏨 7★ Resort • 🚁 Helicopter Tour • 🏎 Desert Safari' },
+                    { package_id: 7, title: 'Paris VIP Art & Seine Culinary Discovery', category: 'Luxury & Wellness', location: 'Paris, France', days: 5, price: '1650.00', rating: '4.8', image_url: '/destination-images/paris.webp', description: 'Louvre museum VIP entry, Montmartre walks, Eiffel Tower champagne lounge, and Seine dining.', inclusions: '✈ Flights • 🏨 5★ Palace Hotel • 🎟 Louvre VIP • 🍷 Gourmet Cruise' },
                     { package_id: 8, title: 'Rajasthan Royal Forts & Heritage Safari', category: 'Culture & Heritage', location: 'Jaipur & Udaipur, India', days: 6, price: '1280.00', rating: '4.8', image_url: '/destination-images/rajasthan.webp', description: 'Amber Fort VIP tour, Lake Pichola boating, Thar desert camel safari, and palace stays.', inclusions: '🚗 Private Cab • 🏰 Royal Palace • 🐫 Desert Safari • 🍽 All Meals' },
-                    { package_id: 9, title: 'Paris VIP Art & Seine Culinary Discovery', category: 'Luxury & Wellness', location: 'Paris, France', days: 5, price: '1650.00', rating: '4.8', image_url: '/destination-images/paris.webp', description: 'Louvre museum VIP entry, Montmartre walks, Eiffel Tower champagne lounge, and Seine dining.', inclusions: '✈ Flights • 🏨 5★ Palace Hotel • 🎟 Louvre VIP • 🍷 Gourmet Cruise' },
-                    { package_id: 10, title: 'Dubai Desert Resort & Luxury Skyscraper', category: 'Luxury & Wellness', location: 'Dubai, UAE', days: 4, price: '2450.00', rating: '4.9', image_url: '/destination-images/dubai.webp', description: 'Burj Al Arab dining, dune bashing safari, private yacht rental, and helicopter city flight.', inclusions: '✈ Flights • 🏨 7★ Resort • 🚁 Helicopter Tour • 🏎 Desert Safari' },
+                    { package_id: 9, title: 'Manali & Solang Valley Snow Expedition', category: 'Mountain Escapes', location: 'Himachal Pradesh, India', days: 5, price: '750.00', rating: '4.6', image_url: '/destination-images/manali.webp', description: 'Snow activities in Solang, Rohtang Pass excursions, and scenic pine valley retreats.', inclusions: '🚌 Luxury Bus • 🏨 Mountain Resort • 🎿 Snow Sports • 🍽 Meals' },
+                    { package_id: 10, title: 'Phuket & Krabi Island Hopping Quest', category: 'Beach & Islands', location: 'Thailand', days: 6, price: '980.00', rating: '4.8', image_url: '/destination-images/phuket.webp', description: 'Coral island speedboat excursions, Maya Bay snorkeling, and vibrant night markets.', inclusions: '✈ Flights • 🏨 Beachfront Hotel • 🚤 Speedboat • 🍽 Breakfast' },
                     { package_id: 11, title: 'Tokyo Bullet Train & Mt Fuji Quest', category: 'International Getaways', location: 'Tokyo, Japan', days: 6, price: '1350.00', rating: '4.9', image_url: '/destination-images/tokyo.webp', description: 'Shinkansen high-speed rail, Mt Fuji panoramas, Akihabara tech tour, and Michelin dining.', inclusions: '✈ Flights • 🏨 City Center Hotel • 🚄 Bullet Train • 🗼 Skytree Pass' },
                     { package_id: 12, title: 'Amsterdam Canals & Tulip Garden Escape', category: 'International Getaways', location: 'Netherlands', days: 5, price: '1550.00', rating: '4.7', image_url: '/destination-images/amsterdam.webp', description: 'Keukenhof tulip park, historic canal cruise, Van Gogh museum, and windmill countryside.', inclusions: '✈ Flights • 🏨 Canal Hotel • 🚢 Boat Cruise • 🌷 Keukenhof Entry' }
                   ];
@@ -4557,7 +4872,7 @@ const CustomerDashboard = () => {
                   let list = allPackages.length > 0 ? allPackages : fallbackList;
 
                   if (selectedCategory !== 'All') {
-                    list = list.filter(p => (p.category || '').toLowerCase() === selectedCategory.toLowerCase());
+                    list = list.filter(p => matchesExploreCategory(p, selectedCategory));
                   }
 
                   if (pkgSearch.trim()) {
@@ -4895,7 +5210,7 @@ const CustomerDashboard = () => {
               )}
 
               <div className="ts-guides-grid">
-                {CERTIFIED_GUIDES.map(guide => (
+                {liveGuides.map(guide => (
                   <div key={guide.id} style={{ background: '#fff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '1.5rem', boxShadow: '0 4px 16px rgba(0,0,0,0.04)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                     <div>
                       <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1rem' }}>
@@ -5132,7 +5447,7 @@ const CustomerDashboard = () => {
                       >
                         {COUNTRIES.map(c => (
                           <option key={c.code} value={c.code}>
-                            {c.flag} {c.name} ({c.code})
+                            {c.flag} {c.name} ({c.dialCode})
                           </option>
                         ))}
                       </select>
@@ -5151,7 +5466,7 @@ const CustomerDashboard = () => {
                       />
                     </div>
                     <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.25rem' }}>
-                      {activeCountry.code === '+91' 
+                      {activeCountry.code === 'IN' 
                         ? 'For India (+91), exactly 10 digits required.' 
                         : `Enter up to ${activeCountry.digits} digits for ${activeCountry.name}.`}
                     </div>
@@ -5260,9 +5575,14 @@ const CustomerDashboard = () => {
               }
             } catch { /* ignore */ }
             const allFaqs = [...defaultFaqs];
-            adminFaqs.forEach(af => {
+            [...(Array.isArray(apiFaqs) ? apiFaqs : []), ...adminFaqs].forEach(af => {
+              if (!af?.question) return;
               if (!allFaqs.some(df => df.question.toLowerCase() === String(af.question || '').toLowerCase())) {
-                allFaqs.push(af);
+                allFaqs.push({
+                  category: af.category || 'General',
+                  question: af.question,
+                  answer: af.answer
+                });
               }
             });
             const categories = ['All', ...new Set(allFaqs.map(f => f.category))];
@@ -5297,14 +5617,19 @@ const CustomerDashboard = () => {
                 message: helpTicketForm.message.trim()
               });
 
-              try {
-                await api.post('/support/tickets', {
-                  email: emailAddr,
-                  topic: categoryLabel,
-                  message: helpTicketForm.message.trim(),
-                  ticket
-                });
-              } catch { /* offline fallback */ }
+              if (isServerAuthenticated()) {
+                try {
+                  await api.post('/support/tickets', {
+                    name: customerName,
+                    email: emailAddr,
+                    category: categoryLabel,
+                    topic: categoryLabel,
+                    subject: subjectText,
+                    message: helpTicketForm.message.trim(),
+                    ticket
+                  });
+                } catch { /* offline fallback */ }
+              }
 
               setUserSupportTickets(dashboardService.getCustomerSupportTickets(emailAddr));
               setHelpTicketSent(ticket);

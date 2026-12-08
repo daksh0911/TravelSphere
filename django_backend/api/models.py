@@ -85,6 +85,8 @@ class Package(models.Model):
     package_id = models.AutoField(primary_key=True)
     destination = models.ForeignKey(Destination, on_delete=models.SET_NULL, null=True, db_column='destination_id')
     title = models.CharField(max_length=200)
+    category = models.CharField(max_length=100, null=True, blank=True, default='Culture & Heritage')
+    location = models.CharField(max_length=200, null=True, blank=True)
     description = models.TextField(null=True, blank=True)
     days = models.IntegerField(default=5)
     nights = models.IntegerField(default=4)
@@ -206,6 +208,16 @@ class Booking(models.Model):
     vehicle = models.ForeignKey(Vehicle, on_delete=models.SET_NULL, null=True, db_column='vehicle_id')
     guide = models.ForeignKey(TourGuide, on_delete=models.SET_NULL, null=True, db_column='guide_id')
     coupon = models.ForeignKey(Coupon, on_delete=models.SET_NULL, null=True, db_column='coupon_id')
+    booking_type = models.CharField(max_length=30, default='package')
+    package_title = models.CharField(max_length=255, null=True, blank=True)
+    destination_name = models.CharField(max_length=200, null=True, blank=True)
+    departure_city = models.CharField(max_length=200, null=True, blank=True)
+    carrier = models.CharField(max_length=150, null=True, blank=True)
+    seat = models.CharField(max_length=150, null=True, blank=True)
+    gate = models.CharField(max_length=80, null=True, blank=True)
+    departure_time = models.CharField(max_length=50, null=True, blank=True)
+    payment_method = models.CharField(max_length=50, null=True, blank=True)
+    guide_name = models.CharField(max_length=150, null=True, blank=True)
     start_date = models.DateField()
     end_date = models.DateField()
     guests = models.IntegerField(default=2)
@@ -289,9 +301,31 @@ class Review(models.Model):
     review_id = models.AutoField(primary_key=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE, db_column='user_id')
     booking = models.ForeignKey(Booking, on_delete=models.SET_NULL, null=True, db_column='booking_id')
+    package_id = models.IntegerField(null=True, blank=True)
+    package_title = models.CharField(max_length=255, null=True, blank=True)
     rating = models.PositiveSmallIntegerField(default=5)
     comment = models.TextField(null=True, blank=True)
+    updated_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         db_table = 'reviews'
+
+
+class SupportTicket(models.Model):
+    ticket_id = models.AutoField(primary_key=True)
+    ticket_code = models.CharField(max_length=40, null=True, blank=True)
+    user_id = models.IntegerField(null=True, blank=True)
+    name = models.CharField(max_length=100)
+    email = models.CharField(max_length=254)
+    category = models.CharField(max_length=100, default='General')
+    topic = models.CharField(max_length=80, default='general')
+    subject = models.CharField(max_length=200, null=True, blank=True)
+    message = models.TextField()
+    status = models.CharField(max_length=20, default='open')
+    response = models.TextField(null=True, blank=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'support_tickets'
