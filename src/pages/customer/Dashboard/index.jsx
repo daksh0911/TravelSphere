@@ -1006,7 +1006,7 @@ const CustomerDashboard = () => {
       if (!e.target.closest('.ts-user-profile-btn') && !e.target.closest('.ts-profile-dropdown') && !e.target.closest('.ts-user-menu-dropdown')) {
         setShowUserDropdown(false);
       }
-      if (!e.target.closest('.ts-mobile-menu-btn') && !e.target.closest('.ts-mobile-drawer')) {
+      if (!e.target.closest('.ts-drawer-trigger') && !e.target.closest('.ts-mobile-drawer')) {
         setShowMobileDrawer(false);
       }
     };
@@ -1872,17 +1872,6 @@ const CustomerDashboard = () => {
       {/* 1. TOP HEADER NAVBAR */}
       <header className="ts-top-nav">
         <div className="ts-top-nav-left">
-          {/* Mobile Hamburger Menu Button */}
-          <button 
-            type="button" 
-            className="ts-mobile-menu-btn"
-            onClick={() => setShowMobileDrawer(prev => !prev)}
-            aria-label="Toggle navigation drawer"
-            title="Navigation Menu"
-          >
-            {showMobileDrawer ? <X size={22} /> : <Menu size={22} />}
-          </button>
-
           <Link to="/" className="ts-logo-wrap">
             <div className="ts-logo-icon">✈</div>
             <span>TravelSphere</span>
@@ -2170,26 +2159,10 @@ const CustomerDashboard = () => {
               </button>
             </div>
 
-            <div className="ts-drawer-section-title">PORTAL NAVIGATION</div>
-            <nav className="ts-drawer-nav">
+            <nav className="ts-drawer-nav" aria-label="Secondary and Account Navigation">
+              <div className="ts-drawer-section-title">BOOKING CATEGORIES</div>
               <button 
-                className={`ts-drawer-link ${activeTab === 'dashboard' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('dashboard'); setShowMobileDrawer(false); }}
-              >
-                <LayoutDashboard size={18} />
-                <span>Dashboard Overview</span>
-              </button>
-
-              <button 
-                className={`ts-drawer-link ${activeTab === 'bookings' && bookingFilter === 'all' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('bookings'); setBookingFilter('all'); setShowMobileDrawer(false); }}
-              >
-                <Calendar size={18} />
-                <span>My Bookings</span>
-                {liveBookings.length > 0 && <span className="ts-drawer-badge">{liveBookings.length}</span>}
-              </button>
-
-              <button 
+                type="button"
                 className={`ts-drawer-link ${activeTab === 'bookings' && bookingFilter === 'flight' ? 'active' : ''}`}
                 onClick={() => { setActiveTab('bookings'); setBookingFilter('flight'); setShowMobileDrawer(false); }}
               >
@@ -2199,6 +2172,7 @@ const CustomerDashboard = () => {
               </button>
 
               <button 
+                type="button"
                 className={`ts-drawer-link ${activeTab === 'bookings' && bookingFilter === 'train' ? 'active' : ''}`}
                 onClick={() => { setActiveTab('bookings'); setBookingFilter('train'); setShowMobileDrawer(false); }}
               >
@@ -2208,6 +2182,7 @@ const CustomerDashboard = () => {
               </button>
 
               <button 
+                type="button"
                 className={`ts-drawer-link ${activeTab === 'bookings' && bookingFilter === 'bus' ? 'active' : ''}`}
                 onClick={() => { setActiveTab('bookings'); setBookingFilter('bus'); setShowMobileDrawer(false); }}
               >
@@ -2217,6 +2192,7 @@ const CustomerDashboard = () => {
               </button>
 
               <button 
+                type="button"
                 className={`ts-drawer-link ${activeTab === 'bookings' && bookingFilter === 'car' ? 'active' : ''}`}
                 onClick={() => { setActiveTab('bookings'); setBookingFilter('car'); setShowMobileDrawer(false); }}
               >
@@ -2226,32 +2202,18 @@ const CustomerDashboard = () => {
               </button>
 
               <button 
-                className={`ts-drawer-link ${activeTab === 'wishlist' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('wishlist'); setShowMobileDrawer(false); }}
-              >
-                <Heart size={18} />
-                <span>Adventures Wishlist</span>
-                {liveWishlist.length > 0 && <span className="ts-drawer-badge">{liveWishlist.length}</span>}
-              </button>
-
-              <button 
-                className={`ts-drawer-link ${activeTab === 'plans' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('plans'); setShowMobileDrawer(false); }}
-              >
-                <Compass size={18} />
-                <span>Custom Trip Plans</span>
-                {savedTripPlans.length > 0 && <span className="ts-drawer-badge">{savedTripPlans.length}</span>}
-              </button>
-
-              <button 
-                className={`ts-drawer-link ${activeTab === 'guides' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('guides'); setShowMobileDrawer(false); }}
+                type="button"
+                className={`ts-drawer-link ${activeTab === 'bookings' && bookingFilter === 'guide' ? 'active' : ''}`}
+                onClick={() => { setActiveTab('bookings'); setBookingFilter('guide'); setShowMobileDrawer(false); }}
               >
                 <Award size={18} />
-                <span>Tour Guides</span>
+                <span>Booked Tour Guides</span>
+                {guideBookings.length > 0 && <span className="ts-drawer-badge">{guideBookings.length}</span>}
               </button>
 
+              <div className="ts-drawer-section-title">DISCOVER &amp; COMMUNITY</div>
               <button 
+                type="button"
                 className={`ts-drawer-link ${activeTab === 'explore' ? 'active' : ''}`}
                 onClick={() => { setActiveTab('explore'); setShowMobileDrawer(false); }}
               >
@@ -2260,6 +2222,16 @@ const CustomerDashboard = () => {
               </button>
 
               <button 
+                type="button"
+                className={`ts-drawer-link ${activeTab === 'guides' ? 'active' : ''}`}
+                onClick={() => { setActiveTab('guides'); setShowMobileDrawer(false); }}
+              >
+                <Award size={18} />
+                <span>Hire Tour Guides</span>
+              </button>
+
+              <button 
+                type="button"
                 className={`ts-drawer-link ${activeTab === 'reviews' ? 'active' : ''}`}
                 onClick={() => { setActiveTab('reviews'); setShowMobileDrawer(false); }}
               >
@@ -2268,12 +2240,32 @@ const CustomerDashboard = () => {
                 {reviews.length > 0 && <span className="ts-drawer-badge">{reviews.length}</span>}
               </button>
 
+              <div className="ts-drawer-section-title">ACCOUNT &amp; SUPPORT</div>
               <button 
-                className={`ts-drawer-link ${activeTab === 'profile' ? 'active' : ''}`}
+                type="button"
+                className={`ts-drawer-link ${activeTab === 'profile' || activeTab === 'settings' ? 'active' : ''}`}
                 onClick={() => { setActiveTab('profile'); setShowMobileDrawer(false); }}
               >
                 <Settings size={18} />
-                <span>Account & Profile</span>
+                <span>Account &amp; Profile</span>
+              </button>
+
+              <button 
+                type="button"
+                className="ts-drawer-link"
+                onClick={() => { setShowMobileDrawer(false); navigate('/support'); }}
+              >
+                <HelpCircle size={18} />
+                <span>Help &amp; FAQs</span>
+              </button>
+
+              <button 
+                type="button"
+                className="ts-drawer-link"
+                onClick={() => { setShowMobileDrawer(false); navigate('/'); }}
+              >
+                <ExternalLink size={18} />
+                <span>TravelSphere Home</span>
               </button>
             </nav>
 
@@ -5735,9 +5727,10 @@ const CustomerDashboard = () => {
 
         <button 
           type="button" 
-          className={`ts-bottom-nav-item ${showMobileDrawer ? 'active' : ''}`}
+          className={`ts-bottom-nav-item ts-drawer-trigger ${showMobileDrawer ? 'active' : ''}`}
           onClick={() => setShowMobileDrawer(prev => !prev)}
-          aria-label="Open menu drawer"
+          aria-expanded={showMobileDrawer}
+          aria-label="More options and account menu"
         >
           <Menu size={20} />
           <span>More</span>

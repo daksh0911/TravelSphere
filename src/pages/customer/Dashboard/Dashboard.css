@@ -55,26 +55,6 @@
   flex-shrink: 0;
 }
 
-.ts-mobile-menu-btn {
-  display: none;
-  background: rgba(163, 112, 76, 0.08);
-  border: 1px solid rgba(163, 112, 76, 0.22);
-  color: var(--primary-copper, #a3704c);
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  cursor: pointer;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s ease;
-  flex-shrink: 0;
-}
-
-.ts-mobile-menu-btn:hover {
-  background: rgba(163, 112, 76, 0.16);
-  transform: scale(1.02);
-}
-
 .ts-logo-wrap {
   display: flex;
   align-items: center;
@@ -1571,10 +1551,6 @@
 }
 
 @media (max-width: 1080px) {
-  .ts-mobile-menu-btn {
-    display: flex !important;
-  }
-
   .ts-nav-links {
     display: none !important;
   }
@@ -1615,13 +1591,6 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-  }
-
-  .ts-mobile-menu-btn {
-    display: flex !important;
-    width: 34px;
-    height: 34px;
-    border-radius: 9px;
   }
 
   .ts-top-nav-left {
@@ -2339,12 +2308,18 @@
 }
 
 .ts-drawer-section-title {
-  padding: 0.85rem 1.15rem 0.35rem;
-  font-size: 0.7rem;
+  padding: 0.85rem 0.95rem 0.35rem;
+  font-size: 0.68rem;
   font-weight: 800;
   color: #94a3b8;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
+}
+
+.ts-drawer-section-title:not(:first-child) {
+  margin-top: 0.35rem;
+  border-top: 1px solid #f1f5f9;
+  padding-top: 0.9rem;
 }
 
 .ts-drawer-nav {
