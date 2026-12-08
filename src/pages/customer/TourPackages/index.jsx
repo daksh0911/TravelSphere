@@ -428,6 +428,7 @@ export default function TourPackagesPage() {
                     type="date"
                     name="checkIn"
                     required
+                    min={new Date().toLocaleDateString('en-CA')}
                     value={checkInDate}
                     onChange={(e) => handleCheckInChange(e.target.value)}
                   />
@@ -438,7 +439,7 @@ export default function TourPackagesPage() {
                     name="checkOut"
                     required
                     value={checkOutDate}
-                    min={checkInDate}
+                    min={checkInDate || new Date().toLocaleDateString('en-CA')}
                     onChange={(e) => setCheckOutDate(e.target.value)}
                   />
                 </label>

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../../services/api';
+import dashboardService from '../../../services/dashboardDataService';
 import { useAuth } from '../../../context/useAuth';
 import { useCurrency } from '../../../context/useCurrency';
 import { generateBookingPDF } from '../../../utils/pdfVoucher';
@@ -110,11 +111,39 @@ export default function CheckoutModal({
   const effectiveEndDate = bookingDetails.endDate || futureDates.endStr;
 
   const basePrice = Number(bookingDetails.subtotal || bookingDetails.amount || bookingDetails.price || 500);
-  const selectedGuide = TOUR_GUIDES.find(g => String(g.id) === String(selectedGuideId)) || TOUR_GUIDES[0];
+  const bookingTypeLower = String(bookingDetails.type || bookingDetails.item_type || '').toLowerCase();
+  const hideGuideSection = ['flight', 'train', 'bus', 'car', 'guide'].includes(bookingTypeLower);
+  const selectedGuide = hideGuideSection
+    ? TOUR_GUIDES[0]
+    : (TOUR_GUIDES.find(g => String(g.id) === String(selectedGuideId)) || TOUR_GUIDES[0]);
   const guideFee = selectedGuide?.fee || 0;
   const subtotalWithGuide = basePrice + guideFee;
   const discountAmount = appliedCoupon ? Number(appliedCoupon.discount) || 0 : 0;
   const finalPayable = Math.max(0, subtotalWithGuide - discountAmount);
+
+  const usedCouponsKey = user?.email
+    ? `ts_used_coupons_${String(user.email).trim().toLowerCase().replace(/[^a-z0-9]/g, '_')}`
+    : 'ts_used_coupons_guest';
+
+  const getUsedCoupons = () => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(usedCouponsKey) || '[]');
+      return Array.isArray(parsed) ? parsed.map(c => String(c).toUpperCase()) : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const markCouponUsed = (code) => {
+    if (!code) return;
+    try {
+      const upper = String(code).trim().toUpperCase();
+      const existing = getUsedCoupons();
+      if (!existing.includes(upper)) {
+        localStorage.setItem(usedCouponsKey, JSON.stringify([...existing, upper]));
+      }
+    } catch { /* ignore */ }
+  };
 
   const calculateDiscount = (codeClean, grossAmount) => {
     const codeUpper = codeClean.trim().toUpperCase();
@@ -164,6 +193,11 @@ export default function CheckoutModal({
 
     // Pre-calculate known discount mapping for instant client-side responsiveness
     const codeUpper = codeClean.toUpperCase();
+    if (getUsedCoupons().includes(codeUpper)) {
+      setCouponError(`You have already used coupon ${codeUpper}. Each coupon can only be used once per user.`);
+      setCouponLoading(false);
+      return;
+    }
     const localResult = calculateDiscount(codeClean, subtotalWithGuide);
 
     try {
@@ -250,16 +284,21 @@ export default function CheckoutModal({
         booking_id: generateBookingId(payRes.data?.booking_id || payRes.data?.bookingId || bookingDetails.bookingId),
         display_id: payRes.data?.booking_id ? `BK-${payRes.data.booking_id}` : generateDisplayId(),
         package_title: bookingDetails.title,
+        departure_city: bookingDetails.departure || '',
         destination_name: bookingDetails.destination || 'Global Destination',
         booking_type: bookingDetails.type || 'package',
         start_date: effectiveStartDate,
         end_date: effectiveEndDate,
+        departure_time: bookingDetails.departureTime || '',
+        seat: bookingDetails.seat || '',
+        carrier: bookingDetails.carrier || '',
         guests: bookingDetails.guests || 2,
         guide_id: selectedGuide?.id || null,
         guide_name: selectedGuide?.id ? selectedGuide.name : null,
         total_amount: finalPayable,
         status: 'confirmed',
         payment_method: method,
+        notes: bookingDetails.notes || '',
         transaction_ref: generateTxnRef(payRes.data?.transaction_ref || payRes.data?.transactionRef)
       };
 
@@ -271,6 +310,10 @@ export default function CheckoutModal({
         const stored = JSON.parse(localStorage.getItem(tripKey) || '[]');
         localStorage.setItem(tripKey, JSON.stringify([confirmedBooking, ...stored]));
       } catch { /* ignore */ }
+      if (appliedCoupon?.code) markCouponUsed(appliedCoupon.code);
+      if (['flight', 'train', 'bus', 'car'].includes(bookingTypeLower)) {
+        dashboardService.decrementTransportSeats(bookingDetails.serviceId, bookingDetails.guests || 1, bookingDetails.title);
+      }
 
       setPaymentSuccess(confirmedBooking);
       if (onSuccess) onSuccess(confirmedBooking);
@@ -281,16 +324,21 @@ export default function CheckoutModal({
         booking_id: generateBookingId(null),
         display_id: generateDisplayId(),
         package_title: bookingDetails.title,
+        departure_city: bookingDetails.departure || '',
         destination_name: bookingDetails.destination || 'Destination',
         booking_type: bookingDetails.type || 'package',
         start_date: effectiveStartDate,
         end_date: effectiveEndDate,
+        departure_time: bookingDetails.departureTime || '',
+        seat: bookingDetails.seat || '',
+        carrier: bookingDetails.carrier || '',
         guests: bookingDetails.guests || 2,
         guide_id: selectedGuide?.id || null,
         guide_name: selectedGuide?.id ? selectedGuide.name : null,
         total_amount: finalPayable,
         status: 'confirmed',
         payment_method: method,
+        notes: bookingDetails.notes || '',
         transaction_ref: generateLocalTxnRef()
       };
 
@@ -301,6 +349,10 @@ export default function CheckoutModal({
         const stored = JSON.parse(localStorage.getItem(tripKey) || '[]');
         localStorage.setItem(tripKey, JSON.stringify([fallbackTxn, ...stored]));
       } catch { /* ignore */ }
+      if (appliedCoupon?.code) markCouponUsed(appliedCoupon.code);
+      if (['flight', 'train', 'bus', 'car'].includes(bookingTypeLower)) {
+        dashboardService.decrementTransportSeats(bookingDetails.serviceId, bookingDetails.guests || 1, bookingDetails.title);
+      }
 
       setPaymentSuccess(fallbackTxn);
       if (onSuccess) onSuccess(fallbackTxn);
@@ -313,11 +365,15 @@ export default function CheckoutModal({
     if (!paymentSuccess) return;
     generateBookingPDF({
       id: paymentSuccess.display_id,
+      bookingType: paymentSuccess.booking_type || bookingTypeLower,
       title: paymentSuccess.package_title,
+      origin: paymentSuccess.departure_city || bookingDetails.departure || '',
       destination: paymentSuccess.destination_name,
+      seat: paymentSuccess.seat || bookingDetails.seat || '',
+      departureTime: paymentSuccess.departure_time || bookingDetails.departureTime || '',
       amount: paymentSuccess.total_amount,
       currency,
-      startDate: paymentSuccess.start_date,
+      formattedAmount: formatPrice(paymentSuccess.total_amount),      startDate: paymentSuccess.start_date,
       endDate: paymentSuccess.end_date,
       guests: paymentSuccess.guests,
       guideName: paymentSuccess.guide_name || (selectedGuide?.id ? selectedGuide.name : 'Self-Guided Experience'),
@@ -415,48 +471,86 @@ export default function CheckoutModal({
             /* Checkout Flow */
             <>
               {/* Item Preview */}
-              <div className="checkout-item-preview">
-                {bookingDetails.image && (
-                  <img src={bookingDetails.image} alt={bookingDetails.title} className="checkout-item-thumb" />
-                )}
-                <div className="checkout-item-info">
-                  <h4 className="checkout-item-title">{bookingDetails.title}</h4>
-                  <div className="checkout-item-meta">
-                    {bookingDetails.destination && <span>📍 {bookingDetails.destination}</span>}
-                    {bookingDetails.startDate && <span>📅 {bookingDetails.startDate} to {bookingDetails.endDate}</span>}
-                    {bookingDetails.guests && <span>👥 {bookingDetails.guests} Guests</span>}
+              {['flight', 'train', 'bus', 'car'].includes(bookingTypeLower) ? (
+                <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1rem 1.15rem', marginBottom: '14px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', flexWrap: 'wrap', gap: '0.4rem' }}>
+                    <span style={{
+                      fontSize: '0.7rem',
+                      fontWeight: 800,
+                      color: bookingTypeLower === 'train' ? '#b45309' : bookingTypeLower === 'bus' ? '#15803d' : bookingTypeLower === 'car' ? '#334155' : '#0369a1',
+                      background: bookingTypeLower === 'train' ? '#fef3c7' : bookingTypeLower === 'bus' ? '#dcfce7' : bookingTypeLower === 'car' ? '#e2e8f0' : '#e0f2fe',
+                      padding: '0.2rem 0.55rem',
+                      borderRadius: '6px',
+                      textTransform: 'uppercase'
+                    }}>
+                      {bookingTypeLower === 'train' ? '🚆 Selected Train' : bookingTypeLower === 'bus' ? '🚌 Selected Bus' : bookingTypeLower === 'car' ? '🚗 Selected Car' : '✈ Selected Flight'}
+                    </span>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>
+                      📅 {bookingDetails.startDate || effectiveStartDate}{bookingDetails.departureTime ? ` · ${bookingDetails.departureTime}` : ''}
+                    </span>
+                  </div>
+                  <h4 style={{ margin: '0.25rem 0 0.2rem', fontSize: '1.08rem', fontWeight: 800, color: '#0f172a' }}>
+                    {bookingDetails.title}
+                  </h4>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
+                    <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#334155' }}>
+                      {bookingDetails.departure ? `${bookingDetails.departure} ➔ ${bookingDetails.destination}` : bookingDetails.destination}
+                    </div>
+                    {bookingDetails.guests && (
+                      <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748b' }}>
+                        {bookingTypeLower === 'car'
+                          ? `📅 Return: ${bookingDetails.endDate || effectiveEndDate}`
+                          : `👥 ${bookingDetails.guests} ${Number(bookingDetails.guests) === 1 ? 'Passenger' : 'Passengers'}`}
+                      </span>
+                    )}
                   </div>
                 </div>
-              </div>
-
-              {/* Tour Guide Selection Section */}
-              <div className="checkout-guide-section" style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '14px', border: '1px solid #e2e8f0', marginBottom: '14px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <label htmlFor="checkout-tour-guide-select" style={{ fontSize: '12px', fontWeight: 800, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Compass size={15} color="#a3704c" /> Certified Tour Guide (Optional)
-                  </label>
-                  {guideFee > 0 && (
-                    <span style={{ fontSize: '11px', fontWeight: 700, color: '#059669', background: '#ecfdf5', padding: '2px 8px', borderRadius: '10px' }}>
-                      +{formatPrice(guideFee)} added
-                    </span>
+              ) : (
+                <div className="checkout-item-preview">
+                  {bookingDetails.image && (
+                    <img src={bookingDetails.image} alt={bookingDetails.title} className="checkout-item-thumb" />
                   )}
+                  <div className="checkout-item-info">
+                    <h4 className="checkout-item-title">{bookingDetails.title}</h4>
+                    <div className="checkout-item-meta">
+                      {bookingDetails.destination && <span>📍 {bookingDetails.destination}</span>}
+                      {bookingDetails.startDate && <span>📅 {bookingDetails.startDate} to {bookingDetails.endDate}</span>}
+                      {bookingDetails.guests && <span>👥 {bookingDetails.guests} Guests</span>}
+                    </div>
+                  </div>
                 </div>
-                <select 
-                  id="checkout-tour-guide-select"
-                  value={selectedGuideId || ''} 
-                  onChange={e => handleGuideChange(e.target.value)}
-                  style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', color: '#1e293b', background: '#ffffff', fontWeight: 600, outline: 'none' }}
-                >
-                  {TOUR_GUIDES.map(guide => (
-                    <option key={guide.id ?? 'none'} value={guide.id ?? ''}>
-                      {guide.name} {guide.fee > 0 ? `(+$${guide.fee})` : '($0)'} – {guide.role}
-                    </option>
-                  ))}
-                </select>
-                <div style={{ fontSize: '11px', color: '#64748b', marginTop: '6px' }}>
-                  {selectedGuide?.id ? `✓ ${selectedGuide.name} will meet you at check-in & provide daily guided excursions.` : '• Self-guided journey. Select a local guide above for curated cultural tours.'}
+              )}
+
+              {/* Tour Guide Selection Section (hidden for flight and guide bookings) */}
+              {!hideGuideSection && (
+                <div className="checkout-guide-section" style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '14px', border: '1px solid #e2e8f0', marginBottom: '14px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <label htmlFor="checkout-tour-guide-select" style={{ fontSize: '12px', fontWeight: 800, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Compass size={15} color="#a3704c" /> Certified Tour Guide (Optional)
+                    </label>
+                    {guideFee > 0 && (
+                      <span style={{ fontSize: '11px', fontWeight: 700, color: '#059669', background: '#ecfdf5', padding: '2px 8px', borderRadius: '10px' }}>
+                        +{formatPrice(guideFee)} added
+                      </span>
+                    )}
+                  </div>
+                  <select 
+                    id="checkout-tour-guide-select"
+                    value={selectedGuideId || ''} 
+                    onChange={e => handleGuideChange(e.target.value)}
+                    style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', color: '#1e293b', background: '#ffffff', fontWeight: 600, outline: 'none' }}
+                  >
+                    {TOUR_GUIDES.map(guide => (
+                      <option key={guide.id ?? 'none'} value={guide.id ?? ''}>
+                        {guide.name} {guide.fee > 0 ? `(+$${guide.fee})` : '($0)'} – {guide.role}
+                      </option>
+                    ))}
+                  </select>
+                  <div style={{ fontSize: '11px', color: '#64748b', marginTop: '6px' }}>
+                    {selectedGuide?.id ? `✓ ${selectedGuide.name} will meet you at check-in & provide daily guided excursions.` : '• Self-guided journey. Select a local guide above for curated cultural tours.'}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Task 2: Coupon Box */}
               <div className="checkout-coupon-box">

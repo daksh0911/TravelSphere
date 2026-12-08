@@ -172,7 +172,7 @@ const SEED_TRANSPORT_SERVICES = [
     duration: '7h 15m', 
     price: 720, 
     seatsTotal: 220, 
-    seatsAvailable: 64, 
+    seatsAvailable: 220, 
     vehicleName: 'Boeing 787-9 Dreamliner Skyways', 
     imageUrl: '/destination-images/maldives.webp',
     status: 'On Schedule' 
@@ -188,7 +188,7 @@ const SEED_TRANSPORT_SERVICES = [
     duration: '2h 15m', 
     price: 148, 
     seatsTotal: 120, 
-    seatsAvailable: 38, 
+    seatsAvailable: 120, 
     vehicleName: 'Shinkansen N700S Bullet Train', 
     imageUrl: '/package-images/4-swiss-alps.webp',
     status: 'On Schedule' 
@@ -204,7 +204,7 @@ const SEED_TRANSPORT_SERVICES = [
     duration: '3h 00m', 
     price: 68, 
     seatsTotal: 48, 
-    seatsAvailable: 19, 
+    seatsAvailable: 48, 
     vehicleName: 'Scania Irizar i8 Executive Coach', 
     imageUrl: '/destination-images/swiss-alps.webp',
     status: 'On Schedule' 
@@ -220,7 +220,7 @@ const SEED_TRANSPORT_SERVICES = [
     duration: '2h 15m', 
     price: 240, 
     seatsTotal: 4, 
-    seatsAvailable: 3, 
+    seatsAvailable: 4, 
     vehicleName: 'Mercedes-Benz E-Class Executive Sedan', 
     imageUrl: '/vehicle-images/mercedes-e-class.webp',
     status: 'On Schedule' 
@@ -236,7 +236,7 @@ const SEED_TRANSPORT_SERVICES = [
     duration: '3h 45m', 
     price: 360, 
     seatsTotal: 5, 
-    seatsAvailable: 2, 
+    seatsAvailable: 5, 
     vehicleName: 'Range Rover Velar All-Terrain AWD', 
     imageUrl: '/vehicle-images/range-rover-velar.webp',
     status: 'On Schedule' 
@@ -252,7 +252,7 @@ const SEED_TRANSPORT_SERVICES = [
     duration: '6h 30m', 
     price: 185, 
     seatsTotal: 2, 
-    seatsAvailable: 1, 
+    seatsAvailable: 2, 
     vehicleName: 'BMW R 1250 GS Adventure Touring', 
     imageUrl: '/vehicle-images/bmw-r1250gs.webp',
     status: 'On Schedule' 
@@ -714,9 +714,41 @@ export const dashboardService = {
 
   resolveComplaint: async (complaintId, responseText) => {
     const complaints = getStored('ts_admin_complaints', SEED_COMPLAINTS);
-    const updated = complaints.map(c => c.id === complaintId ? { ...c, status: 'Resolved', response: responseText || 'Resolved by Administrator' } : c);
+    const updated = complaints.map(c => String(c.id) === String(complaintId) ? {
+      ...c,
+      status: 'Resolved',
+      response: responseText || 'Resolved by Administrator',
+      respondedAt: new Date().toLocaleDateString('en-CA')
+    } : c);
     setStored('ts_admin_complaints', updated);
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('ts_support_tickets_updated'));
     return { success: true };
+  },
+
+  submitSupportTicket: async ({ ticket, customerName, email, category, subject, message }) => {
+    const complaints = getStored('ts_admin_complaints', SEED_COMPLAINTS);
+    const newTicket = {
+      id: ticket || `TS-${Date.now().toString().slice(-6)}`,
+      customerName: customerName || 'Verified Traveler',
+      email: String(email || '').trim().toLowerCase(),
+      subject: subject || `${category || 'Support'} Inquiry`,
+      category: category || 'General',
+      message: message || '',
+      status: 'Open',
+      response: '',
+      createdAt: new Date().toLocaleDateString('en-CA')
+    };
+    const updated = [newTicket, ...complaints];
+    setStored('ts_admin_complaints', updated);
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('ts_support_tickets_updated'));
+    return { success: true, ticket: newTicket };
+  },
+
+  getCustomerSupportTickets: (email) => {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail) return [];
+    const complaints = getStored('ts_admin_complaints', SEED_COMPLAINTS);
+    return complaints.filter(c => String(c.email || '').trim().toLowerCase() === cleanEmail);
   },
 
 // ---------------- AGENT DASHBOARD ----------------
@@ -893,8 +925,17 @@ export const dashboardService = {
   // ---------------- TRANSPORT DASHBOARD (Task 4 & 14) ----------------
   getTransportDataSync: () => {
     const services = getStored('ts_transport_services', SEED_TRANSPORT_SERVICES);
-    const tripRequests = getStored('ts_trip_requests', []);
-    const liveTransportBookings = tripRequests.filter(t => ['car', 'vehicle', 'flight', 'bus', 'train'].includes(t.booking_type));
+    let tripRequests = [...getStored('ts_trip_requests', [])];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith('ts_trip_requests_')) {
+          const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+          if (Array.isArray(parsed)) tripRequests.push(...parsed);
+        }
+      }
+    } catch { /* ignore */ }
+    const liveTransportBookings = tripRequests.filter(t => ['car', 'vehicle', 'flight', 'bus', 'train'].includes(String(t.booking_type || '').toLowerCase()));
     const seedBookings = getStored('ts_transport_bookings', SEED_TRANSPORT_BOOKINGS);
 
     const bookings = [
@@ -904,7 +945,7 @@ export const dashboardService = {
         serviceTitle: b.package_title || 'Executive Fleet Chauffeur',
         serviceType: b.booking_type === 'car' ? 'Car' : (b.booking_type === 'bus' ? 'Bus' : (b.booking_type === 'train' ? 'Train' : 'Flight')),
         travelDate: b.start_date || '2026-10-15',
-        seatNumbers: 'VIP Seat 1-2',
+        seatNumbers: b.seat || `${b.guests || 1} Seat(s)`,
         totalAmount: b.total_amount || b.amount || 240,
         status: b.status || 'Confirmed',
         paymentStatus: 'Paid'
@@ -923,20 +964,67 @@ export const dashboardService = {
     const services = getStored('ts_transport_services', SEED_TRANSPORT_SERVICES);
     let updated;
     if (service.id) {
-      updated = services.map(s => s.id === service.id ? { ...s, ...service } : s);
+      updated = services.map(s => String(s.id) === String(service.id) ? { ...s, ...service } : s);
     } else {
       updated = [...services, { ...service, id: Date.now() }];
       api.post('/vehicles', { type: service.serviceType, model: service.title, pricePerDay: service.price, imageUrl: service.imageUrl }).catch(() => {});
     }
     setStored('ts_transport_services', updated);
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('ts_transport_services_updated'));
     return { success: true };
   },
 
   deleteTransportService: async (serviceId) => {
     const services = getStored('ts_transport_services', SEED_TRANSPORT_SERVICES);
-    const updated = services.filter(s => s.id !== serviceId);
+    const updated = services.filter(s => String(s.id) !== String(serviceId));
     setStored('ts_transport_services', updated);
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('ts_transport_services_updated'));
     return { success: true };
+  },
+
+  decrementTransportSeats: (serviceId, bookedCount = 1, fallbackTitle = '') => {
+    const count = Math.max(1, Number(bookedCount) || 1);
+    const services = getStored('ts_transport_services', SEED_TRANSPORT_SERVICES);
+    let changed = false;
+    const updated = services.map((s) => {
+      const idMatch = serviceId && String(s.id) === String(serviceId);
+      const titleMatch = !serviceId && fallbackTitle && String(s.title || '').toLowerCase() === String(fallbackTitle).toLowerCase();
+      if (idMatch || titleMatch) {
+        changed = true;
+        const currentSeats = Number(s.seatsAvailable ?? s.seatsTotal ?? 0);
+        const nextSeats = Math.max(0, currentSeats - count);
+        return { ...s, seatsAvailable: nextSeats };
+      }
+      return s;
+    });
+    if (changed) {
+      setStored('ts_transport_services', updated);
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('ts_transport_services_updated'));
+    }
+    return { success: changed };
+  },
+
+  restoreTransportSeats: (serviceId, restoredCount = 1, fallbackTitle = '') => {
+    const count = Math.max(1, Number(restoredCount) || 1);
+    const services = getStored('ts_transport_services', SEED_TRANSPORT_SERVICES);
+    let changed = false;
+    const updated = services.map((s) => {
+      const idMatch = serviceId && String(s.id) === String(serviceId);
+      const titleMatch = !serviceId && fallbackTitle && String(s.title || '').toLowerCase() === String(fallbackTitle).toLowerCase();
+      if (idMatch || titleMatch) {
+        changed = true;
+        const total = Number(s.seatsTotal ?? s.seatsAvailable ?? 0);
+        const currentSeats = Number(s.seatsAvailable ?? 0);
+        const nextSeats = Math.min(total || currentSeats + count, currentSeats + count);
+        return { ...s, seatsAvailable: nextSeats };
+      }
+      return s;
+    });
+    if (changed) {
+      setStored('ts_transport_services', updated);
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('ts_transport_services_updated'));
+    }
+    return { success: changed };
   },
 
   updateTransportBookingStatus: async (bookingId, status) => {
@@ -1038,8 +1126,9 @@ export const dashboardService = {
 
   updateTransportSchedule: async (serviceId, scheduleUpdate) => {
     const services = getStored('ts_transport_services', SEED_TRANSPORT_SERVICES);
-    const updated = services.map(s => s.id === serviceId ? { ...s, ...scheduleUpdate } : s);
+    const updated = services.map(s => String(s.id) === String(serviceId) ? { ...s, ...scheduleUpdate } : s);
     setStored('ts_transport_services', updated);
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('ts_transport_services_updated'));
     return { success: true };
   }
 };

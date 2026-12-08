@@ -256,8 +256,8 @@ export default function HotelsPage() {
               <span className="hotel-eyebrow dark">{selected.type}</span>
               <h2>{selected.name}</h2>
               <p><MapPin size={14} /> {selected.city} · <strong>{formatPrice(selected.price)} / night</strong></p>
-              <label>Check-in<input name="checkIn" type="date" required defaultValue="2026-10-06" /></label>
-              <label>Check-out<input name="checkOut" type="date" required defaultValue="2026-10-07" /></label>
+              <label>Check-in<input name="checkIn" type="date" required min={new Date().toLocaleDateString('en-CA')} defaultValue={new Date(Date.now() + 86400000).toLocaleDateString('en-CA')} /></label>
+              <label>Check-out<input name="checkOut" type="date" required min={new Date().toLocaleDateString('en-CA')} defaultValue={new Date(Date.now() + 86400000 * 2).toLocaleDateString('en-CA')} /></label>
               <label>Guests
                 <select name="guests" defaultValue="2">
                   <option>1</option>

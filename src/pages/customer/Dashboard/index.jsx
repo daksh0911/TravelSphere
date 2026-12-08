@@ -38,6 +38,7 @@ import {
 import confetti from 'canvas-confetti';
 import { useAuth } from '../../../context/useAuth';
 import { BUILT_IN_DEMO_ACCOUNTS, changePassword } from '../../../services/authService';
+import dashboardService from '../../../services/dashboardDataService';
 import api from '../../../services/api';
 import './Dashboard.css';
 import SmartImage from '../../../components/common/SmartImage';
@@ -205,54 +206,80 @@ const getDaysUntilTrip = (dateStr) => {
   return diff > 0 ? diff : 1;
 };
 
-const FastBookingModal = ({ type, onClose, onConfirm, formatPrice }) => {
+const FastBookingModal = ({ type: modalConfig, onClose, onConfirm, formatPrice, defaultUser }) => {
+  const type = typeof modalConfig === 'object' && modalConfig !== null ? modalConfig.type : modalConfig;
+  const selectedItem = typeof modalConfig === 'object' && modalConfig !== null ? modalConfig.item : null;
+  const prefill = typeof modalConfig === 'object' && modalConfig !== null ? modalConfig.prefill : null;
+
   const isFlight = type === 'flight';
   const isTrain = type === 'train';
   const isBus = type === 'bus';
   const isCar = type === 'car';
+  const isLockedFlight = Boolean((isFlight || isTrain || isBus || isCar) && selectedItem);
 
-  const defaultTitle = isFlight 
+  const defaultTitle = selectedItem?.title || (isFlight 
     ? 'Air France AF-104 Transatlantic Jet'
     : isTrain 
     ? 'Kyoto Sakura Express Shinkansen'
     : isBus
     ? 'Alpine Panorama Luxury Coach'
-    : 'Mercedes-Benz E-Class Executive Car';
+    : 'Mercedes-Benz E-Class Executive Car');
 
-  const defaultCarrier = isFlight 
+  const defaultCarrier = selectedItem?.carrier || selectedItem?.vehicleName || (isFlight 
     ? 'Air France · SkyTeam'
     : isTrain
     ? 'JR Central Nozomi'
     : isBus
     ? 'Alpine Panorama Shuttle'
-    : 'TravelSphere Luxury Fleet';
+    : 'TravelSphere Luxury Fleet');
 
-  const defaultFrom = isFlight ? 'New York (JFK)' : isTrain ? 'Tokyo Central Station' : isBus ? 'Geneva Airport Hub' : 'Zurich Airport Hub';
-  const defaultTo = isFlight ? 'Paris Charles de Gaulle (CDG)' : isTrain ? 'Kyoto Station' : isBus ? 'Chamonix Mont-Blanc' : 'Interlaken Chalets Delivery';
-  const defaultPrice = isFlight ? 420 : isTrain ? 148 : isBus ? 68 : 120;
-  const defaultSeat = isFlight ? 'Suite 03A (Business)' : isTrain ? 'Car 07 · Seat 11E' : isBus ? 'Seat 02B (Panorama Window)' : 'Executive Sedan · Automatic';
-  const defaultGate = isFlight ? 'Gate B22' : isTrain ? 'Platform 14' : isBus ? 'Bay 4' : 'VIP Counter A';
-  const defaultImage = isFlight ? '/destination-images/paris.webp' : isTrain ? '/destination-images/kyoto.webp' : isBus ? '/destination-images/swiss-alps.webp' : '/vehicle-images/mercedes-e-class.webp';
+  const defaultFrom = (isCar && prefill?.from) ? prefill.from : (selectedItem?.origin || selectedItem?.from || (isFlight ? 'New York (JFK)' : isTrain ? 'Tokyo Central Station' : isBus ? 'Geneva Airport Hub' : 'Zurich Airport Hub'));
+  const defaultTo = (isCar && prefill?.to) ? prefill.to : (selectedItem?.destination || selectedItem?.to || (isFlight ? 'Paris Charles de Gaulle (CDG)' : isTrain ? 'Kyoto Station' : isBus ? 'Chamonix Mont-Blanc' : 'Drop-off / Return Hub'));
+  const unitPrice = Number(selectedItem?.price || (isFlight ? 420 : isTrain ? 148 : isBus ? 68 : 120));
+  const defaultSeat = selectedItem?.cabinClass || selectedItem?.vehicleName || (isFlight ? 'Economy' : isTrain ? 'Reserved Car · Standard' : isBus ? 'Panorama Window Seat' : 'Executive Sedan · Automatic');
+  const defaultGate = selectedItem?.gate || (isFlight ? 'Gate B22' : isTrain ? 'Platform 14' : isBus ? 'Bay 4' : 'VIP Counter A');
+  const defaultImage = selectedItem?.imageUrl || selectedItem?.image || (isFlight ? '/destination-images/paris.webp' : isTrain ? '/destination-images/kyoto.webp' : isBus ? '/destination-images/swiss-alps.webp' : '/vehicle-images/mercedes-e-class.webp');
 
   const [form, setForm] = useState(() => ({
     title: defaultTitle,
     carrier: defaultCarrier,
     from: defaultFrom,
     to: defaultTo,
-    date: new Date().toISOString().slice(0, 10),
-    returnDate: new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 10),
-    guests: 2,
-    seat: defaultSeat,
+    date: prefill?.departureDate || new Date(Date.now() + 86400000 * 2).toISOString().slice(0, 10),
+    returnDate: prefill?.returnDate || new Date(Date.now() + 86400000 * 5).toISOString().slice(0, 10),
+    guests: Number(prefill?.travellers || 1),
+    seat: (isFlight && prefill?.cabinClass && prefill.cabinClass !== 'All Classes') ? prefill.cabinClass : defaultSeat,
+    seatPreference: isCar ? 'Self-Drive / Chauffeur' : 'Window Seat',
+    passengerName: defaultUser?.name || '',
+    passengerContact: defaultUser?.email || '',
+    specialRequests: '',
+    departureTime: prefill?.pickupTime || selectedItem?.departureTime || '',
     gate: defaultGate,
-    amount: defaultPrice,
+    amount: unitPrice,
     image: defaultImage
   }));
 
-  const computedAmount = isCar ? defaultPrice * 3 : defaultPrice * Number(form.guests || 1);
+  const rentalDays = useMemo(() => {
+    if (!isCar) return 1;
+    const start = new Date(form.date).getTime();
+    const end = new Date(form.returnDate).getTime();
+    if (isNaN(start) || isNaN(end) || end <= start) return 1;
+    return Math.max(1, Math.ceil((end - start) / 86400000));
+  }, [isCar, form.date, form.returnDate]);
+
+  const computedAmount = isCar ? unitPrice * rentalDays : unitPrice * Number(form.guests || 1);
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onConfirm({ ...form, amount: computedAmount, type });
+    const seatDisplay = `${form.seat}${form.seatPreference ? ` · ${form.seatPreference}` : ''}`;
+    onConfirm({
+      ...form,
+      seat: seatDisplay,
+      amount: computedAmount,
+      type,
+      serviceId: selectedItem?.id || null,
+      flightCode: selectedItem?.code || (selectedItem?.id ? `TRN-${selectedItem.id}` : '')
+    });
   };
 
   return createPortal(
@@ -279,53 +306,84 @@ const FastBookingModal = ({ type, onClose, onConfirm, formatPrice }) => {
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>
-              {isFlight ? 'Airline / Flight Name' : isTrain ? 'Train / Express Service' : isBus ? 'Bus Operator' : 'Vehicle Model'}
-            </label>
-            <input 
-              type="text" 
-              required
-              value={form.title} 
-              onChange={e => setForm(p => ({ ...p, title: e.target.value }))}
-              style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.9rem', fontWeight: 600 }}
-            />
-          </div>
+          {isLockedFlight ? (
+            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1rem 1.15rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', flexWrap: 'wrap', gap: '0.4rem' }}>
+                <span style={{ fontSize: '0.7rem', fontWeight: 800, color: isTrain ? '#b45309' : isBus ? '#15803d' : isCar ? '#334155' : '#0369a1', background: isTrain ? '#fef3c7' : isBus ? '#dcfce7' : isCar ? '#e2e8f0' : '#e0f2fe', padding: '0.2rem 0.55rem', borderRadius: '6px', textTransform: 'uppercase' }}>
+                  {isTrain ? '🚆 Selected Train' : isBus ? '🚌 Selected Bus' : isCar ? '🚗 Selected Car' : '✈ Selected Flight'}
+                </span>
+                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>
+                  📅 {form.date}{form.departureTime ? ` · ${form.departureTime}` : ''}
+                </span>
+              </div>
+              <h4 style={{ margin: '0.25rem 0 0.2rem', fontSize: '1.08rem', fontWeight: 800, color: '#0f172a' }}>
+                {form.title}
+              </h4>
+              <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#334155' }}>
+                {form.from} ➔ {form.to}
+              </div>
+              {isCar && (
+                <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '0.35rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  <span>Seats: <strong>{selectedItem?.seatsTotal || 4}</strong></span>
+                  <span>AC: <strong>{selectedItem?.airConditioning || 'Yes'}</strong></span>
+                  <span>Driver: <strong>{selectedItem?.driverIncluded === 'No' ? 'Self-Drive' : 'Included'}</strong></span>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              <div>
+                <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>
+                  {isFlight ? 'Airline / Flight Name' : isTrain ? 'Train / Express Service' : isBus ? 'Bus Operator' : 'Vehicle Model'}
+                </label>
+                <input 
+                  type="text" 
+                  required
+                  value={form.title} 
+                  onChange={e => setForm(p => ({ ...p, title: e.target.value }))}
+                  style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.9rem', fontWeight: 600, background: '#fff', color: '#0f172a' }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div>
+                  <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Departure / Pickup</label>
+                  <input 
+                    type="text" 
+                    required
+                    value={form.from} 
+                    onChange={e => setForm(p => ({ ...p, from: e.target.value }))}
+                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.875rem', background: '#fff', color: '#0f172a' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Destination / Return</label>
+                  <input 
+                    type="text" 
+                    required
+                    value={form.to} 
+                    onChange={e => setForm(p => ({ ...p, to: e.target.value }))}
+                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.875rem', background: '#fff', color: '#0f172a' }}
+                  />
+                </div>
+              </div>
+            </>
+          )}
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-            <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Departure / Pickup</label>
-              <input 
-                type="text" 
-                required
-                value={form.from} 
-                onChange={e => setForm(p => ({ ...p, from: e.target.value }))}
-                style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.875rem' }}
-              />
-            </div>
-            <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Destination / Return</label>
-              <input 
-                type="text" 
-                required
-                value={form.to} 
-                onChange={e => setForm(p => ({ ...p, to: e.target.value }))}
-                style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.875rem' }}
-              />
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-            <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Travel Date</label>
-              <input 
-                type="date" 
-                required
-                value={form.date} 
-                onChange={e => setForm(p => ({ ...p, date: e.target.value }))}
-                style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.875rem' }}
-              />
-            </div>
+            {!isLockedFlight && (
+              <div>
+                <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Travel Date</label>
+                <input 
+                  type="date" 
+                  min={new Date().toLocaleDateString('en-CA')}
+                  required
+                  value={form.date} 
+                  onChange={e => setForm(p => ({ ...p, date: e.target.value, returnDate: p.returnDate < e.target.value ? e.target.value : p.returnDate }))}
+                  style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.875rem', background: '#fff', color: '#0f172a', cursor: 'pointer' }}
+                />
+              </div>
+            )}
             <div>
               <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>
                 {isCar ? 'Return Date' : 'Passengers / Guests'}
@@ -333,43 +391,150 @@ const FastBookingModal = ({ type, onClose, onConfirm, formatPrice }) => {
               {isCar ? (
                 <input 
                   type="date" 
+                  min={form.date || new Date().toLocaleDateString('en-CA')}
                   required
                   value={form.returnDate} 
                   onChange={e => setForm(p => ({ ...p, returnDate: e.target.value }))}
                   style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.875rem' }}
                 />
               ) : (
-                <input 
-                  type="number" 
-                  min="1"
-                  max="10"
-                  required
-                  value={form.guests} 
-                  onChange={e => setForm(p => ({ ...p, guests: Number(e.target.value) }))}
-                  style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.875rem' }}
-                />
+                <>
+                  <input 
+                    type="number" 
+                    min="1"
+                    max={selectedItem ? Math.max(1, Number(selectedItem.seatsAvailable ?? selectedItem.seatsTotal ?? 1)) : 500}
+                    required
+                    value={form.guests} 
+                    onChange={e => {
+                      const raw = Number(e.target.value);
+                      const maxLimit = selectedItem ? Math.max(1, Number(selectedItem.seatsAvailable ?? selectedItem.seatsTotal ?? 1)) : 500;
+                      const nextVal = isNaN(raw) ? 1 : Math.min(maxLimit, Math.max(1, raw));
+                      setForm(p => ({ ...p, guests: nextVal }));
+                    }}
+                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.875rem' }}
+                  />
+                  {selectedItem && (
+                    <small style={{ display: 'block', fontSize: '0.72rem', color: '#64748b', marginTop: '0.25rem' }}>
+                      Max {Math.max(1, Number(selectedItem.seatsAvailable ?? selectedItem.seatsTotal ?? 1))} available seat(s)
+                    </small>
+                  )}
+                </>
               )}
             </div>
+            {isLockedFlight && (
+              <div>
+                <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Total Fare / Price</label>
+                <div style={{ background: '#f8fafc', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.95rem', fontWeight: 800, color: '#0f172a' }}>
+                  {formatPrice(computedAmount)}
+                  <small style={{ fontSize: '0.725rem', color: '#64748b', fontWeight: 500, marginLeft: '6px' }}>
+                    ({form.guests} passenger(s) @ {formatPrice(unitPrice)})
+                  </small>
+                </div>
+              </div>
+            )}
           </div>
 
+          {!isLockedFlight && (
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-            <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Class / Cabin / Seat</label>
-              <input 
-                type="text" 
-                value={form.seat} 
-                onChange={e => setForm(p => ({ ...p, seat: e.target.value }))}
-                style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.875rem' }}
-              />
-            </div>
+              <div>
+                <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>
+                  {isFlight ? 'Cabin Class' : 'Class / Cabin / Seat'}
+                </label>
+                {isFlight ? (
+                  <select
+                    value={form.seat}
+                    onChange={e => setForm(p => ({ ...p, seat: e.target.value }))}
+                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.875rem', background: '#fff' }}
+                  >
+                    {selectedItem?.cabinClass && <option value={selectedItem.cabinClass}>{selectedItem.cabinClass}</option>}
+                    <option value="Economy">Economy</option>
+                    <option value="Premium Economy">Premium Economy</option>
+                    <option value="Business Class">Business Class</option>
+                    <option value="First Class">First Class</option>
+                  </select>
+                ) : (
+                  <input 
+                    type="text" 
+                    value={form.seat} 
+                    onChange={e => setForm(p => ({ ...p, seat: e.target.value }))}
+                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.875rem' }}
+                  />
+                )}
+              </div>
             <div>
               <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Total Fare / Price</label>
               <div style={{ background: '#f8fafc', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.95rem', fontWeight: 800, color: '#0f172a' }}>
                 {formatPrice(computedAmount)}
                 <small style={{ fontSize: '0.725rem', color: '#64748b', fontWeight: 500, marginLeft: '6px' }}>
-                  ({isCar ? '3-day rental' : `${form.guests} passenger(s) @ ${formatPrice(defaultPrice)}`})
+                  ({isCar ? `${rentalDays}-day rental @ ${formatPrice(unitPrice)}/day` : `${form.guests} passenger(s) @ ${formatPrice(unitPrice)}`})
                 </small>
               </div>
+            </div>
+          </div>
+          )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <div>
+              <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>
+                {isCar ? 'Driver / Primary Name' : 'Primary Passenger Name'}
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="Full name as on ID"
+                value={form.passengerName}
+                onChange={e => setForm(p => ({ ...p, passengerName: e.target.value }))}
+                style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.875rem' }}
+              />
+            </div>
+            <div>
+              <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>
+                {isCar ? 'Service / Driver Option' : 'Seat Preference'}
+              </label>
+              <select
+                value={form.seatPreference}
+                onChange={e => setForm(p => ({ ...p, seatPreference: e.target.value }))}
+                style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.875rem', background: '#fff' }}
+              >
+                {isCar ? (
+                  <>
+                    <option value="With Private Chauffeur">With Private Chauffeur</option>
+                    <option value="Self-Drive">Self-Drive</option>
+                    <option value="Airport VIP Pickup">Airport VIP Pickup</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="Window Seat">Window Seat</option>
+                    <option value="Aisle Seat">Aisle Seat</option>
+                    <option value="Extra Legroom">Extra Legroom</option>
+                    <option value="Front Row">Front Row</option>
+                  </>
+                )}
+              </select>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <div>
+              <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Contact Email / Phone</label>
+              <input
+                type="text"
+                required
+                placeholder="Email or mobile for e-ticket"
+                value={form.passengerContact}
+                onChange={e => setForm(p => ({ ...p, passengerContact: e.target.value }))}
+                style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.875rem' }}
+              />
+            </div>
+            <div>
+              <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Special Requests (Optional)</label>
+              <input
+                type="text"
+                placeholder={isCar ? 'Child seat, GPS, airport meet...' : 'e.g., Vegetarian meal, extra bag'}
+                value={form.specialRequests}
+                onChange={e => setForm(p => ({ ...p, specialRequests: e.target.value }))}
+                style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.875rem' }}
+              />
             </div>
           </div>
 
@@ -756,6 +921,55 @@ const CustomerDashboard = () => {
   const [passwordError, setPasswordError] = useState('');
 
   const [allPackages, setAllPackages] = useState([]);
+  const [liveTransportServices, setLiveTransportServices] = useState(() => {
+    try {
+      return dashboardService.getTransportDataSync?.().services || [];
+    } catch {
+      return [];
+    }
+  });
+  const [flightSearch, setFlightSearch] = useState(() => ({
+    from: '',
+    to: '',
+    departureDate: '',
+    travellers: 1
+  }));
+  const [appliedFlightSearch, setAppliedFlightSearch] = useState(null);
+  const [flightSearchError, setFlightSearchError] = useState('');
+  const [trainSearch, setTrainSearch] = useState(() => ({
+    from: '',
+    to: '',
+    departureDate: ''
+  }));
+  const [appliedTrainSearch, setAppliedTrainSearch] = useState(null);
+  const [trainSearchError, setTrainSearchError] = useState('');
+  const [busSearch, setBusSearch] = useState(() => ({
+    from: '',
+    to: '',
+    departureDate: ''
+  }));
+  const [appliedBusSearch, setAppliedBusSearch] = useState(null);
+  const [busSearchError, setBusSearchError] = useState('');
+  const [carSearch, setCarSearch] = useState(() => ({
+    from: '',
+    to: '',
+    departureDate: '',
+    pickupTime: ''
+  }));
+  const [appliedCarSearch, setAppliedCarSearch] = useState(null);
+  const [carSearchError, setCarSearchError] = useState('');
+  const [helpQuery, setHelpQuery] = useState('');
+  const [helpCategory, setHelpCategory] = useState('All');
+  const [openFaq, setOpenFaq] = useState(0);
+  const [helpTicketForm, setHelpTicketForm] = useState({ category: 'booking', subject: '', message: '' });
+  const [helpTicketSent, setHelpTicketSent] = useState('');
+  const [userSupportTickets, setUserSupportTickets] = useState(() => {
+    try {
+      return dashboardService.getCustomerSupportTickets?.(getActiveEmail()) || [];
+    } catch {
+      return [];
+    }
+  });
   const [bookingMsg, setBookingMsg] = useState('');
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [checkoutDetails, setCheckoutDetails] = useState(null);
@@ -778,6 +992,39 @@ const CustomerDashboard = () => {
     document.addEventListener('click', handleOutsideClick);
     return () => document.removeEventListener('click', handleOutsideClick);
   }, []);
+
+  // Synchronize live Transport Provider services (flights, trains, buses, cars)
+  useEffect(() => {
+    const syncTransport = () => {
+      try {
+        const latest = dashboardService.getTransportDataSync?.().services || [];
+        setLiveTransportServices(latest);
+      } catch { /* ignore */ }
+    };
+    window.addEventListener('ts_transport_services_updated', syncTransport);
+    window.addEventListener('storage', syncTransport);
+    return () => {
+      window.removeEventListener('ts_transport_services_updated', syncTransport);
+      window.removeEventListener('storage', syncTransport);
+    };
+  }, []);
+
+  // Synchronize support ticket history & admin replies
+  useEffect(() => {
+    const syncTickets = () => {
+      try {
+        const list = dashboardService.getCustomerSupportTickets?.(userEmail || getActiveEmail()) || [];
+        setUserSupportTickets(list);
+      } catch { /* ignore */ }
+    };
+    syncTickets();
+    window.addEventListener('ts_support_tickets_updated', syncTickets);
+    window.addEventListener('storage', syncTickets);
+    return () => {
+      window.removeEventListener('ts_support_tickets_updated', syncTickets);
+      window.removeEventListener('storage', syncTickets);
+    };
+  }, [userEmail]);
 
   // Synchronize wishlist across routes and storage
   useEffect(() => {
@@ -847,6 +1094,7 @@ const CustomerDashboard = () => {
 
     setCheckoutDetails({
       id: Date.now(),
+      serviceId: bookingData.serviceId || null,
       packageId: rawType === 'flight' ? 101 : rawType === 'train' ? 102 : rawType === 'bus' ? 103 : 104,
       type: rawType,
       item_type: rawType,
@@ -860,11 +1108,18 @@ const CustomerDashboard = () => {
       guests: Number(bookingData.guests || 2),
       seat: bookingData.seat,
       carrier: bookingData.carrier,
+      departureTime: bookingData.departureTime || '',
       gate: bookingData.gate,
       price: Number(bookingData.amount),
       subtotal: Number(bookingData.amount),
       image: bookingData.image || '/destination-images/paris.webp',
-      typeLabel
+      typeLabel,
+      notes: [
+        bookingData.flightCode ? `Flight: ${bookingData.flightCode}` : '',
+        bookingData.passengerName ? `Passenger: ${bookingData.passengerName}` : '',
+        bookingData.passengerContact ? `Contact: ${bookingData.passengerContact}` : '',
+        bookingData.specialRequests ? `Requests: ${bookingData.specialRequests}` : ''
+      ].filter(Boolean).join(' · ')
     });
     setShowCheckoutModal(true);
   };
@@ -872,6 +1127,13 @@ const CustomerDashboard = () => {
   const handleCancelBooking = (bookingId) => {
     if (!window.confirm('Are you sure you want to cancel this booking? This will update your reservation status to Cancelled.')) {
       return;
+    }
+    const targetBooking = liveBookings.find(b => b.booking_id === bookingId || b.id === bookingId || b.display_id === bookingId);
+    if (targetBooking && String(targetBooking.status || '').toLowerCase() !== 'cancelled') {
+      const bType = getBookingType(targetBooking);
+      if (['flight', 'train', 'bus', 'car'].includes(bType)) {
+        dashboardService.restoreTransportSeats(targetBooking.service_id || targetBooking.serviceId, targetBooking.guests || 1, targetBooking.package_title);
+      }
     }
     setLiveBookings(prev => {
       const updated = prev.map(b => (b.booking_id === bookingId || b.id === bookingId || b.display_id === bookingId) ? { ...b, status: 'Cancelled', booking_status: 'Cancelled' } : b);
@@ -1099,19 +1361,24 @@ const CustomerDashboard = () => {
           try { localStorage.setItem('ts_user_notifications', JSON.stringify(data.notifications)); } catch { /* ignore */ }
         }
 
-        // Load trip plans from backend or localStorage (Task 8)
+        // Load trip plans from backend or user-scoped localStorage (Task 8)
         try {
-          let plans = [];
+          const localUserPlans = JSON.parse(localStorage.getItem(plansKey) || '[]');
+          let apiPlans = [];
           try {
             const plansRes = await api.get(`/trip-plans?userId=${data.user?.id || user?.id || user?.user_id || 2}`, { timeout: 800 });
             if (plansRes.data && Array.isArray(plansRes.data)) {
-              plans = plansRes.data;
+              apiPlans = plansRes.data;
             }
           } catch { /* ignore */ }
-          if (plans.length === 0) {
-            plans = JSON.parse(localStorage.getItem('ts_saved_itineraries') || '[]');
-          }
-          setSavedTripPlans(plans);
+          const mergedPlans = [...localUserPlans];
+          apiPlans.forEach((ap) => {
+            const apId = ap.plan_id || ap.id;
+            if (!mergedPlans.some(lp => (lp.plan_id || lp.id) === apId)) {
+              mergedPlans.push(ap);
+            }
+          });
+          setSavedTripPlans(mergedPlans);
         } catch { /* ignore */ }
 
         // Parse country code and phone number
@@ -1190,8 +1457,12 @@ const CustomerDashboard = () => {
         } catch { /* ignore */ }
 
         try {
-          const plans = JSON.parse(localStorage.getItem('ts_saved_itineraries') || '[]');
-          setSavedTripPlans(plans);
+          const plans = JSON.parse(localStorage.getItem(plansKey) || '[]');
+          if (Array.isArray(plans) && plans.length > 0) {
+            setSavedTripPlans(plans);
+          } else if (!isDemoUser) {
+            setSavedTripPlans([]);
+          }
         } catch { /* ignore */ }
       } catch { /* ignore fallback */ }
     } finally {
@@ -1900,15 +2171,6 @@ const CustomerDashboard = () => {
               </button>
 
               <button 
-                className={`ts-drawer-link ${activeTab === 'bookings' && bookingFilter === 'guide' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('bookings'); setBookingFilter('guide'); setShowMobileDrawer(false); }}
-              >
-                <Award size={18} />
-                <span>Tour Guides</span>
-                {guideBookings.length > 0 && <span className="ts-drawer-badge">{guideBookings.length}</span>}
-              </button>
-
-              <button 
                 className={`ts-drawer-link ${activeTab === 'wishlist' ? 'active' : ''}`}
                 onClick={() => { setActiveTab('wishlist'); setShowMobileDrawer(false); }}
               >
@@ -2031,14 +2293,6 @@ const CustomerDashboard = () => {
               </button>
 
               <button 
-                className={`ts-sidebar-item ${activeTab === 'bookings' && bookingFilter === 'guide' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('bookings'); setBookingFilter('guide'); }}
-              >
-                <Award size={18} />
-                <span>Guides ({guideBookings.length})</span>
-              </button>
-
-              <button 
                 className={`ts-sidebar-item ${activeTab === 'wishlist' ? 'active' : ''}`}
                 onClick={() => setActiveTab('wishlist')}
               >
@@ -2078,7 +2332,10 @@ const CustomerDashboard = () => {
                 <span>Explore Packages</span>
               </button>
 
-              <button className="ts-sidebar-item" onClick={() => navigate('/support')}>
+              <button
+                className={`ts-sidebar-item ${activeTab === 'help' ? 'active' : ''}`}
+                onClick={() => setActiveTab('help')}
+              >
                 <HelpCircle size={18} />
                 <span>Help & FAQs</span>
               </button>
@@ -2185,77 +2442,6 @@ const CustomerDashboard = () => {
                       <div className="ts-metric-label">Community Explorer</div>
                     </div>
                   </div>
-                </div>
-              </div>
-
-              {/* SECTION 2: FAST GATEWAY SEARCH WIDGET */}
-              <div className="ts-fast-gateway-card">
-                <div className="ts-gateway-header">
-                  <div>
-                    <div className="ts-section-tag">FAST GATEWAY</div>
-                    <div className="ts-section-title">Book Your Next Travel</div>
-                  </div>
-
-                  <div className="ts-gateway-tabs">
-                    <button type="button" className="ts-tab-pill active" onClick={() => setActiveTab('explore')}>🎫 Tour Packages</button>
-                    <button type="button" className="ts-tab-pill" onClick={() => navigate('/hotels')}>🏨 Hotels</button>
-                    <button type="button" className="ts-tab-pill" onClick={() => setShowFastBookingModal('flight')}>✈ Flights</button>
-                    <button type="button" className="ts-tab-pill" onClick={() => setShowFastBookingModal('train')}>🚆 Trains</button>
-                    <button type="button" className="ts-tab-pill" onClick={() => setShowFastBookingModal('bus')}>🚌 Buses</button>
-                    <button type="button" className="ts-tab-pill" onClick={() => setShowFastBookingModal('car')}>🚗 Car Rentals</button>
-                  </div>
-                </div>
-
-                <div className="ts-search-grid-bar">
-                  <div className="ts-input-card">
-                    <div className="ts-input-label">📍 Departure</div>
-                    <input type="text" className="ts-input-field" defaultValue="New York, JFK" />
-                  </div>
-
-                  <div className="ts-input-card">
-                    <div className="ts-input-label">📍 Destination</div>
-                    <input type="text" className="ts-input-field" defaultValue="Kyoto, Japan" />
-                  </div>
-
-                  <div className="ts-input-card">
-                    <div className="ts-input-label">📅 Travel Dates</div>
-                    <input type="text" className="ts-input-field" defaultValue="Select Dates" />
-                  </div>
-
-                  <div className="ts-input-card">
-                    <div className="ts-input-label">👥 Guests / Class</div>
-                    <input type="text" className="ts-input-field" defaultValue="2 Guests, Economy" />
-                  </div>
-
-                  <Link to="/packages" className="ts-search-submit-btn" title="Search Travels" style={{ textDecoration: 'none' }}>
-                    <Search size={20} />
-                    <span className="ts-search-btn-label">Search Available Trips</span>
-                  </Link>
-                </div>
-
-                {/* TRENDING POPULAR DESTINATIONS CHIPS */}
-                <div className="ts-trending-chips-row">
-                  <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#94a3b8', letterSpacing: '0.05em' }}>POPULAR:</span>
-                  {[
-                    { name: 'Swiss Alps', icon: '🏔️' },
-                    { name: 'Maldives', icon: '🏖️' },
-                    { name: 'Kyoto', icon: '🌸' },
-                    { name: 'Bali', icon: '🌴' },
-                    { name: 'Paris', icon: '🗼' }
-                  ].map(item => (
-                    <button
-                      key={item.name}
-                      type="button"
-                      className="ts-trending-chip"
-                      onClick={() => {
-                        setSearchQuery(item.name);
-                        setPkgSearch(item.name);
-                        setActiveTab('explore');
-                      }}
-                    >
-                      <span>{item.icon}</span> <span>{item.name}</span>
-                    </button>
-                  ))}
                 </div>
               </div>
 
@@ -2865,6 +3051,805 @@ const CustomerDashboard = () => {
                 </button>
               </div>
 
+              {/* LIVE TRANSPORT CATALOG (FLIGHTS, TRAINS, BUSES, CARS) SYNCED FROM TRANSPORT PROVIDER */}
+              {['flight', 'train', 'bus', 'car'].includes(bookingFilter) && (() => {
+                const allModeServices = liveTransportServices.filter((s) => {
+                  if (s.is_active === false) return false;
+                  const st = String(s.serviceType || '').toLowerCase();
+                  if (bookingFilter === 'car') return ['car', 'suv', 'bike', 'vehicle', 'motorcycle'].includes(st);
+                  return st === bookingFilter;
+                });
+                const modeServices = bookingFilter === 'flight'
+                  ? (appliedFlightSearch
+                      ? allModeServices.filter((s) => {
+                          const qFrom = appliedFlightSearch.from.trim().toLowerCase();
+                          const qTo = appliedFlightSearch.to.trim().toLowerCase();
+                          const originText = String(s.origin || '').toLowerCase();
+                          const destText = String(s.destination || '').toLowerCase();
+                          const fromMatch = originText.includes(qFrom) || String(s.title || '').toLowerCase().includes(qFrom);
+                          const toMatch = destText.includes(qTo) || String(s.title || '').toLowerCase().includes(qTo);
+                          const dateMatch = !s.travelDate || s.travelDate === appliedFlightSearch.departureDate;
+                          return fromMatch && toMatch && dateMatch;
+                        })
+                      : [])
+                  : bookingFilter === 'train'
+                  ? (appliedTrainSearch
+                      ? allModeServices.filter((s) => {
+                          const qFrom = appliedTrainSearch.from.trim().toLowerCase();
+                          const qTo = appliedTrainSearch.to.trim().toLowerCase();
+                          const originText = String(s.origin || '').toLowerCase();
+                          const destText = String(s.destination || '').toLowerCase();
+                          const fromMatch = originText.includes(qFrom) || String(s.title || '').toLowerCase().includes(qFrom);
+                          const toMatch = destText.includes(qTo) || String(s.title || '').toLowerCase().includes(qTo);
+                          const dateMatch = !s.travelDate || s.travelDate === appliedTrainSearch.departureDate;
+                          return fromMatch && toMatch && dateMatch;
+                        })
+                      : [])
+                  : bookingFilter === 'bus'
+                  ? (appliedBusSearch
+                      ? allModeServices.filter((s) => {
+                          const qFrom = appliedBusSearch.from.trim().toLowerCase();
+                          const qTo = appliedBusSearch.to.trim().toLowerCase();
+                          const originText = String(s.origin || '').toLowerCase();
+                          const destText = String(s.destination || '').toLowerCase();
+                          const fromMatch = originText.includes(qFrom) || String(s.title || '').toLowerCase().includes(qFrom);
+                          const toMatch = destText.includes(qTo) || String(s.title || '').toLowerCase().includes(qTo);
+                          const dateMatch = !s.travelDate || s.travelDate === appliedBusSearch.departureDate;
+                          return fromMatch && toMatch && dateMatch;
+                        })
+                      : [])
+                  : bookingFilter === 'car'
+                  ? (appliedCarSearch
+                      ? allModeServices.filter((s) => {
+                          const qFrom = appliedCarSearch.from.trim().toLowerCase();
+                          const qTo = appliedCarSearch.to.trim().toLowerCase();
+                          const originText = String(s.origin || '').toLowerCase();
+                          const destText = String(s.destination || '').toLowerCase();
+                          const fromMatch = originText.includes(qFrom) || String(s.title || '').toLowerCase().includes(qFrom);
+                          const toMatch = !destText || destText.includes(qTo) || String(s.title || '').toLowerCase().includes(qTo);
+                          const d = appliedCarSearch.departureDate;
+                          const afterStart = !s.travelDate || d >= s.travelDate;
+                          const beforeEnd = !s.availableUntil || d <= s.availableUntil;
+                          return fromMatch && toMatch && afterStart && beforeEnd;
+                        })
+                      : [])
+                  : allModeServices;
+                const uniqueOrigins = [...new Set(allModeServices.map(s => s.origin).filter(Boolean))];
+                const uniqueDestinations = [...new Set(allModeServices.map(s => s.destination).filter(Boolean))];
+                const modeLabel = bookingFilter === 'flight' ? 'Flights' : bookingFilter === 'train' ? 'Trains' : bookingFilter === 'bus' ? 'Buses' : 'Cars & Vehicles';
+                const modeIcon = bookingFilter === 'flight' ? '✈' : bookingFilter === 'train' ? '🚆' : bookingFilter === 'bus' ? '🚌' : '🚗';
+                const singularLabel = bookingFilter === 'flight' ? 'Flight' : bookingFilter === 'train' ? 'Train' : bookingFilter === 'bus' ? 'Bus' : 'Vehicle';
+                const badgeColors = bookingFilter === 'flight'
+                  ? { bg: '#e0f2fe', color: '#0369a1' }
+                  : bookingFilter === 'train'
+                  ? { bg: '#fef3c7', color: '#b45309' }
+                  : bookingFilter === 'bus'
+                  ? { bg: '#dcfce7', color: '#15803d' }
+                  : { bg: '#f1f5f9', color: '#334155' };
+
+                const formatShortDate = (isoDate) => {
+                  if (!isoDate) return null;
+                  const d = new Date(`${isoDate}T00:00:00`);
+                  if (isNaN(d.getTime())) return null;
+                  const day = d.getDate();
+                  const month = d.toLocaleString('en-US', { month: 'short' });
+                  const year = String(d.getFullYear()).slice(-2);
+                  const weekday = d.toLocaleString('en-US', { weekday: 'long' });
+                  return { day, monthYear: `${month}'${year}`, weekday };
+                };
+                const depMeta = formatShortDate(flightSearch.departureDate);
+                const trainDepMeta = formatShortDate(trainSearch.departureDate);
+                const busDepMeta = formatShortDate(busSearch.departureDate);
+                const carDepMeta = formatShortDate(carSearch.departureDate);
+
+                return (
+                  <div style={{ marginBottom: '1.75rem', background: '#ffffff', borderRadius: '18px', border: '1px solid #e2e8f0', padding: '1.25rem', boxShadow: '0 6px 24px rgba(15, 23, 42, 0.04)' }}>
+                    {bookingFilter === 'flight' && (
+                      <div style={{ marginBottom: appliedFlightSearch ? '1.25rem' : 0 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', border: '1px solid #e2e8f0', borderRadius: '14px', background: '#fff', overflow: 'visible', position: 'relative' }}>
+                          {/* FROM */}
+                          <div style={{ padding: '0.85rem 1rem', borderRight: '1px solid #e2e8f0', position: 'relative' }}>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.2rem' }}>From</div>
+                            <input
+                              type="text"
+                              list="ts-flight-origins"
+                              placeholder="Any Origin (e.g. New York)"
+                              value={flightSearch.from}
+                              onChange={(e) => setFlightSearch(p => ({ ...p, from: e.target.value }))}
+                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                            />
+                            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {flightSearch.from ? 'Origin city / airport' : 'All departure airports'}
+                            </div>
+                            <datalist id="ts-flight-origins">
+                              {uniqueOrigins.map((orig) => <option key={orig} value={orig} />)}
+                            </datalist>
+
+                            {/* SWAP BUTTON */}
+                            <button
+                              type="button"
+                              title="Swap From & To"
+                              onClick={() => setFlightSearch(p => ({ ...p, from: p.to, to: p.from }))}
+                              style={{
+                                position: 'absolute',
+                                right: '-15px',
+                                top: '50%',
+                                transform: 'translateY(-50%)',
+                                width: '30px',
+                                height: '30px',
+                                borderRadius: '50%',
+                                background: '#fff',
+                                border: '1px solid #cbd5e1',
+                                boxShadow: '0 2px 8px rgba(15,23,42,0.08)',
+                                color: '#0284c7',
+                                fontWeight: 800,
+                                fontSize: '0.85rem',
+                                cursor: 'pointer',
+                                zIndex: 2,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center'
+                              }}
+                            >
+                              ⇄
+                            </button>
+                          </div>
+
+                          {/* TO */}
+                          <div style={{ padding: '0.85rem 1.25rem', borderRight: '1px solid #e2e8f0' }}>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.2rem' }}>To</div>
+                            <input
+                              type="text"
+                              list="ts-flight-destinations"
+                              placeholder="Any Destination (e.g. London)"
+                              value={flightSearch.to}
+                              onChange={(e) => setFlightSearch(p => ({ ...p, to: e.target.value }))}
+                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                            />
+                            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {flightSearch.to ? 'Destination city / airport' : 'All arrival airports'}
+                            </div>
+                            <datalist id="ts-flight-destinations">
+                              {uniqueDestinations.map((dest) => <option key={dest} value={dest} />)}
+                            </datalist>
+                          </div>
+
+                          {/* DEPARTURE */}
+                          <div style={{ padding: '0.85rem 1rem', borderRight: '1px solid #e2e8f0' }}>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.15rem' }}>Departure</div>
+                            {depMeta ? (
+                              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
+                                <span style={{ fontSize: '1.25rem', fontWeight: 900, color: '#0f172a' }}>{depMeta.day}</span>
+                                <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a' }}>{depMeta.monthYear}</span>
+                              </div>
+                            ) : (
+                              <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginBottom: '0.15rem' }}>Select travel date</div>
+                            )}
+                            <input
+                              type="date"
+                              min={new Date().toLocaleDateString('en-CA')}
+                              value={flightSearch.departureDate}
+                              onChange={(e) => {
+                                setFlightSearch(p => ({ ...p, departureDate: e.target.value }));
+                                if (flightSearchError) setFlightSearchError('');
+                              }}
+                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '0.78rem', color: '#334155', background: 'transparent', padding: 0, cursor: 'pointer' }}
+                            />
+                          </div>
+
+                          {/* TRAVELLERS */}
+                          <div style={{ padding: '0.85rem 1rem' }}>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.2rem' }}>Travellers</div>
+                            <input
+                              type="number"
+                              min="1"
+                              value={flightSearch.travellers}
+                              onChange={(e) => {
+                                const val = e.target.value === '' ? '' : Math.max(1, Number(e.target.value));
+                                setFlightSearch(p => ({ ...p, travellers: val }));
+                                if (flightSearchError) setFlightSearchError('');
+                              }}
+                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                            />
+                            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem' }}>
+                              {Number(flightSearch.travellers) === 1 ? '1 Adult' : `${flightSearch.travellers || 1} Adults`}
+                            </div>
+                          </div>
+                        </div>
+
+                        {flightSearchError && (
+                          <div style={{ marginTop: '0.6rem', fontSize: '0.8rem', fontWeight: 600, color: '#dc2626', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '0.45rem 0.75rem' }}>
+                            {flightSearchError}
+                          </div>
+                        )}
+
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                          {(flightSearch.from || flightSearch.to || flightSearch.departureDate || flightSearch.travellers > 1 || appliedFlightSearch) ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFlightSearch({ from: '', to: '', departureDate: '', travellers: 1 });
+                                setAppliedFlightSearch(null);
+                                setFlightSearchError('');
+                              }}
+                              style={{ background: 'none', border: 'none', color: '#0284c7', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
+                            >
+                              Reset Search Filters
+                            </button>
+                          ) : <span />}
+                          <button
+                            type="button"
+                            className="ts-btn-primary"
+                            style={{ padding: '0.55rem 1.35rem', fontSize: '0.85rem' }}
+                            onClick={() => {
+                              if (!flightSearch.from.trim() || !flightSearch.to.trim() || !flightSearch.departureDate || !flightSearch.travellers) {
+                                setFlightSearchError('Please fill From, To, Departure Date, and Travellers before clicking Search Flights.');
+                                return;
+                              }
+                              setFlightSearchError('');
+                              setAppliedFlightSearch({ ...flightSearch });
+                            }}
+                          >
+                            ✈ Search Flights
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {bookingFilter === 'train' && (
+                      <div style={{ marginBottom: appliedTrainSearch ? '1.25rem' : 0 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', border: '1px solid #e2e8f0', borderRadius: '14px', background: '#fff', overflow: 'visible', position: 'relative' }}>
+                          {/* FROM */}
+                          <div style={{ padding: '0.85rem 1rem', borderRight: '1px solid #e2e8f0', position: 'relative' }}>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.2rem' }}>From</div>
+                            <input
+                              type="text"
+                              list="ts-train-origins"
+                              placeholder="Origin station / city"
+                              value={trainSearch.from}
+                              onChange={(e) => {
+                                setTrainSearch(p => ({ ...p, from: e.target.value }));
+                                if (trainSearchError) setTrainSearchError('');
+                              }}
+                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                            />
+                            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {trainSearch.from ? 'Origin station / city' : 'Enter departure station'}
+                            </div>
+                            <datalist id="ts-train-origins">
+                              {uniqueOrigins.map((orig) => <option key={orig} value={orig} />)}
+                            </datalist>
+
+                            {/* SWAP BUTTON */}
+                            <button
+                              type="button"
+                              title="Swap From & To"
+                              onClick={() => setTrainSearch(p => ({ ...p, from: p.to, to: p.from }))}
+                              style={{
+                                position: 'absolute',
+                                right: '-15px',
+                                top: '50%',
+                                transform: 'translateY(-50%)',
+                                width: '30px',
+                                height: '30px',
+                                borderRadius: '50%',
+                                background: '#fff',
+                                border: '1px solid #cbd5e1',
+                                boxShadow: '0 2px 8px rgba(15,23,42,0.08)',
+                                color: '#b45309',
+                                fontWeight: 800,
+                                fontSize: '0.85rem',
+                                cursor: 'pointer',
+                                zIndex: 2,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center'
+                              }}
+                            >
+                              ⇄
+                            </button>
+                          </div>
+
+                          {/* TO */}
+                          <div style={{ padding: '0.85rem 1.25rem', borderRight: '1px solid #e2e8f0' }}>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.2rem' }}>To</div>
+                            <input
+                              type="text"
+                              list="ts-train-destinations"
+                              placeholder="Destination station / city"
+                              value={trainSearch.to}
+                              onChange={(e) => {
+                                setTrainSearch(p => ({ ...p, to: e.target.value }));
+                                if (trainSearchError) setTrainSearchError('');
+                              }}
+                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                            />
+                            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {trainSearch.to ? 'Destination station / city' : 'Enter arrival station'}
+                            </div>
+                            <datalist id="ts-train-destinations">
+                              {uniqueDestinations.map((dest) => <option key={dest} value={dest} />)}
+                            </datalist>
+                          </div>
+
+                          {/* TRAVEL DATE */}
+                          <div style={{ padding: '0.85rem 1rem' }}>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.15rem' }}>Travel Date</div>
+                            {trainDepMeta ? (
+                              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
+                                <span style={{ fontSize: '1.25rem', fontWeight: 900, color: '#0f172a' }}>{trainDepMeta.day}</span>
+                                <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a' }}>{trainDepMeta.monthYear}</span>
+                              </div>
+                            ) : (
+                              <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginBottom: '0.15rem' }}>Select travel date</div>
+                            )}
+                            <input
+                              type="date"
+                              min={new Date().toLocaleDateString('en-CA')}
+                              value={trainSearch.departureDate}
+                              onChange={(e) => {
+                                setTrainSearch(p => ({ ...p, departureDate: e.target.value }));
+                                if (trainSearchError) setTrainSearchError('');
+                              }}
+                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '0.78rem', color: '#334155', background: 'transparent', padding: 0, cursor: 'pointer' }}
+                            />
+                          </div>
+                        </div>
+
+                        {trainSearchError && (
+                          <div style={{ marginTop: '0.6rem', fontSize: '0.8rem', fontWeight: 600, color: '#dc2626', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '0.45rem 0.75rem' }}>
+                            {trainSearchError}
+                          </div>
+                        )}
+
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                          {(trainSearch.from || trainSearch.to || trainSearch.departureDate || appliedTrainSearch) ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTrainSearch({ from: '', to: '', departureDate: '' });
+                                setAppliedTrainSearch(null);
+                                setTrainSearchError('');
+                              }}
+                              style={{ background: 'none', border: 'none', color: '#b45309', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
+                            >
+                              Reset Search Filters
+                            </button>
+                          ) : <span />}
+                          <button
+                            type="button"
+                            className="ts-btn-primary"
+                            style={{ padding: '0.55rem 1.35rem', fontSize: '0.85rem' }}
+                            onClick={() => {
+                              if (!trainSearch.from.trim() || !trainSearch.to.trim() || !trainSearch.departureDate) {
+                                setTrainSearchError('Please fill From, To, and Travel Date before clicking Search Trains.');
+                                return;
+                              }
+                              setTrainSearchError('');
+                              setAppliedTrainSearch({ ...trainSearch });
+                            }}
+                          >
+                            🚆 Search Trains
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {bookingFilter === 'bus' && (
+                      <div style={{ marginBottom: appliedBusSearch ? '1.25rem' : 0 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', border: '1px solid #e2e8f0', borderRadius: '14px', background: '#fff', overflow: 'visible', position: 'relative' }}>
+                          {/* FROM */}
+                          <div style={{ padding: '0.85rem 1rem', borderRight: '1px solid #e2e8f0', position: 'relative' }}>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.2rem' }}>From</div>
+                            <input
+                              type="text"
+                              list="ts-bus-origins"
+                              placeholder="Source city"
+                              value={busSearch.from}
+                              onChange={(e) => {
+                                setBusSearch(p => ({ ...p, from: e.target.value }));
+                                if (busSearchError) setBusSearchError('');
+                              }}
+                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                            />
+                            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {busSearch.from ? 'Source city' : 'Enter boarding city'}
+                            </div>
+                            <datalist id="ts-bus-origins">
+                              {uniqueOrigins.map((orig) => <option key={orig} value={orig} />)}
+                            </datalist>
+
+                            {/* SWAP BUTTON */}
+                            <button
+                              type="button"
+                              title="Swap From & To"
+                              onClick={() => setBusSearch(p => ({ ...p, from: p.to, to: p.from }))}
+                              style={{
+                                position: 'absolute',
+                                right: '-15px',
+                                top: '50%',
+                                transform: 'translateY(-50%)',
+                                width: '30px',
+                                height: '30px',
+                                borderRadius: '50%',
+                                background: '#fff',
+                                border: '1px solid #cbd5e1',
+                                boxShadow: '0 2px 8px rgba(15,23,42,0.08)',
+                                color: '#15803d',
+                                fontWeight: 800,
+                                fontSize: '0.85rem',
+                                cursor: 'pointer',
+                                zIndex: 2,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center'
+                              }}
+                            >
+                              ⇄
+                            </button>
+                          </div>
+
+                          {/* TO */}
+                          <div style={{ padding: '0.85rem 1.25rem', borderRight: '1px solid #e2e8f0' }}>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.2rem' }}>To</div>
+                            <input
+                              type="text"
+                              list="ts-bus-destinations"
+                              placeholder="Destination city"
+                              value={busSearch.to}
+                              onChange={(e) => {
+                                setBusSearch(p => ({ ...p, to: e.target.value }));
+                                if (busSearchError) setBusSearchError('');
+                              }}
+                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                            />
+                            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {busSearch.to ? 'Destination city' : 'Enter dropping city'}
+                            </div>
+                            <datalist id="ts-bus-destinations">
+                              {uniqueDestinations.map((dest) => <option key={dest} value={dest} />)}
+                            </datalist>
+                          </div>
+
+                          {/* TRAVEL DATE */}
+                          <div style={{ padding: '0.85rem 1rem' }}>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.15rem' }}>Travel Date</div>
+                            {busDepMeta ? (
+                              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
+                                <span style={{ fontSize: '1.25rem', fontWeight: 900, color: '#0f172a' }}>{busDepMeta.day}</span>
+                                <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a' }}>{busDepMeta.monthYear}</span>
+                              </div>
+                            ) : (
+                              <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginBottom: '0.15rem' }}>Select travel date</div>
+                            )}
+                            <input
+                              type="date"
+                              min={new Date().toLocaleDateString('en-CA')}
+                              value={busSearch.departureDate}
+                              onChange={(e) => {
+                                setBusSearch(p => ({ ...p, departureDate: e.target.value }));
+                                if (busSearchError) setBusSearchError('');
+                              }}
+                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '0.78rem', color: '#334155', background: 'transparent', padding: 0, cursor: 'pointer' }}
+                            />
+                          </div>
+                        </div>
+
+                        {busSearchError && (
+                          <div style={{ marginTop: '0.6rem', fontSize: '0.8rem', fontWeight: 600, color: '#dc2626', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '0.45rem 0.75rem' }}>
+                            {busSearchError}
+                          </div>
+                        )}
+
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                          {(busSearch.from || busSearch.to || busSearch.departureDate || appliedBusSearch) ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBusSearch({ from: '', to: '', departureDate: '' });
+                                setAppliedBusSearch(null);
+                                setBusSearchError('');
+                              }}
+                              style={{ background: 'none', border: 'none', color: '#15803d', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
+                            >
+                              Reset Search Filters
+                            </button>
+                          ) : <span />}
+                          <button
+                            type="button"
+                            className="ts-btn-primary"
+                            style={{ padding: '0.55rem 1.35rem', fontSize: '0.85rem' }}
+                            onClick={() => {
+                              if (!busSearch.from.trim() || !busSearch.to.trim() || !busSearch.departureDate) {
+                                setBusSearchError('Please fill From, To, and Travel Date before clicking Search Buses.');
+                                return;
+                              }
+                              setBusSearchError('');
+                              setAppliedBusSearch({ ...busSearch });
+                            }}
+                          >
+                            🚌 Search Buses
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {bookingFilter === 'car' && (
+                      <div style={{ marginBottom: appliedCarSearch ? '1.25rem' : 0 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', border: '1px solid #e2e8f0', borderRadius: '14px', background: '#fff', overflow: 'visible', position: 'relative' }}>
+                          {/* FROM */}
+                          <div style={{ padding: '0.85rem 1rem', borderRight: '1px solid #e2e8f0', position: 'relative' }}>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.2rem' }}>From</div>
+                            <input
+                              type="text"
+                              list="ts-car-origins"
+                              placeholder="Pickup location / city"
+                              value={carSearch.from}
+                              onChange={(e) => {
+                                setCarSearch(p => ({ ...p, from: e.target.value }));
+                                if (carSearchError) setCarSearchError('');
+                              }}
+                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                            />
+                            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {carSearch.from ? 'Pickup location' : 'Enter pickup hub'}
+                            </div>
+                            <datalist id="ts-car-origins">
+                              {uniqueOrigins.map((orig) => <option key={orig} value={orig} />)}
+                            </datalist>
+
+                            {/* SWAP BUTTON */}
+                            <button
+                              type="button"
+                              title="Swap From & To"
+                              onClick={() => setCarSearch(p => ({ ...p, from: p.to, to: p.from }))}
+                              style={{
+                                position: 'absolute',
+                                right: '-15px',
+                                top: '50%',
+                                transform: 'translateY(-50%)',
+                                width: '30px',
+                                height: '30px',
+                                borderRadius: '50%',
+                                background: '#fff',
+                                border: '1px solid #cbd5e1',
+                                boxShadow: '0 2px 8px rgba(15,23,42,0.08)',
+                                color: '#334155',
+                                fontWeight: 800,
+                                fontSize: '0.85rem',
+                                cursor: 'pointer',
+                                zIndex: 2,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center'
+                              }}
+                            >
+                              ⇄
+                            </button>
+                          </div>
+
+                          {/* TO */}
+                          <div style={{ padding: '0.85rem 1.25rem', borderRight: '1px solid #e2e8f0' }}>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.2rem' }}>To</div>
+                            <input
+                              type="text"
+                              placeholder="Drop-off / destination"
+                              value={carSearch.to}
+                              onChange={(e) => {
+                                setCarSearch(p => ({ ...p, to: e.target.value }));
+                                if (carSearchError) setCarSearchError('');
+                              }}
+                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                            />
+                            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {carSearch.to ? 'Drop-off / destination' : 'Enter destination'}
+                            </div>
+                          </div>
+
+                          {/* DATE (AVAILABLE DATE) */}
+                          <div style={{ padding: '0.85rem 1rem', borderRight: '1px solid #e2e8f0' }}>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.15rem' }}>Date (Available Date)</div>
+                            {carDepMeta ? (
+                              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
+                                <span style={{ fontSize: '1.25rem', fontWeight: 900, color: '#0f172a' }}>{carDepMeta.day}</span>
+                                <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a' }}>{carDepMeta.monthYear}</span>
+                              </div>
+                            ) : (
+                              <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginBottom: '0.15rem' }}>Select pickup date</div>
+                            )}
+                            <input
+                              type="date"
+                              min={new Date().toLocaleDateString('en-CA')}
+                              value={carSearch.departureDate}
+                              onChange={(e) => {
+                                setCarSearch(p => ({ ...p, departureDate: e.target.value }));
+                                if (carSearchError) setCarSearchError('');
+                              }}
+                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '0.78rem', color: '#334155', background: 'transparent', padding: 0, cursor: 'pointer' }}
+                            />
+                          </div>
+
+                          {/* TIME */}
+                          <div style={{ padding: '0.85rem 1rem' }}>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.2rem' }}>Pickup Time</div>
+                            <input
+                              type="time"
+                              value={carSearch.pickupTime}
+                              onChange={(e) => {
+                                setCarSearch(p => ({ ...p, pickupTime: e.target.value }));
+                                if (carSearchError) setCarSearchError('');
+                              }}
+                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0, cursor: 'pointer' }}
+                            />
+                            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem' }}>
+                              {carSearch.pickupTime ? `Selected: ${carSearch.pickupTime}` : 'Select pickup time'}
+                            </div>
+                          </div>
+                        </div>
+
+                        {carSearchError && (
+                          <div style={{ marginTop: '0.6rem', fontSize: '0.8rem', fontWeight: 600, color: '#dc2626', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '0.45rem 0.75rem' }}>
+                            {carSearchError}
+                          </div>
+                        )}
+
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                          {(carSearch.from || carSearch.to || carSearch.departureDate || carSearch.pickupTime || appliedCarSearch) ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCarSearch({ from: '', to: '', departureDate: '', pickupTime: '' });
+                                setAppliedCarSearch(null);
+                                setCarSearchError('');
+                              }}
+                              style={{ background: 'none', border: 'none', color: '#334155', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
+                            >
+                              Reset Search Filters
+                            </button>
+                          ) : <span />}
+                          <button
+                            type="button"
+                            className="ts-btn-primary"
+                            style={{ padding: '0.55rem 1.35rem', fontSize: '0.85rem' }}
+                            onClick={() => {
+                              if (!carSearch.from.trim() || !carSearch.to.trim() || !carSearch.departureDate || !carSearch.pickupTime) {
+                                setCarSearchError('Please fill From, To, Date, and Pickup Time before clicking Search Cars.');
+                                return;
+                              }
+                              setCarSearchError('');
+                              setAppliedCarSearch({ ...carSearch });
+                            }}
+                          >
+                            🚗 Search Cars
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {!['flight', 'train', 'bus', 'car'].includes(bookingFilter) && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                        <div>
+                          <span style={{ fontSize: '0.7rem', fontWeight: 800, color: badgeColors.color, background: badgeColors.bg, padding: '0.2rem 0.6rem', borderRadius: '6px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                            LIVE TRANSPORT PROVIDER {modeLabel.toUpperCase()} ({modeServices.length})
+                          </span>
+                          <h3 style={{ margin: '0.3rem 0 0', fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
+                            Available {modeLabel} — Select & Book
+                          </h3>
+                          <p style={{ margin: '0.15rem 0 0', fontSize: '0.8rem', color: '#64748b' }}>
+                            Live routes and fleet published by our Transport Provider. Click Book to enter your details.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {((bookingFilter !== 'flight' && bookingFilter !== 'train' && bookingFilter !== 'bus' && bookingFilter !== 'car') || (bookingFilter === 'flight' && appliedFlightSearch) || (bookingFilter === 'train' && appliedTrainSearch) || (bookingFilter === 'bus' && appliedBusSearch) || (bookingFilter === 'car' && appliedCarSearch)) && (
+                      modeServices.length > 0 ? (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '1rem' }}>
+                          {modeServices.map((svc) => {
+                            const seatsLeft = Number(svc.seatsAvailable ?? svc.seatsTotal ?? 0);
+                            const neededSeats = bookingFilter === 'flight' ? Number(appliedFlightSearch?.travellers || 1) : 1;
+                            const isSoldOut = seatsLeft <= 0;
+                            const isInsufficient = !isSoldOut && seatsLeft < neededSeats;
+                            const isDisabled = isSoldOut || isInsufficient;
+
+                            return (
+                              <div key={svc.id} style={{ background: '#f8fafc', borderRadius: '14px', border: `1px solid ${isSoldOut ? '#fecaca' : '#e2e8f0'}`, padding: '1rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.75rem', opacity: isSoldOut ? 0.88 : 1 }}>
+                                <div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', gap: '0.4rem' }}>
+                                    <span style={{ fontSize: '0.72rem', fontWeight: 800, color: badgeColors.color, background: badgeColors.bg, padding: '0.2rem 0.55rem', borderRadius: '6px' }}>
+                                      {modeIcon} {svc.serviceType || singularLabel}
+                                    </span>
+                                    <span style={{ fontSize: '0.72rem', fontWeight: 700, color: isSoldOut ? '#dc2626' : (isInsufficient || svc.status === 'Delayed' ? '#d97706' : '#16a34a') }}>
+                                      {isSoldOut
+                                        ? '● Full (0 seats left)'
+                                        : `${seatsLeft} seat${seatsLeft === 1 ? '' : 's'} left · ${svc.status || 'On Schedule'}`}
+                                    </span>
+                                  </div>
+                                  <div style={{ fontWeight: 800, fontSize: '1rem', color: '#0f172a', marginBottom: '0.25rem' }}>
+                                    {svc.title}
+                                  </div>
+                                  <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#334155', marginBottom: '0.45rem' }}>
+                                    {bookingFilter === 'car' ? `Pickup: ${svc.origin}` : `${svc.origin} ➔ ${svc.destination}`}
+                                  </div>
+                                  <div style={{ fontSize: '0.78rem', color: '#64748b', display: 'flex', flexDirection: 'column', gap: '0.2rem', background: '#fff', padding: '0.6rem 0.75rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                                    {svc.travelDate && (
+                                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                        <span>{bookingFilter === 'car' ? 'Available Window:' : 'Date:'}</span>
+                                        <strong style={{ color: '#0f172a' }}>
+                                          {bookingFilter === 'car' && svc.availableUntil ? `${svc.travelDate} to ${svc.availableUntil}` : svc.travelDate}
+                                        </strong>
+                                      </div>
+                                    )}
+                                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                      <span>{bookingFilter === 'car' ? 'Pickup Time:' : 'Schedule:'}</span>
+                                      <strong style={{ color: '#0f172a' }}>
+                                        {bookingFilter === 'car' ? (svc.departureTime || 'Flexible') : `${svc.departureTime || 'Flexible'} – ${svc.arrivalTime || 'Flexible'}`}
+                                      </strong>
+                                    </div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                      <span>Duration:</span>
+                                      <strong>{svc.duration || 'Standard'}</strong>
+                                    </div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                      <span>Fleet / Model:</span>
+                                      <strong>{svc.vehicleName || svc.model || singularLabel}</strong>
+                                    </div>
+                                  </div>
+                                  {isSoldOut && (
+                                    <div style={{ marginTop: '0.5rem', fontSize: '0.76rem', fontWeight: 700, color: '#dc2626', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '0.4rem 0.65rem' }}>
+                                      All seats are booked — this {singularLabel.toLowerCase()} is currently full.
+                                    </div>
+                                  )}
+                                  {isInsufficient && (
+                                    <div style={{ marginTop: '0.5rem', fontSize: '0.76rem', fontWeight: 700, color: '#b45309', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '0.4rem 0.65rem' }}>
+                                      Only {seatsLeft} seat{seatsLeft === 1 ? '' : 's'} remaining (requested {neededSeats}). Reduce travellers to book.
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.25rem' }}>
+                                  <div>
+                                    <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600 }}>
+                                      {bookingFilter === 'car' ? 'Per Day' : 'Per Passenger'}
+                                    </div>
+                                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#a3704c' }}>{formatPrice(svc.price)}</div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={isDisabled}
+                                    className="ts-btn-primary"
+                                    style={{
+                                      padding: '0.55rem 0.95rem',
+                                      fontSize: '0.82rem',
+                                      opacity: isDisabled ? 0.55 : 1,
+                                      cursor: isDisabled ? 'not-allowed' : 'pointer',
+                                      background: isSoldOut ? '#94a3b8' : undefined
+                                    }}
+                                    onClick={() => !isDisabled && setShowFastBookingModal({
+                                      type: bookingFilter,
+                                      item: svc,
+                                      prefill: bookingFilter === 'flight' ? appliedFlightSearch : bookingFilter === 'train' ? appliedTrainSearch : bookingFilter === 'bus' ? appliedBusSearch : bookingFilter === 'car' ? appliedCarSearch : null
+                                    })}
+                                  >
+                                    {isSoldOut ? 'Sold Out / Full' : isInsufficient ? 'Not Enough Seats' : `${modeIcon} Book This ${singularLabel}`}
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div style={{ textAlign: 'center', padding: '1.75rem', color: '#64748b', fontSize: '0.88rem', background: '#f8fafc', borderRadius: '12px' }}>
+                          {bookingFilter === 'flight' && allModeServices.length > 0
+                            ? 'No flights match your From, To, Departure Date, and Travellers criteria. Try adjusting your search.'
+                            : `No active ${modeLabel.toLowerCase()} currently published by the Transport Provider.`}
+                        </div>
+                      )
+                    )}
+                  </div>
+                );
+              })()}
+
               {/* Desktop Table View */}
               <div className="ts-desktop-table-wrap">
                 <table className="ts-custom-table">
@@ -2924,8 +3909,15 @@ const CustomerDashboard = () => {
                                 style={{ padding: '0.4rem 0.65rem', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
                                 onClick={() => generateBookingPDF({
                                   id: b.display_id || b.booking_id,
+                                  bookingType: getBookingType(b),
                                   title: b.package_title,
+                                  origin: b.departure_city || '',
+                                  destination: b.destination_name || '',
+                                  seat: b.seat || '',
+                                  departureTime: b.departure_time || '',
                                   amount: b.total_amount,
+                                  formattedAmount: formatPrice(b.total_amount),
+                                  paymentMethod: b.payment_method ? String(b.payment_method).toUpperCase() : undefined,
                                   status: getBookingStatusDisplay(b).label,
                                   startDate: b.start_date,
                                   endDate: b.end_date,
@@ -3069,8 +4061,15 @@ const CustomerDashboard = () => {
                           className="ts-btn-primary"
                           onClick={() => generateBookingPDF({
                             id: b.display_id || b.booking_id,
+                            bookingType: getBookingType(b),
                             title: b.package_title,
+                            origin: b.departure_city || '',
+                            destination: b.destination_name || '',
+                            seat: b.seat || '',
+                            departureTime: b.departure_time || '',
                             amount: b.total_amount,
+                            formattedAmount: formatPrice(b.total_amount),
+                            paymentMethod: b.payment_method ? String(b.payment_method).toUpperCase() : undefined,
                             status: getBookingStatusDisplay(b).label,
                             startDate: b.start_date,
                             endDate: b.end_date,
@@ -4210,6 +5209,301 @@ const CustomerDashboard = () => {
             </div>
           )}
 
+          {/* TAB: HELP & FAQS (INLINE INSIDE DASHBOARD) */}
+          {activeTab === 'help' && (() => {
+            const defaultFaqs = [
+              { category: 'Bookings', question: 'Can I change the dates of a trip after booking?', answer: 'Most curated trips can be adjusted before confirmation. Open your booking from My Bookings or send a support ticket below with your booking reference.' },
+              { category: 'Bookings', question: 'How do I book a Flight, Train, Bus, or Car?', answer: 'Use the left sidebar (Flights, Trains, Buses, or Cars), fill in your route and travel date, click Search, and select Book on your preferred option.' },
+              { category: 'Payments', question: 'How do promo/coupon codes work?', answer: 'Enter a valid promo code (such as TRAVEL20 or EXPLORE50) on the Checkout screen before paying. Each coupon can be redeemed once per account.' },
+              { category: 'Payments', question: 'Where can I download my booking invoice / voucher?', answer: 'Open My Bookings and click Invoice / PDF on any confirmed reservation to download your official TravelSphere PDF voucher.' },
+              { category: 'During travel', question: 'What happens if my flight or train is delayed?', answer: 'Our 24/7 support team coordinates transfers and notifies local partners. Keep your booking reference ready and submit a ticket below for immediate help.' },
+              { category: 'Account', question: 'How do I update my profile photo or password?', answer: 'Open Settings from the left sidebar or your profile menu to upload a new photo from your device or change your account password.' }
+            ];
+            let adminFaqs = [];
+            try {
+              const storedFaqs = dashboardService.getAdminDataSync?.().faqs;
+              if (Array.isArray(storedFaqs) && storedFaqs.length > 0) {
+                adminFaqs = storedFaqs.filter(f => f.is_active !== false).map(f => ({
+                  category: f.category || 'General',
+                  question: f.question,
+                  answer: f.answer
+                }));
+              }
+            } catch { /* ignore */ }
+            const allFaqs = [...defaultFaqs];
+            adminFaqs.forEach(af => {
+              if (!allFaqs.some(df => df.question.toLowerCase() === String(af.question || '').toLowerCase())) {
+                allFaqs.push(af);
+              }
+            });
+            const categories = ['All', ...new Set(allFaqs.map(f => f.category))];
+            const q = helpQuery.trim().toLowerCase();
+            const filteredFaqs = allFaqs.filter(f =>
+              (helpCategory === 'All' || f.category === helpCategory) &&
+              (!q || `${f.question} ${f.answer} ${f.category}`.toLowerCase().includes(q))
+            );
+
+            const handleHelpTicketSubmit = async (e) => {
+              e.preventDefault();
+              if (!helpTicketForm.message.trim()) return;
+              const ticket = `TS-${Date.now().toString().slice(-8)}`;
+              const categoryLabels = {
+                booking: 'Booking & Itinerary',
+                transport: 'Transportation',
+                hotel: 'Hotel Stay',
+                payment: 'Payment & Refund',
+                other: 'General Support'
+              };
+              const categoryLabel = categoryLabels[helpTicketForm.category] || 'General Support';
+              const subjectText = helpTicketForm.subject.trim() || `${categoryLabel} Request`;
+              const emailAddr = liveUser?.email || 'customer@travelsphere.org';
+              const customerName = liveUser?.name || 'Verified Traveler';
+
+              await dashboardService.submitSupportTicket({
+                ticket,
+                customerName,
+                email: emailAddr,
+                category: categoryLabel,
+                subject: subjectText,
+                message: helpTicketForm.message.trim()
+              });
+
+              try {
+                await api.post('/support/tickets', {
+                  email: emailAddr,
+                  topic: categoryLabel,
+                  message: helpTicketForm.message.trim(),
+                  ticket
+                });
+              } catch { /* offline fallback */ }
+
+              setUserSupportTickets(dashboardService.getCustomerSupportTickets(emailAddr));
+              setHelpTicketSent(ticket);
+              setHelpTicketForm({ category: 'booking', subject: '', message: '' });
+            };
+
+            return (
+              <div className="ts-panel-section">
+                <div style={{ marginBottom: '1.5rem' }}>
+                  <h2 className="ts-section-title" style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--color-text-dark)', margin: '0 0 0.25rem' }}>
+                    Help &amp; Frequently Asked Questions
+                  </h2>
+                  <p className="ts-section-desc" style={{ color: '#64748b', fontSize: '0.85rem', margin: 0 }}>
+                    Find quick answers about your bookings, invoices, payments, and account, or send a support ticket directly from your dashboard.
+                  </p>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem', alignItems: 'start' }}>
+                  {/* FAQ LIST */}
+                  <div style={{ background: '#ffffff', borderRadius: '18px', border: '1px solid #e2e8f0', padding: '1.25rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.55rem 0.85rem', marginBottom: '0.9rem' }}>
+                      <Search size={16} color="#64748b" />
+                      <input
+                        type="text"
+                        placeholder="Search FAQs (bookings, flights, invoices, coupons...)"
+                        value={helpQuery}
+                        onChange={(e) => setHelpQuery(e.target.value)}
+                        style={{ border: 'none', outline: 'none', background: 'transparent', width: '100%', fontSize: '0.86rem', color: '#0f172a' }}
+                      />
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+                      {categories.map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setHelpCategory(cat)}
+                          style={{
+                            padding: '0.35rem 0.75rem',
+                            borderRadius: '999px',
+                            border: '1px solid ' + (helpCategory === cat ? '#a3704c' : '#e2e8f0'),
+                            background: helpCategory === cat ? '#fdf8f4' : '#ffffff',
+                            color: helpCategory === cat ? '#855838' : '#475569',
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                      {filteredFaqs.length > 0 ? filteredFaqs.map((faq, idx) => {
+                        const isOpen = openFaq === idx;
+                        return (
+                          <div key={faq.question} style={{ border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden', background: isOpen ? '#f8fafc' : '#ffffff' }}>
+                            <button
+                              type="button"
+                              onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                              style={{ width: '100%', textAlign: 'left', padding: '0.85rem 1rem', background: 'none', border: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', cursor: 'pointer' }}
+                            >
+                              <div>
+                                <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#a3704c', textTransform: 'uppercase', marginBottom: '0.15rem' }}>{faq.category}</div>
+                                <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a' }}>{faq.question}</div>
+                              </div>
+                              <ChevronDown size={16} color="#64748b" style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease', flexShrink: 0 }} />
+                            </button>
+                            {isOpen && (
+                              <div style={{ padding: '0 1rem 0.9rem', fontSize: '0.84rem', color: '#475569', lineHeight: 1.5 }}>
+                                {faq.answer}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }) : (
+                        <div style={{ textAlign: 'center', padding: '1.5rem', color: '#64748b', fontSize: '0.85rem' }}>
+                          No matching FAQ found. Try another keyword or submit a ticket on the right.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* INLINE SUPPORT TICKET FORM */}
+                  <div style={{ background: '#ffffff', borderRadius: '18px', border: '1px solid #e2e8f0', padding: '1.25rem' }}>
+                    <h3 style={{ margin: '0 0 0.25rem', fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>
+                      Still Need Help? Send a Ticket
+                    </h3>
+                    <p style={{ margin: '0 0 1rem', fontSize: '0.8rem', color: '#64748b' }}>
+                      Our travel specialists typically reply within 15 minutes.
+                    </p>
+
+                    {helpTicketSent ? (
+                      <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '12px', padding: '1rem', color: '#166534' }}>
+                        <div style={{ fontWeight: 800, fontSize: '0.95rem', marginBottom: '0.25rem' }}>✓ Support Ticket #{helpTicketSent} Created</div>
+                        <p style={{ margin: '0 0 0.75rem', fontSize: '0.82rem' }}>
+                          Your request has been logged for {liveUser?.email}. Our team will get back to you shortly.
+                        </p>
+                        <button type="button" className="ts-btn-outline" onClick={() => setHelpTicketSent('')} style={{ fontSize: '0.8rem', padding: '0.45rem 0.9rem' }}>
+                          Send Another Message
+                        </button>
+                      </div>
+                    ) : (
+                      <form onSubmit={handleHelpTicketSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                        <div>
+                          <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Topic</label>
+                          <select
+                            value={helpTicketForm.category}
+                            onChange={(e) => setHelpTicketForm(p => ({ ...p, category: e.target.value }))}
+                            style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.86rem', background: '#fff' }}
+                          >
+                            <option value="booking">A booking or itinerary</option>
+                            <option value="transport">Flights, Trains, Buses, or Cars</option>
+                            <option value="hotel">Hotel stay</option>
+                            <option value="payment">Payment, coupon, or refund</option>
+                            <option value="other">Something else</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Subject</label>
+                          <input
+                            type="text"
+                            placeholder="Brief summary of your issue"
+                            value={helpTicketForm.subject}
+                            onChange={(e) => setHelpTicketForm(p => ({ ...p, subject: e.target.value }))}
+                            style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.86rem' }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Message</label>
+                          <textarea
+                            rows={4}
+                            required
+                            placeholder="Include your booking reference and how we can help..."
+                            value={helpTicketForm.message}
+                            onChange={(e) => setHelpTicketForm(p => ({ ...p, message: e.target.value }))}
+                            style={{ width: '100%', padding: '0.65rem 0.8rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.86rem', resize: 'vertical' }}
+                          />
+                        </div>
+                        <button type="submit" className="ts-btn-primary" style={{ justifyContent: 'center', padding: '0.7rem' }}>
+                          Submit Support Ticket
+                        </button>
+                      </form>
+                    )}
+
+                    <div style={{ marginTop: '1rem', paddingTop: '0.85rem', borderTop: '1px solid #f1f5f9', fontSize: '0.78rem', color: '#64748b', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                      <span>📧 Email: <strong>support@travelsphere.com</strong></span>
+                      <span>📞 Urgent Travel Line: <strong>+1 800 TRAVEL</strong> (24/7)</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* SUPPORT TICKET HISTORY WITH ADMIN REPLIES */}
+                <div style={{ marginTop: '1.75rem', background: '#ffffff', borderRadius: '18px', border: '1px solid #e2e8f0', padding: '1.25rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <div>
+                      <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
+                        Your Support Ticket History ({userSupportTickets.length})
+                      </h3>
+                      <p style={{ margin: '0.15rem 0 0', fontSize: '0.8rem', color: '#64748b' }}>
+                        Track your submitted tickets and view replies from the TravelSphere Admin team.
+                      </p>
+                    </div>
+                  </div>
+
+                  {userSupportTickets.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '1.75rem', color: '#64748b', fontSize: '0.86rem', background: '#f8fafc', borderRadius: '12px' }}>
+                      You have not submitted any support tickets yet. Use the form above if you need assistance.
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                      {userSupportTickets.map((t) => {
+                        const isResolved = String(t.status || '').toLowerCase() === 'resolved';
+                        return (
+                          <div key={t.id} style={{ border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1rem', background: '#f8fafc' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.45rem' }}>
+                              <div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                  <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#0369a1', background: '#e0f2fe', padding: '0.15rem 0.5rem', borderRadius: '6px' }}>
+                                    #{t.id}
+                                  </span>
+                                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b' }}>
+                                    {t.category} · {t.createdAt}
+                                  </span>
+                                </div>
+                                <h4 style={{ margin: '0.3rem 0 0', fontSize: '0.98rem', fontWeight: 800, color: '#0f172a' }}>
+                                  {t.subject}
+                                </h4>
+                              </div>
+                              <span style={{
+                                fontSize: '0.72rem',
+                                fontWeight: 800,
+                                padding: '0.2rem 0.65rem',
+                                borderRadius: '999px',
+                                background: isResolved ? '#dcfce7' : '#fef3c7',
+                                color: isResolved ? '#15803d' : '#b45309'
+                              }}>
+                                {isResolved ? '✓ Resolved' : '● Open'}
+                              </span>
+                            </div>
+
+                            <div style={{ fontSize: '0.85rem', color: '#334155', background: '#ffffff', padding: '0.75rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                              {t.message}
+                            </div>
+
+                            {t.response ? (
+                              <div style={{ marginTop: '0.6rem', fontSize: '0.84rem', color: '#166534', background: '#f0fdf4', padding: '0.75rem', borderRadius: '10px', border: '1px solid #bbf7d0' }}>
+                                <div style={{ fontWeight: 800, fontSize: '0.75rem', textTransform: 'uppercase', marginBottom: '0.2rem' }}>
+                                  Admin Reply {t.respondedAt ? `· ${t.respondedAt}` : ''}
+                                </div>
+                                {t.response}
+                              </div>
+                            ) : (
+                              <div style={{ marginTop: '0.45rem', fontSize: '0.76rem', color: '#64748b', fontStyle: 'italic' }}>
+                                Waiting for Admin response...
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
         </main>
 
         {showAddPlanModal && createPortal(
@@ -4252,9 +5546,10 @@ const CustomerDashboard = () => {
                     <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Start Date</label>
                     <input 
                       type="date"
+                      min={new Date().toLocaleDateString('en-CA')}
                       required
                       value={planForm.startDate}
-                      onChange={e => setPlanForm(prev => ({ ...prev, startDate: e.target.value }))}
+                      onChange={e => setPlanForm(prev => ({ ...prev, startDate: e.target.value, endDate: prev.endDate < e.target.value ? e.target.value : prev.endDate }))}
                       style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.85rem' }}
                     />
                   </div>
@@ -4262,6 +5557,7 @@ const CustomerDashboard = () => {
                     <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>End Date</label>
                     <input 
                       type="date"
+                      min={planForm.startDate || new Date().toLocaleDateString('en-CA')}
                       required
                       value={planForm.endDate}
                       onChange={e => setPlanForm(prev => ({ ...prev, endDate: e.target.value }))}
@@ -4327,7 +5623,8 @@ const CustomerDashboard = () => {
             type={showFastBookingModal} 
             onClose={() => setShowFastBookingModal(null)} 
             onConfirm={handleCreateFastBooking} 
-            formatPrice={formatPrice} 
+            formatPrice={formatPrice}
+            defaultUser={liveUser}
           />
         )}
 

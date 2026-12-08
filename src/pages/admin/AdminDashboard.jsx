@@ -124,6 +124,13 @@ const AdminDashboard = () => {
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data load; state is set after the awaited request
     loadAdminData();
+    const handleSupportSync = () => loadAdminData();
+    window.addEventListener('ts_support_tickets_updated', handleSupportSync);
+    window.addEventListener('storage', handleSupportSync);
+    return () => {
+      window.removeEventListener('ts_support_tickets_updated', handleSupportSync);
+      window.removeEventListener('storage', handleSupportSync);
+    };
   }, [user, navigate]);
 
   const handleToggleUserStatus = async (userId, currentStatus) => {
@@ -1596,6 +1603,7 @@ const AdminDashboard = () => {
               <label style={{ marginTop: '0.75rem' }}>Expiry Date</label>
               <input 
                 type="date" 
+                min={new Date().toLocaleDateString('en-CA')}
                 value={couponForm.expires_at} 
                 onChange={e => setCouponForm({ ...couponForm, expires_at: e.target.value })}
                 required

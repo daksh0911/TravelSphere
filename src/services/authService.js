@@ -89,8 +89,12 @@ export const registerUser = async (userData) => {
   } catch (error) {
     console.warn('API error during registration:', error);
     
-    if (error.response?.data?.message) {
-      throw new Error(error.response.data.message, { cause: error });
+    const status = error.response?.status;
+    const apiMsg = error.response?.data?.message;
+    const isServerOrDbFailure = !status || status >= 500 || apiMsg === 'Registration failed. Please check your details and try again.';
+
+    if (apiMsg && !isServerOrDbFailure) {
+      throw new Error(apiMsg, { cause: error });
     }
 
     // Re-verify local duplication before creating fallback account

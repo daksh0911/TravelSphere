@@ -253,9 +253,13 @@ app.post('/api/auth/register', rateLimit(15 * 60_000, 8, 'register'), async (req
     if (await findUserByEmail(email)) return safeError(res, 409, 'An account with this email address already exists. Please log in instead.');
     const fullPhone = `${countryCode} ${localDigits}`;
     if (await findUserByPhone(fullPhone)) return safeError(res, 409, 'An account with this mobile number already exists. Please log in or use a different number.');
-    const newUser = await createUser({ name: fullName, email, password, phone: fullPhone, country });
+    const requestedRole = cleanText(req.body?.role, 32).toUpperCase() || 'CUSTOMER';
+    const newUser = await createUser({ name: fullName, email, password, phone: fullPhone, country, role: requestedRole });
     return res.status(201).json({ success: true, message: 'Account created successfully! You can now log in.', user: newUser });
-  } catch (error) { console.error('Registration failed:', error.message); return safeError(res, 400, 'Registration failed. Please check your details and try again.'); }
+  } catch (error) {
+    console.error('Registration failed:', error.message);
+    return safeError(res, 503, 'Database unavailable. Using local registration fallback.');
+  }
 });
 
 app.post('/api/auth/login', rateLimit(15 * 60_000, 12, 'login'), async (req, res) => {

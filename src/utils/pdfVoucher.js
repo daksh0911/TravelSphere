@@ -1,10 +1,33 @@
 import { formatCurrencyPrice, getStoredCurrency } from './currencyFormat';
 
 /**
- * Generates an official, print-ready TravelSphere Booking Voucher & Boarding Pass.
+ * Generates an official, print-ready TravelSphere Booking Voucher & Invoice.
  * Dynamically imports jsPDF on demand to optimize initial mobile bundle performance.
  * @param {object} booking - Booking details object
  */
+const PDF_EXCHANGE_RATES = {
+  USD: { prefix: '$', rate: 1.0 },
+  EUR: { prefix: 'EUR ', rate: 0.92 },
+  GBP: { prefix: 'GBP ', rate: 0.79 },
+  INR: { prefix: 'INR ', rate: 83.5 },
+  JPY: { prefix: 'JPY ', rate: 155.0 },
+  AED: { prefix: 'AED ', rate: 3.67 }
+};
+
+function formatPdfCurrency(amountInUSD, customFormatted) {
+  if (customFormatted) {
+    // jsPDF standard Helvetica cannot render ₹; replace with 'INR ' so it never prints broken glyphs
+    return String(customFormatted).replace(/₹\s*/g, 'INR ');
+  }
+  let curr = 'USD';
+  try {
+    curr = localStorage.getItem('travelsphere_currency') || 'USD';
+  } catch { /* ignore */ }
+  const cfg = PDF_EXCHANGE_RATES[curr] || PDF_EXCHANGE_RATES.USD;
+  const converted = Math.round((Number(amountInUSD) || 0) * cfg.rate);
+  return `${cfg.prefix}${converted.toLocaleString()}`;
+}
+
 export async function generateBookingPDF(booking) {
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({
@@ -17,11 +40,15 @@ export async function generateBookingPDF(booking) {
   const darkColor = [30, 41, 59]; // #1e293b
   const slateColor = [100, 116, 139]; // #64748b
 
+  const rawType = String(booking.bookingType || booking.type || '').toLowerCase();
+  const titleLower = String(booking.package || booking.title || '').toLowerCase();
+  const isFlight = rawType === 'flight' || (!rawType && (titleLower.includes('flight') || titleLower.includes('indigo') || titleLower.includes('air')));
+  const isTransit = ['train', 'bus', 'car'].includes(rawType);
+
   // 1. Header Banner
   doc.setFillColor(...darkColor);
   doc.rect(0, 0, 210, 40, 'F');
 
-  // Brand Name
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(22);
@@ -30,7 +57,15 @@ export async function generateBookingPDF(booking) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.setTextColor(226, 232, 240);
-  doc.text('OFFICIAL BOOKING VOUCHER & BOARDING PASS', 20, 30);
+  doc.text(
+    isFlight
+      ? 'OFFICIAL FLIGHT E-TICKET & TAX INVOICE'
+      : isTransit
+      ? 'OFFICIAL TRANSIT E-TICKET & INVOICE'
+      : 'OFFICIAL BOOKING VOUCHER & BOARDING PASS',
+    20,
+    30
+  );
 
   // Status Badge
   doc.setFillColor(...primaryColor);
@@ -43,47 +78,80 @@ export async function generateBookingPDF(booking) {
   // 2. Voucher & Reference Numbers
   doc.setTextColor(...darkColor);
   doc.setFontSize(10);
-  doc.text(`Booking Reference: #${booking.id || 'TS-BK-9821'}`, 20, 52);
+  doc.text(`Booking Reference: #${String(booking.id || 'TS-BK-9821').replace(/^#/, '')}`, 20, 52);
   doc.text(`Issue Date: ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}`, 140, 52);
 
   doc.setDrawColor(226, 232, 240);
   doc.setLineWidth(0.5);
   doc.line(20, 56, 190, 56);
 
-  // 3. Traveler & Journey Summary Box
+  // 3. Traveler / Flight Summary Box
   doc.setFillColor(248, 250, 252);
   doc.roundedRect(20, 62, 170, 42, 3, 3, 'F');
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(...darkColor);
-  doc.text('Traveler Information', 26, 72);
+  doc.text(isFlight ? 'Passenger & Flight Summary' : 'Traveler Information', 26, 72);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.setTextColor(...slateColor);
-  doc.text(`Lead Guest: ${booking.guestName || 'Verified Traveler'}`, 26, 80);
-  doc.text(`Total Guests: ${booking.guests || 2} Persons`, 26, 87);
+  doc.text(`${isFlight ? 'Lead Passenger' : 'Lead Guest'}: ${booking.guestName || 'Verified Traveler'}`, 26, 80);
+  doc.text(`${isFlight ? 'Passengers' : 'Total Guests'}: ${booking.guests || 1} Person(s)`, 26, 87);
   doc.text(`Contact Email: ${booking.email || 'traveler@travelsphere.com'}`, 26, 94);
 
-  doc.text(`Origin: ${booking.origin || 'City Hub'}`, 110, 80);
-  doc.text(`Destination: ${booking.destination || booking.location || 'Selected Destination'}`, 110, 87);
-  doc.text(`Duration: ${booking.days || 5} Days / ${booking.nights || 4} Nights`, 110, 94);
+  if (isFlight) {
+    doc.text(`Departure: ${booking.origin || 'Departure Airport'}`, 110, 80);
+    doc.text(`Arrival: ${booking.destination || booking.location || 'Arrival Airport'}`, 110, 87);
+    doc.text(`Flight Date: ${booking.startDate || 'Scheduled'}${booking.departureTime ? ` (${booking.departureTime})` : ''}`, 110, 94);
+  } else {
+    doc.text(`Origin: ${booking.origin || 'City Hub'}`, 110, 80);
+    doc.text(`Destination: ${booking.destination || booking.location || 'Selected Destination'}`, 110, 87);
+    doc.text(
+      isTransit
+        ? `Travel Date: ${booking.startDate || 'Scheduled'}`
+        : `Duration: ${booking.days || 5} Days / ${booking.nights || 4} Nights`,
+      110,
+      94
+    );
+  }
 
-  // 4. Package & Accommodation Details
+  // 4. Reservation / Flight Invoice Details
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(...darkColor);
-  doc.text('Reservation Details', 20, 118);
+  doc.text(isFlight ? 'Flight Invoice Details' : 'Reservation Details', 20, 118);
 
   const startY = 126;
-  const items = [
-    ['Service / Package', booking.package || booking.title || 'Curated Signature Tour'],
-    ['Accommodation', booking.hotel || 'Luxury 5-Star Partner Property'],
-    ['Transport Provider', booking.transport || 'Private Executive Transfer Included'],
-    ['Travel Dates', `${booking.startDate || 'Upcoming 2026'} to ${booking.endDate || 'Flexible'}`],
-    ['Payment Method', 'Verified Card / Digital Payment (ACID Complete)']
-  ];
+  const totalAmountNum = Number(booking.amount ?? booking.total ?? 0);
+  const guestCount = Math.max(1, Number(booking.guests || 1));
+  const perPassengerNum = totalAmountNum / guestCount;
+
+  const items = isFlight
+    ? [
+        ['Airline / Flight', booking.package || booking.title || 'Scheduled Flight'],
+        ['Route', `${booking.origin || 'Origin'} -> ${booking.destination || booking.location || 'Destination'}`],
+        ['Departure Date & Time', `${booking.startDate || 'Upcoming'}${booking.departureTime ? ` · ${booking.departureTime}` : ''}`],
+        ['Seat / Preference', booking.seat || 'Standard Assigned Seat'],
+        ['Fare Breakdown', `${guestCount} Passenger(s) x ${formatPdfCurrency(perPassengerNum)}`],
+        ['Payment Method', booking.paymentMethod || 'Verified Card / Digital Payment']
+      ]
+    : isTransit
+    ? [
+        ['Transit Service', booking.package || booking.title || 'Scheduled Transit'],
+        ['Route', `${booking.origin || 'Origin'} -> ${booking.destination || booking.location || 'Destination'}`],
+        ['Seat / Vehicle', booking.seat || 'Reserved Seat'],
+        ['Travel Date', booking.startDate || 'Upcoming 2026'],
+        ['Payment Method', booking.paymentMethod || 'Verified Card / Digital Payment']
+      ]
+    : [
+        ['Service / Package', booking.package || booking.title || 'Curated Signature Tour'],
+        ['Accommodation', booking.hotel || 'Luxury 5-Star Partner Property'],
+        ['Transport Provider', booking.transport || 'Private Executive Transfer Included'],
+        ['Travel Dates', `${booking.startDate || 'Upcoming 2026'} to ${booking.endDate || 'Flexible'}`],
+        ['Payment Method', booking.paymentMethod || 'Verified Card / Digital Payment (ACID Complete)']
+      ];
 
   items.forEach(([label, value], i) => {
     const y = startY + i * 11;
@@ -96,7 +164,7 @@ export async function generateBookingPDF(booking) {
 
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(...darkColor);
-    doc.text(String(value), 184, y + 2, { align: 'right' });
+    doc.text(String(value).slice(0, 58), 184, y + 2, { align: 'right' });
   });
 
   // 5. Total Pricing Summary
@@ -110,11 +178,12 @@ export async function generateBookingPDF(booking) {
   doc.text('Total Amount Paid', 26, priceY + 11);
   doc.setFontSize(14);
   const activeCurrency = booking.currency || getStoredCurrency();
-  const displayAmount = formatCurrencyPrice(Number(booking.amount ?? booking.total ?? 999), activeCurrency, {
-    pdfSafe: true,
-  });
+  const displayAmount = formatCurrencyPrice(
+    Number(booking.amount ?? booking.total ?? 0),
+    activeCurrency,
+    { pdfSafe: true }
+  );
   doc.text(displayAmount, 184, priceY + 11, { align: 'right' });
-
   // 6. Security & Verification QR / Pass Notice
   const qrY = priceY + 28;
   doc.setDrawColor(203, 213, 225);
@@ -125,12 +194,18 @@ export async function generateBookingPDF(booking) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
   doc.setTextColor(...primaryColor);
-  doc.text('DIGITAL VERIFICATION & BOARDING NOTICE', 26, qrY + 10);
+  doc.text(isFlight ? 'FLIGHT E-TICKET & BOARDING NOTICE' : 'DIGITAL VERIFICATION & BOARDING NOTICE', 26, qrY + 10);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(...slateColor);
-  doc.text('Present this voucher upon arrival at your partner hotel and vehicle pickup hub.', 26, qrY + 18);
+  doc.text(
+    isFlight
+      ? 'Present this flight invoice & e-ticket with a valid government photo ID at airport check-in.'
+      : 'Present this voucher upon arrival at your partner hotel and vehicle pickup hub.',
+    26,
+    qrY + 18
+  );
   doc.text('Verified under TravelSphere Guarantee with 24/7 Support Hotline access.', 26, qrY + 25);
   doc.text(`Security Hash: SHA256-${Math.random().toString(36).substring(2, 12).toUpperCase()}`, 26, qrY + 31);
 
@@ -139,10 +214,11 @@ export async function generateBookingPDF(booking) {
   doc.setTextColor(148, 163, 184);
   doc.text('TravelSphere Inc. · Global Tourism Management System · support@travelsphere.com', 105, 285, { align: 'center' });
 
-  // Download Trigger
-  const filename = `TravelSphere-Voucher-${booking.id || 'TS9821'}.pdf`;
+  const cleanId = String(booking.id || 'TS9821').replace(/^#/, '');
+  const filename = isFlight
+    ? `TravelSphere-Flight-Invoice-${cleanId}.pdf`
+    : `TravelSphere-Voucher-${cleanId}.pdf`;
   doc.save(filename);
 }
 
 export default generateBookingPDF;
-
