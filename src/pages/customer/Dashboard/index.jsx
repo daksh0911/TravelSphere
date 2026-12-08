@@ -50,6 +50,22 @@ import CurrencySwitcher from '../../../components/common/CurrencySwitcher';
 import usePageTitle from '../../../hooks/usePageTitle';
 import { useCurrency } from '../../../context/useCurrency';
 
+const mergeUniqueTripPlans = (...lists) => {
+  const seen = new Set();
+  const merged = [];
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const key = String(item.plan_id ?? item.id ?? item.tplan_id ?? '');
+      if (key && seen.has(key)) continue;
+      if (key) seen.add(key);
+      merged.push(item);
+    }
+  }
+  return merged;
+};
+
 // eslint-disable-next-line react-refresh/only-export-components
 export const getBookingStatusDisplay = (booking) => {
   let label = 'Confirmed';
@@ -761,6 +777,12 @@ const CustomerDashboard = () => {
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [showMobileDrawer, setShowMobileDrawer] = useState(false);
 
+  // Toggle body class for Customer Dashboard mobile bottom-nav awareness (prevents TravelMate AI overlap)
+  useEffect(() => {
+    document.body.classList.add('ts-has-bottom-nav');
+    return () => document.body.classList.remove('ts-has-bottom-nav');
+  }, []);
+
   // Outside click listener to dismiss notification bell popover and user avatar dropdown
   useEffect(() => {
     const handleOutsideClick = (e) => {
@@ -872,8 +894,16 @@ const CustomerDashboard = () => {
     if (!window.confirm('Are you sure you want to cancel this booking? This will update your reservation status to Cancelled.')) {
       return;
     }
+    const cleanNumericId = String(bookingId || '').replace(/\D/g, '');
+    if (cleanNumericId) {
+      api.put(`/agent-bookings/${cleanNumericId}/status`, { action: 'cancelled' }).catch(() => {});
+    }
     setLiveBookings(prev => {
-      const updated = prev.map(b => (b.booking_id === bookingId || b.id === bookingId || b.display_id === bookingId) ? { ...b, status: 'Cancelled', booking_status: 'Cancelled' } : b);
+      const updated = prev.map(b => (
+        String(b.booking_id) === String(bookingId) ||
+        String(b.id) === String(bookingId) ||
+        String(b.display_id) === String(bookingId)
+      ) ? { ...b, status: 'Cancelled', booking_status: 'Cancelled' } : b);
       try {
         localStorage.setItem(tripKey, JSON.stringify(updated));
       } catch (_err) {
@@ -914,9 +944,11 @@ const CustomerDashboard = () => {
 
   const handleSaveTripPlan = (e) => {
     e.preventDefault();
+    // eslint-disable-next-line react-hooks/purity
+    const newId = Date.now();
     const newPlan = {
-      plan_id: Date.now(),
-      id: Date.now(),
+      plan_id: newId,
+      id: newId,
       title: planForm.title || `${planForm.destination} Custom Tour`,
       destination: planForm.destination,
       startDate: planForm.startDate,
@@ -933,6 +965,14 @@ const CustomerDashboard = () => {
     } catch (_err) {
       void _err;
     }
+    api.post('/trip-plans', {
+      userId: liveUser?.user_id || liveUser?.id || 2,
+      title: newPlan.title,
+      startDate: newPlan.startDate,
+      endDate: newPlan.endDate,
+      budget: newPlan.budget,
+      itinerary: { destinationName: newPlan.destination, notes: newPlan.notes, status: newPlan.status }
+    }).catch(() => {});
     setShowAddPlanModal(false);
     confetti({ particleCount: 50, spread: 50, origin: { y: 0.6 } });
     setBookingMsg(`🎉 Trip plan "${newPlan.title}" created successfully!`);
@@ -942,13 +982,14 @@ const CustomerDashboard = () => {
   const handleDeleteTripPlan = (planId) => {
     if (planId == null) return;
     const updated = savedTripPlans.filter(p => {
-      const pid = p.plan_id ?? p.id;
+      const pid = p.plan_id ?? p.id ?? p.tplan_id;
       if (pid == null) return true;
       return String(pid) !== String(planId);
     });
     setSavedTripPlans(updated);
     try {
       localStorage.setItem(plansKey, JSON.stringify(updated));
+      localStorage.setItem('ts_saved_itineraries', JSON.stringify(updated));
     } catch (_err) {
       void _err;
     }
@@ -1074,16 +1115,16 @@ const CustomerDashboard = () => {
         setLiveWishlist(loadedWishlist);
 
         const fallbackReviews = isDemoUser ? [
-          { id: 1, package_id: 3, package_title: 'Swiss Alps Scenic Glacier Express', rating: 5, comment: 'Unbelievable alpine panoramas, smooth rail journeys, and warm mountain hospitality.', created_at: '2026-10-24' },
-          { id: 2, package_id: 1, package_title: 'Kyoto Culture & Sakura Blossom Tour', rating: 5, comment: 'Kenji Sato was an extraordinary tour guide. The Ryokan onsen in Aman Kyoto was life-changing.', created_at: '2026-09-15' }
+          { id: 1, review_id: 1, package_id: 3, package_title: 'Swiss Alps Scenic Glacier Express', rating: 5, comment: 'Unbelievable alpine panoramas, smooth rail journeys, and warm mountain hospitality.', created_at: '2026-10-24' },
+          { id: 2, review_id: 2, package_id: 1, package_title: 'Kyoto Culture & Sakura Blossom Tour', rating: 5, comment: 'Kenji Sato was an extraordinary tour guide. The Ryokan onsen in Aman Kyoto was life-changing.', created_at: '2026-09-15' }
         ] : [];
         const loadedReviews = (data.reviews && data.reviews.length > 0) ? data.reviews : fallbackReviews;
         setReviews(loadedReviews);
 
         const fallbackNotifications = isDemoUser ? [
-          { id: 1, title: '✈️ Boarding Pass Ready', message: 'Your e-ticket & PDF voucher for Air France AF-104 is generated and ready to download.', is_read: 0, created_at: '2026-11-20 09:30' },
-          { id: 2, title: '🏨 Hotel Check-In Confirmation', message: 'Aman Kyoto confirmed your reservation for Susuki Pavilion from 15 Oct to 20 Oct.', is_read: 1, created_at: '2026-10-14 14:15' },
-          { id: 3, title: '💳 Booking Payment Confirmed', message: `Payment for Swiss Alps Glacier Express (${formatPrice(1985)}) successfully processed.`, is_read: 1, created_at: '2026-10-01 11:00' }
+          { id: 1, notification_id: 1, title: '✈️ Boarding Pass Ready', message: 'Your e-ticket & PDF voucher for Air France AF-104 is generated and ready to download.', is_read: 0, created_at: '2026-11-20 09:30' },
+          { id: 2, notification_id: 2, title: '🏨 Hotel Check-In Confirmation', message: 'Aman Kyoto confirmed your reservation for Susuki Pavilion from 15 Oct to 20 Oct.', is_read: 1, created_at: '2026-10-14 14:15' },
+          { id: 3, notification_id: 3, title: '💳 Booking Payment Confirmed', message: `Payment for Swiss Alps Glacier Express (${formatPrice(1985)}) successfully processed.`, is_read: 1, created_at: '2026-10-01 11:00' }
         ] : [];
         const loadedNotifications = (data.notifications && data.notifications.length > 0) ? data.notifications : fallbackNotifications;
         setNotifications(loadedNotifications);
@@ -1103,19 +1144,25 @@ const CustomerDashboard = () => {
           try { localStorage.setItem('ts_user_notifications', JSON.stringify(data.notifications)); } catch { /* ignore */ }
         }
 
-        // Load trip plans from backend or localStorage (Task 8)
+        // Load trip plans from backend and merge with locally saved user plans (Task 8)
         try {
-          let plans = [];
+          let apiPlans = [];
           try {
             const plansRes = await api.get(`/trip-plans?userId=${data.user?.id || user?.id || user?.user_id || 2}`, { timeout: 800 });
-            if (plansRes.data && Array.isArray(plansRes.data)) {
-              plans = plansRes.data;
-            }
+            const rawPlans = Array.isArray(plansRes.data)
+              ? plansRes.data
+              : (Array.isArray(plansRes.data?.plans) ? plansRes.data.plans : []);
+            apiPlans = rawPlans.map(p => ({
+              ...p,
+              plan_id: p.plan_id || p.tplan_id || p.id,
+              startDate: p.startDate || p.start_date,
+              endDate: p.endDate || p.end_date,
+              itinerary_data: p.itinerary_data || p.itinerary
+            }));
           } catch { /* ignore */ }
-          if (plans.length === 0) {
-            plans = JSON.parse(localStorage.getItem('ts_saved_itineraries') || '[]');
-          }
-          setSavedTripPlans(plans);
+          const scopedPlans = JSON.parse(localStorage.getItem(getUserStorageKey(userEmail, 'ts_customer_trip_plans')) || '[]');
+          const sharedPlans = JSON.parse(localStorage.getItem('ts_saved_itineraries') || '[]');
+          setSavedTripPlans(mergeUniqueTripPlans(apiPlans, scopedPlans, sharedPlans));
         } catch { /* ignore */ }
 
         // Parse country code and phone number
@@ -1194,8 +1241,9 @@ const CustomerDashboard = () => {
         } catch { /* ignore */ }
 
         try {
-          const plans = JSON.parse(localStorage.getItem('ts_saved_itineraries') || '[]');
-          setSavedTripPlans(plans);
+          const scopedPlans = JSON.parse(localStorage.getItem(getUserStorageKey(userEmail, 'ts_customer_trip_plans')) || '[]');
+          const sharedPlans = JSON.parse(localStorage.getItem('ts_saved_itineraries') || '[]');
+          setSavedTripPlans(mergeUniqueTripPlans(scopedPlans, sharedPlans));
         } catch { /* ignore */ }
       } catch { /* ignore fallback */ }
     } finally {
@@ -1326,11 +1374,12 @@ const CustomerDashboard = () => {
   };
 
   const handleMarkNotificationRead = async (notifId) => {
+    if (notifId == null) return;
     try {
       await api.put(`/notifications/${notifId}/read`);
     } catch { /* ignore */ }
     setNotifications(prev => {
-      const next = prev.map(n => n.notification_id === notifId ? { ...n, is_read: 1 } : n);
+      const next = prev.map(n => (n.notification_id ?? n.id) === notifId ? { ...n, is_read: 1 } : n);
       try { localStorage.setItem('ts_user_notifications', JSON.stringify(next)); } catch { /* ignore */ }
       return next;
     });
@@ -1367,7 +1416,8 @@ const CustomerDashboard = () => {
       const { data } = await api.put('/users/profile', {
         userId: liveUser?.user_id || liveUser?.id,
         name: trimmedName,
-        phone: fullPhoneNumber
+        phone: fullPhoneNumber,
+        countryCode: activeCountry.code
       });
       if (data.success && data.user) {
         setDbUser(data.user);
@@ -1419,14 +1469,15 @@ const CustomerDashboard = () => {
 
     try {
       if (editingReview) {
+        const targetRevId = editingReview.review_id ?? editingReview.id;
         // Edit existing review: updates in-place without creating a duplicate
-        const { data } = await api.put(`/reviews/${editingReview.review_id}`, {
+        const { data } = await api.put(`/reviews/${targetRevId}`, {
           userId: liveUser?.user_id || liveUser?.id,
           rating: reviewForm.rating,
           comment: reviewForm.comment.trim()
         });
         if (data.success) {
-          const updated = reviews.map(r => r.review_id === editingReview.review_id ? {
+          const updated = reviews.map(r => (r.review_id ?? r.id) === targetRevId ? {
             ...r,
             rating: reviewForm.rating,
             comment: reviewForm.comment.trim(),
@@ -1478,7 +1529,8 @@ const CustomerDashboard = () => {
 
     // Local fallback update
     if (editingReview) {
-      const updated = reviews.map(r => r.review_id === editingReview.review_id ? {
+      const targetRevId = editingReview.review_id ?? editingReview.id;
+      const updated = reviews.map(r => (r.review_id ?? r.id) === targetRevId ? {
         ...r,
         rating: reviewForm.rating,
         comment: reviewForm.comment.trim(),
@@ -1738,11 +1790,13 @@ const CustomerDashboard = () => {
 
                 <div className="ts-notif-list">
                   {notifications.length > 0 ? (
-                    notifications.map(notif => (
+                    notifications.map((notif, idx) => {
+                      const notifId = notif.notification_id ?? notif.id ?? idx;
+                      return (
                       <div 
-                        key={notif.notification_id}
+                        key={notifId}
                         className={`ts-notif-item ${notif.is_read ? '' : 'unread'}`}
-                        onClick={() => handleMarkNotificationRead(notif.notification_id)}
+                        onClick={() => handleMarkNotificationRead(notifId)}
                       >
                         <div className="ts-notif-item-top">
                           <div className="ts-notif-item-title">
@@ -1755,7 +1809,8 @@ const CustomerDashboard = () => {
                         </div>
                         <div className="ts-notif-msg">{notif.message}</div>
                       </div>
-                    ))
+                      );
+                    })
                   ) : (
                     <div style={{ textAlign: 'center', padding: '1.5rem', color: '#64748b', fontSize: '0.85rem' }}>
                       <CheckCircle size={24} color="#16a34a" style={{ margin: '0 auto 0.5rem auto', display: 'block' }} />
@@ -2276,15 +2331,17 @@ const CustomerDashboard = () => {
                         style={{ backgroundImage: `url('${liveBookings[0].package_image || '/destination-images/swiss-alps.webp'}')` }}
                       >
                         <div className="ts-banner-content-top">
-                          <span className="ts-badge-pill-orange">● Live Booking</span>
-                          <span className="ts-badge-pill-orange" style={{ background: 'rgba(15, 23, 42, 0.75)', color: '#38bdf8', backdropFilter: 'blur(6px)' }}>
-                            ⏳ {getDaysUntilTrip(liveBookings[0].start_date)} Days to Departure
-                          </span>
-                          <span className="ts-ref-code">Booking Ref: {liveBookings[0].display_id || `TS-${liveBookings[0].booking_id}`}</span>
+                          <div className="ts-banner-badges">
+                            <span className="ts-badge-pill-orange">● Live Booking</span>
+                            <span className="ts-badge-pill-slate">
+                              ⏳ {getDaysUntilTrip(liveBookings[0].start_date)} Days to Departure
+                            </span>
+                          </div>
+                          <span className="ts-ref-code">Ref: {liveBookings[0].display_id || `TS-${liveBookings[0].booking_id}`}</span>
                         </div>
 
                         <div className="ts-banner-content-bottom">
-                          <div style={{ fontSize: '0.75rem', letterSpacing: '0.08em', fontWeight: 800, color: '#38bdf8', marginBottom: '0.2rem' }}>
+                          <div className="ts-banner-eyebrow">
                             UPCOMING TOUR HIGHLIGHT
                           </div>
                           <h2 className="ts-tour-hero-title">
@@ -2292,7 +2349,8 @@ const CustomerDashboard = () => {
                           </h2>
                           <div className="ts-tour-hero-route">
                             <span>📍 {liveBookings[0].destination_name || 'Destination'}</span>
-                            <span>• 👥 {liveBookings[0].guests || 1} Traveler(s)</span>
+                            <span aria-hidden="true">•</span>
+                            <span>👥 {liveBookings[0].guests || 1} Traveler(s)</span>
                           </div>
                         </div>
                       </div>
@@ -2357,11 +2415,10 @@ const CustomerDashboard = () => {
                           </div>
                         </div>
 
-                        <div className="ts-hero-tour-actions" style={{ marginTop: '1.25rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                        <div className="ts-hero-tour-actions">
                           <button
                             type="button"
-                            className="ts-btn-primary"
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 1.25rem', fontSize: '0.85rem' }}
+                            className="ts-btn-primary ts-voucher-download-btn"
                             onClick={() => generateBookingPDF({
                               id: liveBookings[0].display_id || liveBookings[0].booking_id,
                               title: liveBookings[0].package_title,
@@ -2374,15 +2431,15 @@ const CustomerDashboard = () => {
                               email: liveUser?.email
                             })}
                           >
-                            <FileDown size={15} /> Download Official Voucher & Boarding Pass (PDF)
+                            <FileDown size={15} />
+                            <span>Download Official Voucher &amp; Boarding Pass (PDF)</span>
                           </button>
 
                           <a
-                            href={`https://wa.me/?text=${encodeURIComponent(`✈️ Great news! Our trip to "${liveBookings[0].package_title}" is confirmed! Booking Ref: ${liveBookings[0].display_id || liveBookings[0].booking_id}. Destination: ${liveBookings[0].destination_name || 'Global Destination'}. Travel Date: ${liveBookings[0].start_date || 'Nov 18, 2026'}. View details on TravelSphere!`)}`}
+                            href={`https://wa.me/?text=${encodeURIComponent(`✈️ Great news! Our trip to "${liveBookings[0].package_title}" is confirmed! Booking Ref: ${liveBookings[0].display_id || liveBookings[0].booking_id}. Destination: ${liveBookings[0].destination_name || 'Global Destination'}. Travel Date: ${liveBookings[0].start_date ? formatDate(liveBookings[0].start_date) : '18-11-2026'}. View details on TravelSphere!`)}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="ts-btn-outline"
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.65rem 1rem', fontSize: '0.82rem', textDecoration: 'none', color: '#15803d', borderColor: '#bbf7d0', background: '#f0fdf4' }}
+                            className="ts-btn-outline ts-whatsapp-share-btn"
                             title="Share booking with family on WhatsApp"
                           >
                             <span>💬 WhatsApp Family</span>
@@ -2558,12 +2615,11 @@ const CustomerDashboard = () => {
                               </span>
                             </td>
                             <td>
-                              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                              <div className="ts-table-actions">
                                 <button
                                   type="button"
-                                  className="ts-btn-primary"
+                                  className="ts-btn-primary ts-table-action-btn"
                                   title="Download Official Booking Invoice & Voucher PDF"
-                                  style={{ padding: '0.4rem 0.65rem', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
                                   onClick={() => generateBookingPDF({
                                     id: b.display_id || b.booking_id,
                                     title: b.package_title,
@@ -2576,25 +2632,23 @@ const CustomerDashboard = () => {
                                     email: liveUser?.email
                                   })}
                                 >
-                                  <FileDown size={13} /> Invoice / PDF
+                                  <FileDown size={13} /> <span>Voucher PDF</span>
                                 </button>
                                 {b.status !== 'Cancelled' && b.status !== 'cancelled' ? (
                                   <button 
                                     type="button"
-                                    className="ts-btn-outline" 
-                                    style={{ padding: '0.4rem 0.65rem', fontSize: '0.75rem', color: '#dc2626', borderColor: '#fecaca' }}
+                                    className="ts-btn-outline ts-table-action-btn ts-action-cancel" 
                                     onClick={() => handleCancelBooking(b.booking_id || b.id || b.display_id)}
                                   >
                                     Cancel
                                   </button>
                                 ) : (
-                                  <span style={{ fontSize: '0.725rem', color: '#94a3b8', fontStyle: 'italic', alignSelf: 'center' }}>Cancelled</span>
+                                  <span className="ts-cancelled-label">Cancelled</span>
                                 )}
                                 {getBookingStatusDisplay(b).label === 'Finished' && (
                                   <button 
                                     type="button"
-                                    className="ts-btn-outline" 
-                                    style={{ padding: '0.4rem 0.65rem', fontSize: '0.75rem', borderColor: '#f59e0b', color: '#b45309', background: '#fffbeb', fontWeight: 700 }}
+                                    className="ts-btn-outline ts-table-action-btn ts-action-review" 
                                     onClick={() => {
                                       const pkgId = String(b.package_id || b.booking_id || b.id || b.package_title);
                                       setReviewForm(prev => ({ ...prev, packageId: pkgId }));
@@ -2921,12 +2975,11 @@ const CustomerDashboard = () => {
                             </span>
                           </td>
                           <td>
-                            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                            <div className="ts-table-actions">
                               <button
                                 type="button"
-                                className="ts-btn-primary"
+                                className="ts-btn-primary ts-table-action-btn"
                                 title="Download Official Booking Invoice & Voucher PDF"
-                                style={{ padding: '0.4rem 0.65rem', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
                                 onClick={() => generateBookingPDF({
                                   id: b.display_id || b.booking_id,
                                   title: b.package_title,
@@ -2939,25 +2992,23 @@ const CustomerDashboard = () => {
                                   email: liveUser?.email
                                 })}
                               >
-                                <FileDown size={13} /> Invoice / PDF
+                                <FileDown size={13} /> <span>Voucher PDF</span>
                               </button>
                               {b.status !== 'Cancelled' && b.status !== 'cancelled' ? (
                                 <button 
                                   type="button"
-                                  className="ts-btn-outline" 
-                                  style={{ padding: '0.4rem 0.65rem', fontSize: '0.75rem', color: '#dc2626', borderColor: '#fecaca' }}
+                                  className="ts-btn-outline ts-table-action-btn ts-action-cancel" 
                                   onClick={() => handleCancelBooking(b.booking_id || b.id || b.display_id)}
                                 >
                                   Cancel
                                 </button>
                               ) : (
-                                <span style={{ fontSize: '0.725rem', color: '#94a3b8', fontStyle: 'italic', alignSelf: 'center' }}>Cancelled</span>
+                                <span className="ts-cancelled-label">Cancelled</span>
                               )}
                               {getBookingStatusDisplay(b).label === 'Finished' && (
                                 <button 
                                   type="button"
-                                  className="ts-btn-outline" 
-                                  style={{ padding: '0.4rem 0.65rem', fontSize: '0.75rem', borderColor: '#f59e0b', color: '#b45309', background: '#fffbeb', fontWeight: 700 }}
+                                  className="ts-btn-outline ts-table-action-btn ts-action-review" 
                                   onClick={() => {
                                     const pkgId = String(b.package_id || b.booking_id || b.id || b.package_title);
                                     setReviewForm(prev => ({ ...prev, packageId: pkgId }));
@@ -3395,8 +3446,8 @@ const CustomerDashboard = () => {
 
               {reviews.length > 0 ? (
                 <div className="ts-reviews-list">
-                  {reviews.map((rev) => (
-                    <div className="ts-review-card" key={rev.review_id}>
+                  {reviews.map((rev, idx) => (
+                    <div className="ts-review-card" key={rev.review_id ?? rev.id ?? idx}>
                       <div className="ts-review-card-header">
                         <div>
                           <div className="ts-review-pkg">{rev.package_title || 'Tour Experience'}</div>
@@ -3684,11 +3735,14 @@ const CustomerDashboard = () => {
                     const parsedData = typeof plan.itinerary_data === 'string' ? (() => { try { return JSON.parse(plan.itinerary_data); } catch { return {}; } })() : (plan.itinerary_data || plan);
                     const title = plan.title || parsedData.destinationName || `Custom Plan #${idx + 1}`;
                     const budget = plan.budget || parsedData.costs?.total || 1200;
-                    const duration = parsedData.durationDays || (plan.startDate && plan.endDate ? Math.max(1, Math.round((new Date(plan.endDate) - new Date(plan.startDate)) / 86400000)) : 5);
+                    const startVal = plan.startDate || plan.start_date;
+                    const endVal = plan.endDate || plan.end_date;
+                    const duration = parsedData.durationDays || (startVal && endVal ? Math.max(1, Math.round((new Date(endVal) - new Date(startVal)) / 86400000)) : 5);
                     const status = plan.status || 'Planning';
+                    const planId = plan.plan_id ?? plan.id ?? plan.tplan_id;
 
                     return (
-                      <div key={plan.plan_id || plan.id || idx} style={{ background: '#fff', borderRadius: '16px', padding: '1.5rem', border: '1px solid #e2e8f0', boxShadow: '0 4px 16px rgba(0,0,0,0.04)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                      <div key={planId || idx} style={{ background: '#fff', borderRadius: '16px', padding: '1.5rem', border: '1px solid #e2e8f0', boxShadow: '0 4px 16px rgba(0,0,0,0.04)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                         <div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
                             <span style={{ fontSize: '0.75rem', fontWeight: 700, background: status === 'Confirmed' ? '#dcfce7' : status === 'In Progress' ? '#e0f2fe' : '#fef3c7', color: status === 'Confirmed' ? '#15803d' : status === 'In Progress' ? '#0369a1' : '#b45309', padding: '0.2rem 0.6rem', borderRadius: '999px', textTransform: 'uppercase' }}>
@@ -3703,9 +3757,9 @@ const CustomerDashboard = () => {
                             <MapPin size={13} />
                             {plan.destination || parsedData.destinationName || 'Curated Journey'}
                           </p>
-                          {(plan.startDate || plan.endDate) && (
+                          {(startVal || endVal) && (
                             <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0 0 1rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                              <Calendar size={13} /> {plan.startDate || 'Upcoming'} → {plan.endDate || 'Flexible'}
+                              <Calendar size={13} /> {startVal ? formatDate(startVal) : 'Upcoming'} → {endVal ? formatDate(endVal) : 'Flexible'}
                             </p>
                           )}
                           <div style={{ background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
@@ -3720,12 +3774,12 @@ const CustomerDashboard = () => {
                             style={{ flex: 1, padding: '0.5rem', fontSize: '0.82rem', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.35rem' }}
                             onClick={() => {
                               generateBookingPDF({
-                                id: plan.plan_id || plan.id || `PLAN-${idx + 1}`,
+                                id: planId || `PLAN-${idx + 1}`,
                                 title: title,
                                 amount: budget,
                                 status: status.toUpperCase(),
-                                startDate: plan.startDate || plan.start_date || '2026-11-10',
-                                endDate: plan.endDate || plan.end_date || '2026-11-15',
+                                startDate: startVal || '2026-11-10',
+                                endDate: endVal || '2026-11-15',
                                 guests: parsedData.travelers || 2,
                                 destination: plan.destination || parsedData.destinationName || title,
                                 hotel: parsedData.hotel?.name || 'Curated 4-Star Stay',
@@ -3740,7 +3794,7 @@ const CustomerDashboard = () => {
                           <button
                             className="ts-btn-outline"
                             style={{ padding: '0.5rem 0.75rem', fontSize: '0.82rem', color: '#dc2626', borderColor: '#fecaca' }}
-                            onClick={() => handleDeleteTripPlan(plan.plan_id || plan.id)}
+                            onClick={() => handleDeleteTripPlan(planId)}
                             title="Delete Trip Plan"
                           >
                             <Trash2 size={14} />

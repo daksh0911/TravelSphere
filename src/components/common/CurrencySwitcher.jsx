@@ -4,12 +4,13 @@ import { useCurrency } from '../../context/useCurrency';
 /**
  * Compact currency selector for dashboard headers, synced with global CurrencyContext.
  */
-export default function CurrencySwitcher({ variant = 'light' }) {
+export default function CurrencySwitcher({ variant = 'light', className = '' }) {
   const { currency, setCurrency, rates } = useCurrency();
   const isDark = variant === 'dark';
 
   return (
     <div
+      className={`ts-currency-switcher ${isDark ? 'ts-currency-dark' : 'ts-currency-light'} ${className}`.trim()}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
