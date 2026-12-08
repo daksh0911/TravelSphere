@@ -1872,16 +1872,6 @@ const CustomerDashboard = () => {
       {/* 1. TOP HEADER NAVBAR */}
       <header className="ts-top-nav">
         <div className="ts-top-nav-left">
-          <button 
-            type="button" 
-            className="ts-mobile-menu-btn ts-drawer-trigger"
-            onClick={() => setShowMobileDrawer(prev => !prev)}
-            aria-label="Toggle secondary navigation drawer"
-            title="Menu"
-          >
-            {showMobileDrawer ? <X size={20} /> : <Menu size={20} />}
-          </button>
-
           <Link to="/" className="ts-logo-wrap">
             <div className="ts-logo-icon">✈</div>
             <span>TravelSphere</span>
