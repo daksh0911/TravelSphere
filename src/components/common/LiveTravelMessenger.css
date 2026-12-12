@@ -1304,6 +1304,13 @@
   }
 }
 
+@media (max-width: 768px) {
+  body.ts-has-bottom-nav .ts-messenger-wrapper,
+  body.ts-has-bottom-nav .ts-ai-minimized-dock {
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @media (max-width: 600px) {
   /* Closed Launcher */
   .ts-messenger-wrapper {

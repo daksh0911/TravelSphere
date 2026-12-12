@@ -590,6 +590,19 @@
   text-overflow: ellipsis;
 }
 
+@media (max-width: 1366px) {
+  .ts-metric-box {
+    padding: 0.85rem 0.85rem;
+    gap: 0.65rem;
+  }
+
+  .ts-metric-label {
+    font-size: 0.72rem;
+    white-space: normal;
+    line-height: 1.25;
+  }
+}
+
 /* SECTION 2: FAST GATEWAY SEARCH WIDGET */
 .ts-fast-gateway-card {
   background: linear-gradient(180deg, #ffffff 0%, #fbf7f2 100%);
@@ -2136,6 +2149,8 @@
     align-items: center;
     justify-content: center;
     gap: 2px;
+    min-height: 44px;
+    padding: 0.2rem 0.35rem;
     background: transparent;
     border: none;
     color: #64748b;
@@ -2195,6 +2210,9 @@
 }
 
 @media (max-width: 440px) {
+  .ts-route-sep {
+    display: none;
+  }
   .ts-details-4grid {
     grid-template-columns: 1fr !important;
   }

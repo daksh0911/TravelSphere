@@ -2780,7 +2780,7 @@ const CustomerDashboard = () => {
                             </h2>
                             <div className="ts-tour-hero-route">
                               <span>📍 {highlightBooking.destination_name || 'Destination'}</span>
-                              <span aria-hidden="true">•</span>
+                              <span className="ts-route-sep" aria-hidden="true">•</span>
                               <span>👥 {highlightBooking.guests || 1} Traveler(s)</span>
                             </div>
                           </div>
@@ -5993,56 +5993,59 @@ const CustomerDashboard = () => {
       </div>
 
       {/* MOBILE BOTTOM NAVIGATION BAR */}
-      <nav className="ts-mobile-bottom-bar" aria-label="Mobile Navigation">
-        <button 
-          type="button" 
-          className={`ts-bottom-nav-item ${activeTab === 'dashboard' ? 'active' : ''}`}
-          onClick={() => { setActiveTab('dashboard'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-        >
-          <LayoutDashboard size={20} />
-          <span>Overview</span>
-        </button>
+      {typeof document !== 'undefined' && createPortal(
+        <nav className="ts-mobile-bottom-bar" aria-label="Mobile Navigation">
+          <button 
+            type="button" 
+            className={`ts-bottom-nav-item ${activeTab === 'dashboard' ? 'active' : ''}`}
+            onClick={() => { setActiveTab('dashboard'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          >
+            <LayoutDashboard size={20} />
+            <span>Overview</span>
+          </button>
 
-        <button 
-          type="button" 
-          className={`ts-bottom-nav-item ${activeTab === 'bookings' ? 'active' : ''}`}
-          onClick={() => { setActiveTab('bookings'); setBookingFilter('all'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-        >
-          <Calendar size={20} />
-          <span>Bookings</span>
-          {liveBookings.length > 0 && <span className="ts-bottom-badge">{liveBookings.length}</span>}
-        </button>
+          <button 
+            type="button" 
+            className={`ts-bottom-nav-item ${activeTab === 'bookings' ? 'active' : ''}`}
+            onClick={() => { setActiveTab('bookings'); setBookingFilter('all'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          >
+            <Calendar size={20} />
+            <span>Bookings</span>
+            {liveBookings.length > 0 && <span className="ts-bottom-badge">{liveBookings.length}</span>}
+          </button>
 
-        <button 
-          type="button" 
-          className={`ts-bottom-nav-item ${activeTab === 'wishlist' ? 'active' : ''}`}
-          onClick={() => { setActiveTab('wishlist'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-        >
-          <Heart size={20} />
-          <span>Wishlist</span>
-          {liveWishlist.length > 0 && <span className="ts-bottom-badge">{liveWishlist.length}</span>}
-        </button>
+          <button 
+            type="button" 
+            className={`ts-bottom-nav-item ${activeTab === 'wishlist' ? 'active' : ''}`}
+            onClick={() => { setActiveTab('wishlist'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          >
+            <Heart size={20} />
+            <span>Wishlist</span>
+            {liveWishlist.length > 0 && <span className="ts-bottom-badge">{liveWishlist.length}</span>}
+          </button>
 
-        <button 
-          type="button" 
-          className={`ts-bottom-nav-item ${activeTab === 'plans' ? 'active' : ''}`}
-          onClick={() => { setActiveTab('plans'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-        >
-          <Compass size={20} />
-          <span>Trip Plans</span>
-        </button>
+          <button 
+            type="button" 
+            className={`ts-bottom-nav-item ${activeTab === 'plans' ? 'active' : ''}`}
+            onClick={() => { setActiveTab('plans'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          >
+            <Compass size={20} />
+            <span>Trip Plans</span>
+          </button>
 
-        <button 
-          type="button" 
-          className={`ts-bottom-nav-item ts-drawer-trigger ${showMobileDrawer ? 'active' : ''}`}
-          onClick={() => setShowMobileDrawer(prev => !prev)}
-          aria-expanded={showMobileDrawer}
-          aria-label="More options and account menu"
-        >
-          <Menu size={20} />
-          <span>More</span>
-        </button>
-      </nav>
+          <button 
+            type="button" 
+            className={`ts-bottom-nav-item ts-drawer-trigger ${showMobileDrawer ? 'active' : ''}`}
+            onClick={() => setShowMobileDrawer(prev => !prev)}
+            aria-expanded={showMobileDrawer}
+            aria-label="More options and account menu"
+          >
+            <Menu size={20} />
+            <span>More</span>
+          </button>
+        </nav>,
+        document.body
+      )}
 
     </div>
   );

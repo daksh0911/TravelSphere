@@ -1,0 +1,372 @@
+import os
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import server.app as flask_app  # noqa: E402
+
+
+class FakeCursor:
+    def __init__(self, state):
+        self.state = state
+        self._rows = []
+        self.rowcount = 0
+        self.lastrowid = 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        return False
+
+    def execute(self, sql, params=None):
+        params = list(params or ())
+        norm = " ".join(str(sql).split())
+        upper = norm.upper()
+        self._rows = []
+        self.rowcount = 0
+
+        if upper.startswith("CREATE TABLE") or upper.startswith("ALTER TABLE") or upper.startswith("SHOW COLUMNS"):
+            return
+
+        where_part = upper.split("WHERE", 1)[1] if "WHERE" in upper else ""
+
+        if "FROM USERS" in upper and "EMAIL" in where_part:
+            e1 = params[0]
+            e2 = params[1] if len(params) > 1 else e1
+            self._rows = [dict(u) for u in self.state["users"] if u["email"] in (e1, e2)]
+            return
+        if "FROM ADMIN" in upper and "EMAIL" in where_part:
+            e1 = params[0]
+            e2 = params[1] if len(params) > 1 else e1
+            self._rows = [dict(a) for a in self.state["admin"] if a["email"] in (e1, e2)]
+            return
+        if "FROM USERS" in upper and "USER_ID" in where_part:
+            uid = str(params[0])
+            self._rows = [dict(u) for u in self.state["users"] if str(u["user_id"]) == uid]
+            return
+        if "FROM ADMIN" in upper and "ADMIN_ID" in where_part:
+            aid = str(params[0])
+            self._rows = [dict(a) for a in self.state["admin"] if str(a["admin_id"]) == aid]
+            return
+        if "FROM USERS WHERE PHONE" in upper or "FROM ADMIN WHERE PHONE" in upper:
+            phone = params[0]
+            table = "admin" if "FROM ADMIN" in upper else "users"
+            self._rows = [r for r in self.state[table] if r.get("phone") == phone]
+            return
+        if upper.startswith("INSERT INTO USERS"):
+            self.state["next_id"] += 1
+            nid = self.state["next_id"]
+            self.state["users"].append({
+                "user_id": nid,
+                "id": nid,
+                "name": params[0],
+                "email": params[1],
+                "password": params[2],
+                "phone": params[3],
+                "country": params[4] if len(params) > 4 else "",
+                "role": params[5] if len(params) > 5 else "CUSTOMER",
+                "is_active": 1,
+                "avatar_url": "",
+            })
+            self.lastrowid = nid
+            self.rowcount = 1
+            return
+        if upper.startswith("UPDATE `USERS` SET PASSWORD") or upper.startswith("UPDATE USERS SET PASSWORD"):
+            pw, uid = params[0], str(params[1])
+            for u in self.state["users"]:
+                if str(u["user_id"]) == uid:
+                    u["password"] = pw
+                    self.rowcount = 1
+            return
+        if upper.startswith("UPDATE USERS SET NAME"):
+            name, phone, uid = params[0], params[1], str(params[-1])
+            for u in self.state["users"]:
+                if str(u["user_id"]) == uid:
+                    u["name"] = name
+                    u["phone"] = phone
+                    self.rowcount = 1
+            return
+        if "FROM PACKAGES WHERE PACKAGE_ID" in upper:
+            pid = int(params[0])
+            self._rows = [p for p in self.state["packages"] if p["package_id"] == pid]
+            return
+        if "FROM PACKAGES" in upper:
+            self._rows = list(self.state["packages"])
+            return
+        if "FROM COUPONS WHERE" in upper:
+            code = str(params[0]).upper()
+            self._rows = [c for c in self.state["coupons"] if c["code"].upper() == code]
+            return
+        if upper.startswith("INSERT INTO BOOKINGS"):
+            self.state["next_id"] += 1
+            bid = self.state["next_id"]
+            self.state["bookings"].append({
+                "booking_id": bid,
+                "user_id": params[0],
+                "package_id": params[1],
+                "status": "confirmed",
+                "total_amount": params[-3] if len(params) >= 3 else 1045,
+                "end_date": "2028-05-06",
+            })
+            self.lastrowid = bid
+            self.rowcount = 1
+            return
+        if "FROM BOOKINGS WHERE BOOKING_ID" in upper:
+            bid = str(params[0])
+            self._rows = [b for b in self.state["bookings"] if str(b["booking_id"]) == bid]
+            return
+        if upper.startswith("UPDATE BOOKINGS SET STATUS"):
+            st, bid = params[0], str(params[1])
+            for b in self.state["bookings"]:
+                if str(b["booking_id"]) == bid:
+                    b["status"] = st
+                    self.rowcount = 1
+            return
+        if upper.startswith("INSERT INTO PAYMENTS"):
+            self.state["next_id"] += 1
+            self.lastrowid = self.state["next_id"]
+            self.rowcount = 1
+            return
+        if upper.startswith("INSERT INTO WISHLIST"):
+            self.state["next_id"] += 1
+            wid = self.state["next_id"]
+            self.state["wishlist"].append({"wishlist_id": wid, "user_id": params[0], "target_id": params[1], "package_id": params[1]})
+            self.lastrowid = wid
+            self.rowcount = 1
+            return
+        if upper.startswith("DELETE FROM WISHLIST"):
+            uid, pid = str(params[0]), str(params[1])
+            before = len(self.state["wishlist"])
+            self.state["wishlist"] = [w for w in self.state["wishlist"] if not (str(w["user_id"]) == uid and str(w["target_id"]) == pid)]
+            self.rowcount = before - len(self.state["wishlist"])
+            return
+        if "FROM WISHLIST" in upper:
+            uid = str(params[0])
+            self._rows = [w for w in self.state["wishlist"] if str(w["user_id"]) == uid]
+            return
+        if upper.startswith("INSERT INTO TRIP_PLANS"):
+            self.state["next_id"] += 1
+            tid = self.state["next_id"]
+            self.state["trip_plans"].append({
+                "tplan_id": tid, "plan_id": tid, "id": tid,
+                "user_id": params[0], "title": params[1],
+                "start_date": params[2], "end_date": params[3],
+                "budget": params[4], "itinerary": params[5], "status": params[6],
+            })
+            self.lastrowid = tid
+            self.rowcount = 1
+            return
+        if upper.startswith("SELECT") and "FROM TRIP_PLANS WHERE USER_ID" in upper:
+            uid = str(params[0])
+            self._rows = [t for t in self.state["trip_plans"] if str(t["user_id"]) == uid]
+            return
+        if upper.startswith("UPDATE TRIP_PLANS SET"):
+            tid, uid = str(params[-2]), str(params[-1])
+            for t in self.state["trip_plans"]:
+                if str(t["tplan_id"]) == tid and str(t["user_id"]) == uid:
+                    if params[0] is not None:
+                        t["title"] = params[0]
+                    self.rowcount = 1
+            return
+        if upper.startswith("DELETE FROM TRIP_PLANS"):
+            tid = str(params[0])
+            uid = str(params[1]) if len(params) > 1 else None
+            before = len(self.state["trip_plans"])
+            self.state["trip_plans"] = [
+                t for t in self.state["trip_plans"]
+                if not (str(t["tplan_id"]) == tid and (uid is None or str(t["user_id"]) == uid))
+            ]
+            self.rowcount = before - len(self.state["trip_plans"])
+            return
+        if upper.startswith("INSERT INTO REVIEWS"):
+            self.state["next_id"] += 1
+            rid = self.state["next_id"]
+            self.state["reviews"].append({
+                "review_id": rid, "user_id": params[0], "booking_id": params[1],
+                "package_id": params[2], "package_title": params[3],
+                "rating": params[4], "comment": params[5],
+            })
+            self.lastrowid = rid
+            self.rowcount = 1
+            return
+        if upper.startswith("DELETE FROM REVIEWS"):
+            rid = str(params[0])
+            uid = str(params[1]) if len(params) > 1 else None
+            before = len(self.state["reviews"])
+            self.state["reviews"] = [
+                r for r in self.state["reviews"]
+                if not (str(r["review_id"]) == rid and (uid is None or str(r["user_id"]) == uid))
+            ]
+            self.rowcount = before - len(self.state["reviews"])
+            return
+        if "FROM REVIEWS" in upper:
+            self._rows = list(self.state["reviews"])
+            return
+        if upper.startswith("UPDATE NOTIFICATIONS SET IS_READ = 1 WHERE NOTIFICATION_ID"):
+            nid, uid = str(params[0]), str(params[1])
+            for n in self.state["notifications"]:
+                if str(n["notification_id"]) == nid and str(n["user_id"]) == uid:
+                    n["is_read"] = 1
+                    self.rowcount = 1
+            return
+        if "FROM NOTIFICATIONS" in upper:
+            uid = str(params[0])
+            self._rows = [n for n in self.state["notifications"] if str(n["user_id"]) == uid]
+            return
+        if upper.startswith("INSERT INTO SUPPORT_TICKETS"):
+            self.state["next_id"] += 1
+            sid = self.state["next_id"]
+            self.state["support_tickets"].append({
+                "ticket_id": sid, "ticket_code": params[0], "user_id": params[1],
+                "name": params[2], "email": params[3], "message": params[-1], "status": "open",
+            })
+            self.lastrowid = sid
+            self.rowcount = 1
+            return
+        if "FROM SUPPORT_TICKETS" in upper:
+            self._rows = list(self.state["support_tickets"])
+            return
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self):
+        return list(self._rows)
+
+
+class FakeConn:
+    def __init__(self, state):
+        self.state = state
+
+    def cursor(self):
+        return FakeCursor(self.state)
+
+    def commit(self):
+        pass
+
+    def rollback(self):
+        pass
+
+    def close(self):
+        pass
+
+
+class FlaskRuntimeTestCase(unittest.TestCase):
+    def setUp(self):
+        flask_app.RATE_BUCKETS.clear()
+        self.client = flask_app.app.test_client()
+        self.state = {
+            "next_id": 500,
+            "users": [{
+                "user_id": 10,
+                "id": 10,
+                "name": "Alice Walker",
+                "email": "customer@travelsphere.org",
+                "password": flask_app.hash_password_bcrypt("SphereCustomer@2026"),
+                "phone": "+91 9876543210",
+                "role": "CUSTOMER",
+                "is_active": 1,
+                "avatar_url": "",
+            }],
+            "admin": [],
+            "packages": [{
+                "package_id": 1,
+                "title": "Maldives Overwater Luxury Escape",
+                "category": "Honeymoon Specials",
+                "location": "Maldives",
+                "days": 5,
+                "price": 1045,
+                "is_active": 1,
+            }],
+            "coupons": [{
+                "coupon_id": 1, "code": "TRAVEL20", "discount_type": "percentage",
+                "discount_value": 20, "min_amount": 500, "max_uses": 100, "used_count": 0,
+                "expires_at": "2030-12-31", "is_active": 1,
+            }],
+            "bookings": [{
+                "booking_id": 101, "user_id": 10, "package_id": 1, "status": "confirmed",
+                "total_amount": 2090, "end_date": "2028-05-06",
+            }],
+            "wishlist": [],
+            "trip_plans": [],
+            "reviews": [],
+            "notifications": [{"notification_id": 1, "user_id": 10, "title": "Hi", "is_read": 0}],
+            "support_tickets": [],
+        }
+
+    def test_health_and_offline_catalog_fallbacks(self):
+        with patch.object(flask_app, "get_db_connection", side_effect=RuntimeError("offline")):
+            res = self.client.get("/api/health")
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(res.get_json()["database"], "offline")
+            self.assertIn("nosniff", res.headers.get("X-Content-Type-Options", ""))
+
+            for endpoint in ("/api/packages", "/api/packages/1", "/api/tour-guides", "/api/destinations", "/api/hotels", "/api/vehicles", "/api/faqs"):
+                r = self.client.get(endpoint)
+                self.assertEqual(r.status_code, 200, f"{endpoint} should gracefully fall back")
+            self.assertEqual(self.client.get("/api/packages/999999").status_code, 404)
+
+    def test_auth_security_and_customer_crud(self):
+        with patch.object(flask_app, "get_db_connection", side_effect=lambda: FakeConn(self.state)):
+            # Reject admin elevation on public signup
+            r_admin = self.client.post("/api/auth/register", json={
+                "fullName": "Bad Actor", "email": "bad@example.com", "password": "Password@123",
+                "phone": "9876543219", "countryCode": "+91", "role": "ADMIN",
+            })
+            self.assertEqual(r_admin.status_code, 403)
+
+            # Valid login + change password
+            r_login = self.client.post("/api/auth/login", json={
+                "email": "customer@travelsphere.org", "password": "SphereCustomer@2026",
+            })
+            self.assertEqual(r_login.status_code, 200)
+            token = r_login.get_json()["token"]
+            headers = {"Authorization": f"Bearer {token}"}
+
+            r_reset_bad = self.client.post("/api/auth/reset-password", json={
+                "email": "customer@travelsphere.org", "resetCode": "RESET123", "newPassword": "NewPassword@2026",
+            })
+            self.assertEqual(r_reset_bad.status_code, 400)
+
+            r_pw = self.client.post("/api/auth/change-password", headers=headers, json={
+                "currentPassword": "SphereCustomer@2026", "newPassword": "UpdatedFlask@2026",
+            })
+            self.assertEqual(r_pw.status_code, 200)
+
+            # Wishlist CRUD
+            self.assertEqual(self.client.post("/api/wishlist", headers=headers, json={"userId": 10, "packageId": 1}).status_code, 200)
+            self.assertEqual(len(self.client.get("/api/wishlist", headers=headers).get_json()["wishlist"]), 1)
+            self.assertEqual(self.client.delete("/api/wishlist/1", headers=headers).status_code, 200)
+
+            # Trip plans CRUD & IDOR isolation
+            tp = self.client.post("/api/trip-plans", headers=headers, json={"userId": 10, "title": "Kyoto Plan", "budget": 2000})
+            self.assertEqual(tp.status_code, 201)
+            pid = tp.get_json()["plan"]["plan_id"]
+            self.assertEqual(self.client.get("/api/trip-plans?userId=20", headers=headers).status_code, 403)
+            self.assertEqual(self.client.put(f"/api/trip-plans/{pid}", headers=headers, json={"title": "Updated Kyoto"}).status_code, 200)
+            self.assertEqual(self.client.delete(f"/api/trip-plans/{pid}", headers=headers).status_code, 200)
+
+            # Cancel own booking, block cross-user booking cancel
+            other_token = flask_app.signed_token({"sub": 20, "role": "CUSTOMER"})
+            self.assertEqual(
+                self.client.put("/api/bookings/101/status", headers={"Authorization": f"Bearer {other_token}"}, json={"status": "cancelled"}).status_code,
+                403,
+            )
+            self.assertEqual(self.client.put("/api/bookings/101/status", headers=headers, json={"status": "cancelled"}).status_code, 200)
+
+            # Notifications & Support Ticket
+            self.assertEqual(self.client.put("/api/notifications/1/read", headers=headers).status_code, 200)
+            self.assertEqual(
+                self.client.post("/api/support/tickets", headers=headers, json={"name": "Alice", "email": "customer@travelsphere.org", "message": "Help needed"}).status_code,
+                201,
+            )
+            self.assertEqual(len(self.client.get("/api/support/tickets/mine", headers=headers).get_json()["tickets"]), 1)
+
+            # Admin route forbidden for customer
+            self.assertEqual(self.client.get("/api/users", headers=headers).status_code, 403)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
