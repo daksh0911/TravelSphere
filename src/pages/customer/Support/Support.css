@@ -19,7 +19,7 @@
 .support-eyebrow {
   color: var(--color-primary);
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: 0.15em;
   font-family: var(--font-family-heading);
 }
@@ -103,7 +103,7 @@
   align-items: center;
   gap: 7px;
   color: var(--color-primary);
-  font-weight: 900;
+  font-weight: 800;
 }
 
 .status-dot {
@@ -182,7 +182,7 @@
   padding: 14px;
   color: var(--color-text-dark);
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 800;
   background: transparent;
   border: none;
   cursor: pointer;
@@ -239,7 +239,7 @@
   display: block;
   color: var(--color-text-medium);
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 800;
   margin-top: 13px;
 }
 
@@ -278,7 +278,7 @@
   color: #fff;
   padding: 12px;
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 800;
   cursor: pointer;
   transition: box-shadow 0.25s, transform 0.25s, background 0.25s;
 }
@@ -384,7 +384,7 @@
   background: var(--color-primary);
   border-radius: 8px;
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 800;
 }
 
 .support-primary-link:hover {
@@ -395,7 +395,7 @@
 .support-text-link {
   color: var(--color-primary);
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 800;
   background: none;
   border: none;
   padding: 0;
@@ -468,7 +468,7 @@
 .faq-item button small {
   color: var(--color-primary);
   font-size: 8px;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: .08em;
   text-transform: uppercase;
 }
@@ -503,7 +503,7 @@
   color: var(--color-primary);
   background: none;
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 800;
   cursor: pointer;
 }
 
@@ -514,7 +514,7 @@
   color: var(--color-primary);
   background: transparent;
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 800;
   cursor: pointer;
 }
 
@@ -564,7 +564,7 @@
 .support-bottom-help a {
   color: var(--color-primary);
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 800;
 }
 
 @media (max-width: 760px) {

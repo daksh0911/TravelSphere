@@ -3,6 +3,7 @@ import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
 import { useAuth } from '../context/useAuth';
+import useNoIndex from '../hooks/useNoIndex';
 import Home from '../pages/customer/Home';
 import Vehicles from '../pages/customer/Vehicles';
 import VehicleBooking from '../pages/customer/VehicleBooking';
@@ -31,25 +32,7 @@ const Transit = lazy(() => import('../pages/customer/Transit'));
 // Protected Route Guard: checks auth status, role permissions, and marks private routes noindex
 function ProtectedRoute({ children, allowedRoles }) {
   const { isAuthenticated, user, loading } = useAuth();
-
-  useEffect(() => {
-    let meta = document.querySelector('meta[name="robots"]');
-    const created = !meta;
-    const prevContent = meta?.getAttribute('content') || '';
-    if (!meta) {
-      meta = document.createElement('meta');
-      meta.setAttribute('name', 'robots');
-      document.head.appendChild(meta);
-    }
-    meta.setAttribute('content', 'noindex, nofollow');
-    return () => {
-      if (created) {
-        meta?.remove();
-      } else if (meta) {
-        meta.setAttribute('content', prevContent || 'index, follow');
-      }
-    };
-  }, []);
+  useNoIndex();
 
   if (loading) return <RouteLoadingBar />;
   if (!isAuthenticated || !user) return <Navigate to="/login" replace />;
@@ -73,6 +56,21 @@ export default function AppRoutes() {
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+
+    // Keep canonical URL and og:url synchronized with the active route
+    const origin = 'https://travel--sphere.vercel.app';
+    const canonicalPath = location.pathname === '/' ? '/' : location.pathname.replace(/\/+$/, '');
+    const canonicalHref = `${origin}${canonicalPath}`;
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', canonicalHref);
+
+    const ogUrl = document.querySelector('meta[property="og:url"]');
+    if (ogUrl) ogUrl.setAttribute('content', canonicalHref);
   }, [location.pathname]);
 
   useEffect(() => {

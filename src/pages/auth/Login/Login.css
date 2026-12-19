@@ -22,7 +22,7 @@
   gap: 9px;
   color: var(--color-text-dark);
   text-decoration: none;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: -0.03em;
 }
 
@@ -52,7 +52,7 @@
   gap: 5px;
   color: var(--color-primary);
   text-decoration: none;
-  font-weight: 900;
+  font-weight: 800;
 }
 
 .login-shell {
@@ -114,7 +114,7 @@
   text-transform: uppercase;
   letter-spacing: 0.16em;
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 800;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -265,7 +265,7 @@
   color: #fff;
   display: grid;
   place-items: center;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 11px;
 }
 
@@ -278,7 +278,7 @@
   display: block;
   color: var(--color-text-medium);
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: 0.07em;
   text-transform: uppercase;
   margin: 0 0 6px 2px;
@@ -364,7 +364,7 @@
   justify-content: center;
   align-items: center;
   gap: 8px;
-  font-weight: 900;
+  font-weight: 800;
   cursor: pointer;
   transition: box-shadow 0.25s, transform 0.25s, background 0.25s;
 }

@@ -220,14 +220,15 @@ app.use(cors({
 app.use(express.json({ limit: '32kb', strict: true }));
 app.use(rateLimit(60_000, 180, 'api'));
 
-const DEMO_ALT_PASSWORDS = {
+const ALLOW_DEMO_PASSWORDS = process.env.NODE_ENV !== 'production';
+const DEMO_ALT_PASSWORDS = ALLOW_DEMO_PASSWORDS ? {
   'admin@travelsphere.org': ['SphereAdmin@2026', 'admin@1234', 'admin123'],
   'customer@travelsphere.org': ['SphereCustomer@2026', 'customer@1234', 'customer123'],
   'agent@travelsphere.org': ['SphereAgent@2026', 'agent@1234', 'agent123'],
   'hotel@travelsphere.org': ['SphereHotel@2026', 'hotel@1234', 'hotel123'],
   'transport@travelsphere.org': ['SphereTransport@2026', 'transport@1234', 'transport123'],
   'guide@travelsphere.org': ['SphereGuide@2026', 'guide@1234', 'guide123']
-};
+} : {};
 
 app.get('/api/health', async (_req, res) => {
   const dbHealth = await checkDbHealth();
@@ -1102,6 +1103,7 @@ const handleProviderBookingStatus = (label, requiredRole, expectedDomain) => [
 app.put('/api/hotel-bookings/:id/status', ...handleProviderBookingStatus('Hotel reservation', 'HOTEL_MANAGER', 'hotel'));
 app.put('/api/transport-bookings/:id/status', ...handleProviderBookingStatus('Transport booking', 'TRANSPORT_PROVIDER', 'transport'));
 app.put('/api/agent-bookings/:id/status', ...handleProviderBookingStatus('Tour package booking', 'TRAVEL_AGENT', 'package'));
+app.put('/api/guide-bookings/:id/status', ...handleProviderBookingStatus('Tour guide booking', 'TOUR_GUIDE', 'guide'));
 
 // ---------------- DESTINATIONS CRUD ----------------
 app.get('/api/destinations', async (_req, res) => {
@@ -1151,7 +1153,8 @@ app.post('/api/packages', roleOrAdmin('TRAVEL_AGENT'), async (req, res) => {
       price: Number(price),
       image_url: imageUrl || image_url || '/package-images/5-kyoto.webp',
       category: cleanText(category, 80),
-      location: cleanText(location, 150)
+      location: cleanText(location, 150),
+      actorId: req.auth.sub
     });
     return res.status(201).json({ success: true, message: 'Package created successfully!', package: newPkg });
   } catch { return safeError(res, 500, 'Failed to create tour package.'); }
@@ -1161,8 +1164,8 @@ app.put('/api/packages/:id', roleOrAdmin('TRAVEL_AGENT'), async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!validId(id)) return safeError(res, 400, 'Invalid package ID.');
-    const ok = await updatePackage(id, req.body || {});
-    if (!ok) return safeError(res, 404, 'Package not found.');
+    const result = await updatePackage(id, req.body || {}, { actorId: req.auth.sub, actorRole: req.auth.role });
+    if (!result.ok) return safeError(res, result.status || 404, result.message || 'Package not found.');
     return res.json({ success: true, message: 'Package updated successfully!' });
   } catch { return safeError(res, 500, 'Failed to update package.'); }
 });
@@ -1171,8 +1174,8 @@ app.delete('/api/packages/:id', roleOrAdmin('TRAVEL_AGENT'), async (req, res) =>
   try {
     const id = Number(req.params.id);
     if (!validId(id)) return safeError(res, 400, 'Invalid package ID.');
-    const ok = await deletePackage(id);
-    if (!ok) return safeError(res, 404, 'Package not found.');
+    const result = await deletePackage(id, { actorId: req.auth.sub, actorRole: req.auth.role });
+    if (!result.ok) return safeError(res, result.status || 404, result.message || 'Package not found.');
     return res.json({ success: true, message: 'Package deleted successfully!' });
   } catch { return safeError(res, 500, 'Failed to delete package.'); }
 });
@@ -1193,7 +1196,8 @@ app.post('/api/hotels', roleOrAdmin('HOTEL_MANAGER'), async (req, res) => {
       price_per_night: Number(pricePerNight || price_per_night || 250),
       star_rating: Number(starRating || star_rating || 5),
       image_url: imageUrl || image_url || '/hotel-images/aman-kyoto.jpg',
-      amenities
+      amenities,
+      actorId: req.auth.sub
     });
     return res.status(201).json({ success: true, message: 'Hotel added successfully!', hotel });
   } catch { return safeError(res, 500, 'Failed to create hotel.'); }
@@ -1214,7 +1218,8 @@ app.post('/api/vehicles', roleOrAdmin('TRANSPORT_PROVIDER'), async (req, res) =>
       model: cleanText(model, 150),
       capacity: Number(capacity) || 4,
       price_per_day: Number(pricePerDay || price_per_day || 85),
-      image_url: imageUrl || image_url || '/vehicle-images/mercedes-e-class.webp'
+      image_url: imageUrl || image_url || '/vehicle-images/mercedes-e-class.webp',
+      actorId: req.auth.sub
     });
     return res.status(201).json({ success: true, message: 'Vehicle added successfully!', vehicle });
   } catch { return safeError(res, 500, 'Failed to create vehicle.'); }

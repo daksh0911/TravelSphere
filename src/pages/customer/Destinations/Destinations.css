@@ -54,7 +54,7 @@
   text-transform: uppercase;
   letter-spacing: 0.15em;
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 800;
 }
 
 .eyebrow.dark {
@@ -191,7 +191,7 @@
   gap: 6px;
   color: var(--color-primary);
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 800;
 }
 
 /* ── Region & Country Filter Tabs (Modern Luxury Pill Design) ── */
@@ -431,7 +431,7 @@
   border-radius: 8px;
   background: transparent;
   color: var(--color-primary);
-  font-weight: 900;
+  font-weight: 800;
   font-size: 11px;
   padding: 11px 14px;
   margin-top: 16px;
@@ -614,7 +614,7 @@
 
 .drawer-body li span {
   color: var(--color-primary);
-  font-weight: 900;
+  font-weight: 800;
   margin-right: 7px;
 }
 

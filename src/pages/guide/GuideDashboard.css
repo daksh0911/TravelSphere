@@ -73,6 +73,7 @@
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2);
 }
 
+.guide-title-badge h1,
 .guide-title-badge h2 {
   font-family: var(--font-family-heading, 'Playfair Display', Georgia, serif);
   font-size: 1.65rem;
@@ -788,7 +789,8 @@
   .guide-title-badge {
     gap: 0.75rem;
   }
-  .guide-title-badge h2 {
+  .guide-title-badge h1,
+.guide-title-badge h2 {
     font-size: clamp(1.2rem, 5vw, 1.45rem);
     line-height: 1.25;
   }

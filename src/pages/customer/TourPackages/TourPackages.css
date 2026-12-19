@@ -33,7 +33,7 @@
 .market-eyebrow {
   color: var(--color-primary);
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: 0.15em;
   text-transform: uppercase;
 }
@@ -253,7 +253,7 @@
   padding: 6px 9px;
   border-radius: 5px;
   font-size: 9px;
-  font-weight: 900;
+  font-weight: 800;
   border: 1px solid rgba(163, 123, 92, 0.15);
 }
 
@@ -384,7 +384,7 @@
   color: var(--color-primary);
   padding: 10px 12px;
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 800;
   cursor: pointer;
   transition: all 0.3s ease;
 }
@@ -560,7 +560,7 @@
   display: block;
   color: var(--color-text-medium);
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 800;
   margin-top: 17px;
   letter-spacing: 0.03em;
 }

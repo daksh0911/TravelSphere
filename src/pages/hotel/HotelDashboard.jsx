@@ -357,12 +357,12 @@ const HotelDashboard = () => {
   return (
     <div className="hotel-dashboard-container">
       {/* Top Banner Bar */}
-      <div className="hotel-header">
+      <header className="hotel-header">
         <div className="hotel-header-content">
           <div className="hotel-title-badge">
-            <Building size={28} className="hotel-logo-icon" />
+            <Building size={28} className="hotel-logo-icon" aria-hidden="true" />
             <div>
-              <h2>{hotelInfo.name || 'Aman Kyoto Luxury Pavilions'}</h2>
+              <h1>{hotelInfo.name || 'Aman Kyoto Luxury Pavilions'}</h1>
               <p>Property Manager Hub • Live Reservation & Capacity Management</p>
             </div>
           </div>
@@ -431,7 +431,7 @@ const HotelDashboard = () => {
             </div>
           </div>
         </div>
-      </div>
+      </header>
 
       {actionMsg && (
         <div className="hotel-toast-message">
@@ -440,7 +440,7 @@ const HotelDashboard = () => {
       )}
 
       {/* Main Tabs Navigation */}
-      <div className="hotel-tabs-bar">
+      <nav className="hotel-tabs-bar" aria-label="Hotel portal sections">
         <button className={`tab-btn ${activeTab === 'overview' ? 'active' : ''}`} onClick={() => setActiveTab('overview')}>
           <Sparkles size={17} /> Overview & Analytics
         </button>
@@ -459,9 +459,9 @@ const HotelDashboard = () => {
         <button className={`tab-btn ${activeTab === 'profile' ? 'active' : ''}`} onClick={() => setActiveTab('profile')}>
           <UserCheck size={17} /> Manager Profile
         </button>
-      </div>
+      </nav>
 
-      <div className="hotel-content-area">
+      <div className="hotel-content-area" role="main">
         {loading ? (
           <div className="hotel-loading-state">
             <Clock size={32} className="spin-icon" />

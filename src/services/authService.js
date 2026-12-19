@@ -148,7 +148,13 @@ export const loginUser = async (credentials) => {
     // If backend is unreachable (offline/network timeout), proceed to offline fallback
   }
 
-  // 2. Offline Fallback for Demo Accounts (All 6 Roles)
+// Demo/local offline fallback is strictly restricted to non-production builds (or explicit opt-in VITE_ENABLE_DEMO_AUTH=true)
+const DEMO_AUTH_ENABLED = Boolean(import.meta.env?.DEV || import.meta.env?.VITE_ENABLE_DEMO_AUTH === 'true');
+
+  // 2. Offline Fallback for Demo Accounts (non-production only)
+  if (!DEMO_AUTH_ENABLED) {
+    throw new Error('Authentication service is temporarily unavailable. Please try again later.');
+  }
   const demoProfile = BUILT_IN_DEMO_ACCOUNTS[cleanEmail];
   let demoPasswordOverrides = {};
   try {

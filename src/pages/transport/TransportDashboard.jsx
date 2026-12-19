@@ -353,12 +353,12 @@ const TransportDashboard = () => {
   return (
     <div className="transport-dashboard-container">
       {/* Top Banner Bar */}
-      <div className="transport-header">
+      <header className="transport-header">
         <div className="transport-header-content">
           <div className="transport-title-badge">
-            <Navigation size={28} className="transport-logo-icon" />
+            <Navigation size={28} className="transport-logo-icon" aria-hidden="true" />
             <div>
-              <h2>{companyProfile.companyName || user?.company || 'Transport Provider'}</h2>
+              <h1>{companyProfile.companyName || user?.company || 'Transport Provider'}</h1>
               <p>Transport Provider Portal • Flight, Bus, Train & Car Fleet Operations</p>
             </div>
           </div>
@@ -377,7 +377,7 @@ const TransportDashboard = () => {
             </div>
           </div>
         </div>
-      </div>
+      </header>
 
       {actionMsg && (
         <div className="transport-toast-message">
@@ -386,7 +386,7 @@ const TransportDashboard = () => {
       )}
 
       {/* Main Tabs */}
-      <div className="transport-tabs-bar">
+      <nav className="transport-tabs-bar" aria-label="Transport portal sections">
         <button className={`tab-btn ${activeTab === 'services' ? 'active' : ''}`} onClick={() => setActiveTab('services')}>
           <Navigation size={18} /> Transport Routes & Fleet ({services.length})
         </button>
@@ -399,9 +399,9 @@ const TransportDashboard = () => {
         <button className={`tab-btn ${activeTab === 'company' ? 'active' : ''}`} onClick={() => setActiveTab('company')}>
           <Building2 size={18} /> Company Profile
         </button>
-      </div>
+      </nav>
 
-      <div className="transport-content-area">
+      <div className="transport-content-area" role="main">
         {loading ? (
           <div className="transport-loading-state">
             <Clock size={32} className="spin-icon" />

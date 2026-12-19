@@ -57,7 +57,7 @@
   padding: 0.28rem 0.68rem;
   border-radius: 8px;
   font-size: 0.95rem;
-  font-weight: 900;
+  font-weight: 800;
   box-shadow: 0 4px 12px rgba(163, 112, 76, 0.25);
   transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }

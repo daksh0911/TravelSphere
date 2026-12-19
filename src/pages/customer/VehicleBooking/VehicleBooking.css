@@ -198,7 +198,7 @@
   display: inline-block;
   color: var(--color-primary, #a3704c);
   font-size: 0.72rem;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
@@ -282,7 +282,7 @@
 
 .vb-price-strip strong {
   font-size: 1.75rem;
-  font-weight: 900;
+  font-weight: 800;
   color: var(--color-primary, #a3704c);
 }
 
@@ -683,7 +683,7 @@
 
 .vb-summary-rate {
   font-size: 1.75rem;
-  font-weight: 900;
+  font-weight: 800;
   color: #0f172a;
 }
 

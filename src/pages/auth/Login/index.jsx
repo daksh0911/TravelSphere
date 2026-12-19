@@ -5,10 +5,12 @@ import { useAuth } from '../../../context/useAuth';
 import { forgotPassword, resetPassword } from '../../../services/authService';
 import { motion, AnimatePresence } from 'framer-motion';
 import usePageTitle from '../../../hooks/usePageTitle';
+import useNoIndex from '../../../hooks/useNoIndex';
 import './Login.css';
 
 export default function LoginPage() {
   usePageTitle('Sign in');
+  useNoIndex();
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useAuth();

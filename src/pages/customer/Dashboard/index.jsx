@@ -2512,7 +2512,7 @@ const CustomerDashboard = () => {
         <aside className="ts-sidebar">
           <div>
             <div className="ts-sidebar-title">PORTAL MENU</div>
-            <nav className="ts-sidebar-menu">
+            <nav className="ts-sidebar-menu" aria-label="Portal menu">
               <button 
                 className={`ts-sidebar-item ${activeTab === 'dashboard' ? 'active' : ''}`}
                 onClick={() => setActiveTab('dashboard')}
@@ -3538,7 +3538,7 @@ const CustomerDashboard = () => {
                             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.15rem' }}>Departure</div>
                             {depMeta ? (
                               <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
-                                <span style={{ fontSize: '1.25rem', fontWeight: 900, color: '#0f172a' }}>{depMeta.day}</span>
+                                <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>{depMeta.day}</span>
                                 <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a' }}>{depMeta.monthYear}</span>
                               </div>
                             ) : (
@@ -3696,7 +3696,7 @@ const CustomerDashboard = () => {
                             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.15rem' }}>Travel Date</div>
                             {trainDepMeta ? (
                               <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
-                                <span style={{ fontSize: '1.25rem', fontWeight: 900, color: '#0f172a' }}>{trainDepMeta.day}</span>
+                                <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>{trainDepMeta.day}</span>
                                 <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a' }}>{trainDepMeta.monthYear}</span>
                               </div>
                             ) : (
@@ -3835,7 +3835,7 @@ const CustomerDashboard = () => {
                             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.15rem' }}>Travel Date</div>
                             {busDepMeta ? (
                               <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
-                                <span style={{ fontSize: '1.25rem', fontWeight: 900, color: '#0f172a' }}>{busDepMeta.day}</span>
+                                <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>{busDepMeta.day}</span>
                                 <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a' }}>{busDepMeta.monthYear}</span>
                               </div>
                             ) : (
@@ -3970,7 +3970,7 @@ const CustomerDashboard = () => {
                             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.15rem' }}>Date (Available Date)</div>
                             {carDepMeta ? (
                               <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
-                                <span style={{ fontSize: '1.25rem', fontWeight: 900, color: '#0f172a' }}>{carDepMeta.day}</span>
+                                <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>{carDepMeta.day}</span>
                                 <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a' }}>{carDepMeta.monthYear}</span>
                               </div>
                             ) : (

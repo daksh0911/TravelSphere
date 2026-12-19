@@ -8,9 +8,11 @@ import { BUILT_IN_DEMO_ACCOUNTS } from '../../../services/authService';
 import './Register.css';
 
 import usePageTitle from '../../../hooks/usePageTitle';
+import useNoIndex from '../../../hooks/useNoIndex';
 
 export default function RegisterPage() {
   usePageTitle('Create Traveler Account');
+  useNoIndex();
   const navigate = useNavigate();
   const { register } = useAuth();
   

@@ -157,12 +157,12 @@ const GuideDashboard = () => {
   return (
     <div className="guide-dashboard-container">
       {/* Top Banner Bar */}
-      <div className="guide-header">
+      <header className="guide-header">
         <div className="guide-header-content">
           <div className="guide-title-badge">
-            <Award size={28} className="guide-logo-icon" />
+            <Award size={28} className="guide-logo-icon" aria-hidden="true" />
             <div>
-              <h2>{profile.fullName || 'Marco Rossi'}</h2>
+              <h1>{profile.fullName || 'Marco Rossi'}</h1>
               <p>Certified Tour Guide Portal • Availability & Tour Schedules</p>
             </div>
           </div>
@@ -181,7 +181,7 @@ const GuideDashboard = () => {
             </div>
           </div>
         </div>
-      </div>
+      </header>
 
       {actionMsg && (
         <div className="guide-toast-message">
@@ -190,7 +190,7 @@ const GuideDashboard = () => {
       )}
 
       {/* Main Tabs */}
-      <div className="guide-tabs-bar">
+      <nav className="guide-tabs-bar" aria-label="Tour guide portal sections">
         <button className={`tab-btn ${activeTab === 'requests' ? 'active' : ''}`} onClick={() => setActiveTab('requests')}>
           <UserCheck size={18} /> Customer Tour Requests {pendingRequests.length > 0 && <span className="tab-badge alert">{pendingRequests.length}</span>}
         </button>
@@ -200,9 +200,9 @@ const GuideDashboard = () => {
         <button className={`tab-btn ${activeTab === 'profile' ? 'active' : ''}`} onClick={() => setActiveTab('profile')}>
           <Award size={18} /> Guide Profile & Availability Status
         </button>
-      </div>
+      </nav>
 
-      <div className="guide-content-area">
+      <div className="guide-content-area" role="main">
         {loading ? (
           <div className="guide-loading-state">
             <Clock size={32} className="spin-icon" />

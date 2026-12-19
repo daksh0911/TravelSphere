@@ -63,7 +63,7 @@ body.overlay-open {
   display: block;
   color: var(--color-primary);
   font-size: 9px;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: .16em;
 }
 
@@ -325,7 +325,7 @@ body.overlay-open {
   margin-bottom: 55px;
   color: var(--color-primary);
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 800;
 }
 
 .studio-progress > div {
@@ -505,7 +505,7 @@ body.overlay-open {
   padding: 13px 16px;
   color: #fff;
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 800;
   background: #12384f;
   border-radius: 8px;
 }
@@ -681,7 +681,7 @@ body.overlay-open {
 .studio-package-kicker {
   color: var(--color-primary);
   font-size: 8px;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: .13em;
 }
 
@@ -761,7 +761,7 @@ body.overlay-open {
   color: var(--color-primary);
   font-size: 8px;
   font-style: normal;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: .08em;
   text-transform: uppercase;
 }

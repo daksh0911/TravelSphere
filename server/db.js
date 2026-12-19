@@ -536,6 +536,7 @@ export const ensurePackagesExist = async () => {
   packagesReady = (async () => {
     await ensureColumn('packages', 'category', "VARCHAR(100) NULL DEFAULT 'Culture & Heritage'");
     await ensureColumn('packages', 'location', 'VARCHAR(200) NULL');
+    await ensureColumn('packages', 'tagent_id', 'INT NULL');
 
     const [packages] = await pool.execute('SELECT package_id, category, location FROM packages ORDER BY package_id ASC');
     if (packages.length === 0) {
@@ -1766,18 +1767,71 @@ export const deleteDestination = async (id) => {
 };
 
 // ----------------- PACKAGES CRUD -----------------
-export const createPackage = async ({ title, description, days, nights, price, image_url, category = 'International Getaways', location = 'Global Destination' }) => {
-  await ensurePackagesExist();
-  const [result] = await pool.execute(
-    `INSERT INTO packages (title, category, location, description, days, nights, price, image_url, rating, is_active)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 5.0, 1)`,
-    [title, category || 'International Getaways', location || 'Global Destination', description || 'Curated Tour Package', Number(days) || 5, Number(nights) || 4, Number(price) || 1200, image_url || '/package-images/5-kyoto.webp']
-  );
-  return { package_id: result.insertId, title, category, location, price };
+const resolvePartnerId = async (table, idCol, userId) => {
+  if (!userId) return null;
+  try {
+    const [rows] = await pool.execute(`SELECT \`${idCol}\` AS pid FROM \`${table}\` WHERE user_id = ? LIMIT 1`, [userId]);
+    return rows[0]?.pid ?? null;
+  } catch {
+    return null;
+  }
 };
 
-export const updatePackage = async (id, { title, description, days, nights, price, image_url, imageUrl, category, location }) => {
+export const isEntityOwnedByActor = async (domain, entityId, actorId) => {
+  if (!entityId || !actorId) return false;
+  try {
+    if (domain === 'hotel') {
+      const [rows] = await pool.execute(
+        'SELECT 1 FROM hotels h INNER JOIN hotel_managers hm ON h.manager_id = hm.manager_id WHERE h.hotel_id = ? AND hm.user_id = ? LIMIT 1',
+        [entityId, actorId]
+      );
+      return rows.length > 0;
+    }
+    if (domain === 'transport') {
+      const [rows] = await pool.execute(
+        'SELECT 1 FROM vehicles v INNER JOIN transport_providers tp ON v.tprovider_id = tp.tprovider_id WHERE v.vehicle_id = ? AND tp.user_id = ? LIMIT 1',
+        [entityId, actorId]
+      );
+      return rows.length > 0;
+    }
+    if (domain === 'package') {
+      const [rows] = await pool.execute(
+        'SELECT 1 FROM packages p INNER JOIN travel_agents ta ON p.tagent_id = ta.tagent_id WHERE p.package_id = ? AND ta.user_id = ? LIMIT 1',
+        [entityId, actorId]
+      );
+      return rows.length > 0;
+    }
+    if (domain === 'guide') {
+      const [rows] = await pool.execute(
+        'SELECT 1 FROM tour_guides g WHERE g.guide_id = ? AND g.user_id = ? LIMIT 1',
+        [entityId, actorId]
+      );
+      return rows.length > 0;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+};
+
+export const createPackage = async ({ title, description, days, nights, price, image_url, category = 'International Getaways', location = 'Global Destination', actorId = null }) => {
   await ensurePackagesExist();
+  const tagentId = await resolvePartnerId('travel_agents', 'tagent_id', actorId);
+  const [result] = await pool.execute(
+    `INSERT INTO packages (title, category, location, description, days, nights, price, image_url, rating, tagent_id, is_active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 5.0, ?, 1)`,
+    [title, category || 'International Getaways', location || 'Global Destination', description || 'Curated Tour Package', Number(days) || 5, Number(nights) || 4, Number(price) || 1200, image_url || '/package-images/5-kyoto.webp', tagentId]
+  );
+  return { package_id: result.insertId, title, category, location, price, tagent_id: tagentId };
+};
+
+export const updatePackage = async (id, { title, description, days, nights, price, image_url, imageUrl, category, location }, { actorId = null, actorRole = '' } = {}) => {
+  await ensurePackagesExist();
+  const isAdmin = ['ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN'].includes(String(actorRole || '').toUpperCase());
+  if (!isAdmin && actorId != null) {
+    const owned = await isEntityOwnedByActor('package', id, actorId);
+    if (!owned) return { ok: false, status: 403, message: 'You can only edit your own tour packages.' };
+  }
   const [result] = await pool.execute(
     `UPDATE packages SET 
        title = COALESCE(?, title),
@@ -1791,13 +1845,18 @@ export const updatePackage = async (id, { title, description, days, nights, pric
      WHERE package_id = ?`,
     [title ?? null, category ?? null, location ?? null, description ?? null, days ? Number(days) : null, nights ? Number(nights) : null, price ? Number(price) : null, (image_url || imageUrl) ?? null, id]
   );
-  return result.affectedRows > 0;
+  return { ok: result.affectedRows > 0, status: result.affectedRows > 0 ? 200 : 404 };
 };
 
-export const deletePackage = async (id) => {
+export const deletePackage = async (id, { actorId = null, actorRole = '' } = {}) => {
   await ensurePackagesExist();
+  const isAdmin = ['ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN'].includes(String(actorRole || '').toUpperCase());
+  if (!isAdmin && actorId != null) {
+    const owned = await isEntityOwnedByActor('package', id, actorId);
+    if (!owned) return { ok: false, status: 403, message: 'You can only delete your own tour packages.' };
+  }
   const [result] = await pool.execute('UPDATE packages SET is_active = 0 WHERE package_id = ?', [id]);
-  return result.affectedRows > 0;
+  return { ok: result.affectedRows > 0, status: result.affectedRows > 0 ? 200 : 404 };
 };
 
 // ----------------- TRIP PLANS -----------------
@@ -1958,16 +2017,17 @@ export const getAllHotels = async () => {
   }
 };
 
-export const createHotel = async ({ name, address, price_per_night, star_rating = 5, image_url = '', amenities = null }) => {
+export const createHotel = async ({ name, address, price_per_night, star_rating = 5, image_url = '', amenities = null, actorId = null }) => {
   await ensureHotelsTable();
+  const managerId = await resolvePartnerId('hotel_managers', 'manager_id', actorId);
   const amJson = typeof amenities === 'string' ? amenities : JSON.stringify(amenities || []);
   const rate = Number(price_per_night) || 250;
   const [result] = await pool.execute(
-    `INSERT INTO hotels (name, address, price_per_unit, price_per_night, star_rating, rating, image_url, amenities, is_active)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-    [name, address || 'City Center', rate, rate, Number(star_rating) || 5, Number(star_rating) || 5, image_url || '/hotel-images/aman-kyoto.jpg', amJson]
+    `INSERT INTO hotels (manager_id, name, address, price_per_unit, price_per_night, star_rating, rating, image_url, amenities, is_active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+    [managerId, name, address || 'City Center', rate, rate, Number(star_rating) || 5, Number(star_rating) || 5, image_url || '/hotel-images/aman-kyoto.jpg', amJson]
   );
-  return { hotel_id: result.insertId, name, price_per_night: rate };
+  return { hotel_id: result.insertId, name, price_per_night: rate, manager_id: managerId };
 };
 
 // ----------------- VEHICLES -----------------
@@ -2003,14 +2063,15 @@ export const getAllVehicles = async () => {
   }
 };
 
-export const createVehicle = async ({ type, model, capacity = 4, price_per_day = 85.00, image_url = '' }) => {
+export const createVehicle = async ({ type, model, capacity = 4, price_per_day = 85.00, image_url = '', actorId = null }) => {
   await ensureVehiclesTable();
+  const tproviderId = await resolvePartnerId('transport_providers', 'tprovider_id', actorId);
   const [result] = await pool.execute(
-    `INSERT INTO vehicles (type, model, capacity, price_per_day, image_url, is_active)
-     VALUES (?, ?, ?, ?, ?, 1)`,
-    [type || 'Car', model, Number(capacity) || 4, Number(price_per_day) || 85.00, image_url || '/vehicle-images/mercedes-e-class.webp']
+    `INSERT INTO vehicles (tprovider_id, type, model, capacity, price_per_day, image_url, is_active)
+     VALUES (?, ?, ?, ?, ?, ?, 1)`,
+    [tproviderId, type || 'Car', model, Number(capacity) || 4, Number(price_per_day) || 85.00, image_url || '/vehicle-images/mercedes-e-class.webp']
   );
-  return { vehicle_id: result.insertId, type, model, price_per_day };
+  return { vehicle_id: result.insertId, type, model, price_per_day, tprovider_id: tproviderId };
 };
 
 // ----------------- TOUR GUIDES -----------------
@@ -2156,6 +2217,15 @@ export const updateBookingStatus = async (bookingId, status, { actorId = null, a
     if (staffDomain) {
       if (!domainMatches(staffDomain)) {
         return { success: false, status: 403, message: 'You can only update bookings within your assigned service domain.' };
+      }
+      const entityId =
+        staffDomain === 'hotel' ? existing.hotel_id
+          : staffDomain === 'transport' ? existing.vehicle_id
+            : staffDomain === 'package' ? existing.package_id
+              : existing.guide_id;
+      const ownedByPartner = await isEntityOwnedByActor(staffDomain, entityId, actorId);
+      if (!ownedByPartner) {
+        return { success: false, status: 403, message: 'You can only update bookings assigned to your own listings.' };
       }
     } else {
       if (String(existing.user_id) !== String(actorId)) {
