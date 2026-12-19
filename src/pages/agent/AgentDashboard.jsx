@@ -434,6 +434,7 @@ const AgentDashboard = () => {
                 type="button" 
                 className="agent-bell-btn"
                 onClick={() => setShowNotifications(!showNotifications)}
+                aria-label="Notifications"
                 title="Notifications"
               >
                 <Bell size={20} />

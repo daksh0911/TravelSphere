@@ -1076,8 +1076,8 @@ app.put('/api/notifications/:id/read', requireAuth, async (req, res) => {
 });
 
 // ---------------- PROVIDER / CUSTOMER BOOKING STATUS ----------------
-const handleProviderBookingStatus = (label) => [
-  requireAuth,
+const handleProviderBookingStatus = (label, requiredRole, expectedDomain) => [
+  roleOrAdmin(requiredRole),
   async (req, res) => {
     try {
       const bookingId = Number(req.params.id);
@@ -1088,7 +1088,8 @@ const handleProviderBookingStatus = (label) => [
       const result = await updateBookingStatus(bookingId, status, {
         actorId: req.auth.sub,
         actorRole: req.auth.role,
-        enforceOwnership: true
+        enforceOwnership: true,
+        expectedDomain
       });
       if (!result.success) return safeError(res, result.status || 400, result.message);
       return res.json({ success: true, message: `${label} #${bookingId} status updated to ${status}.` });
@@ -1098,9 +1099,9 @@ const handleProviderBookingStatus = (label) => [
   }
 ];
 
-app.put('/api/hotel-bookings/:id/status', ...handleProviderBookingStatus('Hotel reservation'));
-app.put('/api/transport-bookings/:id/status', ...handleProviderBookingStatus('Transport booking'));
-app.put('/api/agent-bookings/:id/status', ...handleProviderBookingStatus('Tour package booking'));
+app.put('/api/hotel-bookings/:id/status', ...handleProviderBookingStatus('Hotel reservation', 'HOTEL_MANAGER', 'hotel'));
+app.put('/api/transport-bookings/:id/status', ...handleProviderBookingStatus('Transport booking', 'TRANSPORT_PROVIDER', 'transport'));
+app.put('/api/agent-bookings/:id/status', ...handleProviderBookingStatus('Tour package booking', 'TRAVEL_AGENT', 'package'));
 
 // ---------------- DESTINATIONS CRUD ----------------
 app.get('/api/destinations', async (_req, res) => {

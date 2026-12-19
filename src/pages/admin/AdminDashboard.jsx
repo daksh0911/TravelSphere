@@ -463,12 +463,12 @@ const AdminDashboard = () => {
   return (
     <div className="admin-dashboard-container">
       {/* Top Banner Bar */}
-      <div className="admin-header">
+      <header className="admin-header">
         <div className="admin-header-content">
           <div className="admin-title-badge">
-            <ShieldCheck size={28} className="shield-icon" />
+            <ShieldCheck size={28} className="shield-icon" aria-hidden="true" />
             <div>
-              <h2>Global TravelSphere Control Center</h2>
+              <h1>Global TravelSphere Control Center</h1>
               <p>Super Admin Portal • Management Overview</p>
             </div>
           </div>
@@ -480,6 +480,7 @@ const AdminDashboard = () => {
                 type="button" 
                 onClick={() => setShowNotifPopover(!showNotifPopover)}
                 style={{ background: '#1e293b', border: '1px solid #334155', color: '#f8fafc', padding: '0.45rem', borderRadius: '10px', cursor: 'pointer', position: 'relative', display: 'flex', alignItems: 'center' }}
+                aria-label="System Notifications"
                 title="System Notifications"
               >
                 <Bell size={18} />
@@ -527,7 +528,7 @@ const AdminDashboard = () => {
             </button>
           </div>
         </div>
-      </div>
+      </header>
 
       {actionMsg && (
         <div className="admin-toast-message">
@@ -536,7 +537,7 @@ const AdminDashboard = () => {
       )}
 
       {/* Main Dashboard Navigation Tabs */}
-      <div className="admin-tabs-bar">
+      <nav className="admin-tabs-bar" aria-label="Admin portal sections">
         <button className={`tab-btn ${activeTab === 'overview' ? 'active' : ''}`} onClick={() => setActiveTab('overview')}>
           <BarChart3 size={18} /> System Analytics
         </button>
@@ -573,9 +574,9 @@ const AdminDashboard = () => {
         <button className={`tab-btn ${activeTab === 'profile' ? 'active' : ''}`} onClick={() => setActiveTab('profile')}>
           <UserCog size={18} /> Admin Profile
         </button>
-      </div>
+      </nav>
 
-      <div className="admin-content-area">
+      <div className="admin-content-area" role="main">
         {loading ? (
           <div className="admin-loading-state">
             <Clock size={32} className="spin-icon" />

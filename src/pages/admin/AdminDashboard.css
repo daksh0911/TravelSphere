@@ -63,6 +63,7 @@
   box-shadow: 0 10px 24px -8px rgba(163, 112, 76, 0.6);
 }
 
+.admin-title-badge h1,
 .admin-title-badge h2 {
   font-family: var(--font-family-heading, 'Playfair Display', Georgia, serif);
   font-size: 1.65rem;
@@ -1164,7 +1165,8 @@
     gap: 0.65rem;
   }
 
-  .admin-title-badge h2 {
+  .admin-title-badge h1,
+.admin-title-badge h2 {
     font-size: clamp(1.15rem, 4.8vw, 1.45rem);
     line-height: 1.25;
   }

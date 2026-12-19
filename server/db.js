@@ -2128,19 +2128,42 @@ export const getBookingById = async (bookingId) => {
   return rows[0] || null;
 };
 
-export const updateBookingStatus = async (bookingId, status, { actorId = null, actorRole = '', enforceOwnership = false } = {}) => {
+export const updateBookingStatus = async (bookingId, status, { actorId = null, actorRole = '', enforceOwnership = false, expectedDomain = null } = {}) => {
   const existing = await getBookingById(bookingId);
   if (!existing) return { success: false, status: 404, message: 'Booking not found.' };
 
   const roleUpper = String(actorRole || '').toUpperCase();
-  const isStaff = ['ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN', 'TRAVEL_AGENT', 'HOTEL_MANAGER', 'TRANSPORT_PROVIDER', 'TOUR_GUIDE'].includes(roleUpper);
+  const isAdmin = ['ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN'].includes(roleUpper);
+  const roleDomainMap = {
+    HOTEL_MANAGER: 'hotel',
+    TRANSPORT_PROVIDER: 'transport',
+    TRAVEL_AGENT: 'package',
+    TOUR_GUIDE: 'guide'
+  };
+  const domainMatches = (domain) => {
+    if (domain === 'hotel') return existing.hotel_id != null;
+    if (domain === 'transport') return existing.vehicle_id != null;
+    if (domain === 'package') return existing.package_id != null;
+    if (domain === 'guide') return existing.guide_id != null;
+    return false;
+  };
+  const staffDomain = roleDomainMap[roleUpper] || null;
 
-  if (enforceOwnership && !isStaff) {
-    if (String(existing.user_id) !== String(actorId)) {
-      return { success: false, status: 403, message: 'You can only update your own bookings.' };
+  if (enforceOwnership && !isAdmin) {
+    if (expectedDomain && !domainMatches(expectedDomain)) {
+      return { success: false, status: 403, message: 'Booking does not belong to this provider category.' };
     }
-    if (status !== 'cancelled') {
-      return { success: false, status: 403, message: 'Customers can only cancel active bookings.' };
+    if (staffDomain) {
+      if (!domainMatches(staffDomain)) {
+        return { success: false, status: 403, message: 'You can only update bookings within your assigned service domain.' };
+      }
+    } else {
+      if (String(existing.user_id) !== String(actorId)) {
+        return { success: false, status: 403, message: 'You can only update your own bookings.' };
+      }
+      if (status !== 'cancelled') {
+        return { success: false, status: 403, message: 'Customers can only cancel active bookings.' };
+      }
     }
   }
 

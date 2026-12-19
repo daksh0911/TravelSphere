@@ -894,11 +894,22 @@ test('Customer Dashboard E2E Backend API, Transactions, CRUD & Security Suite', 
       ['POST', '/api/destinations'],
       ['POST', '/api/faqs'],
       ['POST', '/api/coupons'],
-      ['DELETE', '/api/contact/messages/1']
+      ['DELETE', '/api/contact/messages/1'],
+      ['PUT', '/api/hotel-bookings/1/status'],
+      ['PUT', '/api/transport-bookings/1/status'],
+      ['PUT', '/api/agent-bookings/1/status']
     ]) {
-      const res = await requestJson(baseUrl, path, { method, token: customerToken, body: {} });
+      const res = await requestJson(baseUrl, path, { method, token: customerToken, body: { status: 'confirmed' } });
       assert.equal(res.status, 403, `Expected 403 for customer calling ${method} ${path}`);
     }
+
+    const hotelToken = signedToken({ sub: 30, role: 'HOTEL_MANAGER' });
+    const crossRoleTransport = await requestJson(baseUrl, '/api/transport-bookings/1/status', {
+      method: 'PUT',
+      token: hotelToken,
+      body: { status: 'confirmed' }
+    });
+    assert.equal(crossRoleTransport.status, 403, 'HOTEL_MANAGER must not mutate transport bookings');
 
     state.offline = true;
     for (const endpoint of ['/api/packages', '/api/packages/1', '/api/destinations', '/api/hotels', '/api/vehicles', '/api/tour-guides', '/api/faqs']) {

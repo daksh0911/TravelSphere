@@ -28,9 +28,29 @@ const GuideDashboard = lazy(() => import('../pages/guide/GuideDashboard'));
 const ItineraryPlanner = lazy(() => import('../pages/customer/ItineraryPlanner'));
 const Transit = lazy(() => import('../pages/customer/Transit'));
 
-// Protected Route Guard: checks auth status and role permissions
+// Protected Route Guard: checks auth status, role permissions, and marks private routes noindex
 function ProtectedRoute({ children, allowedRoles }) {
   const { isAuthenticated, user, loading } = useAuth();
+
+  useEffect(() => {
+    let meta = document.querySelector('meta[name="robots"]');
+    const created = !meta;
+    const prevContent = meta?.getAttribute('content') || '';
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'robots');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', 'noindex, nofollow');
+    return () => {
+      if (created) {
+        meta?.remove();
+      } else if (meta) {
+        meta.setAttribute('content', prevContent || 'index, follow');
+      }
+    };
+  }, []);
+
   if (loading) return <RouteLoadingBar />;
   if (!isAuthenticated || !user) return <Navigate to="/login" replace />;
   const userRole = (user?.role || '').toUpperCase();
@@ -100,23 +120,7 @@ export default function AppRoutes() {
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
 
-            {/* Separate protected role dashboards with slash and hyphen aliases */}
-            <Route
-              path="/admin"
-              element={
-                <ProtectedRoute allowedRoles={['ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN']}>
-                  <AdminDashboard />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin/dashboard"
-              element={
-                <ProtectedRoute allowedRoles={['ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN']}>
-                  <AdminDashboard />
-                </ProtectedRoute>
-              }
-            />
+            {/* Canonical protected role dashboards; legacy aliases redirect cleanly to avoid auth drift */}
             <Route
               path="/admin-dashboard"
               element={
@@ -125,102 +129,60 @@ export default function AppRoutes() {
                 </ProtectedRoute>
               }
             />
+            <Route path="/admin" element={<Navigate to="/admin-dashboard" replace />} />
+            <Route path="/admin/dashboard" element={<Navigate to="/admin-dashboard" replace />} />
+
             <Route
               path="/user-dashboard"
               element={
-                <ProtectedRoute allowedRoles={['CUSTOMER', 'USER', 'ADMIN', 'SUPER_ADMIN']}>
+                <ProtectedRoute allowedRoles={['CUSTOMER', 'USER', 'ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN']}>
                   <CustomerDashboard />
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/customer-dashboard"
-              element={
-                <ProtectedRoute allowedRoles={['CUSTOMER', 'USER', 'ADMIN', 'SUPER_ADMIN']}>
-                  <CustomerDashboard />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/customer/dashboard"
-              element={
-                <ProtectedRoute allowedRoles={['CUSTOMER', 'USER', 'ADMIN', 'SUPER_ADMIN']}>
-                  <CustomerDashboard />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute allowedRoles={['CUSTOMER', 'USER', 'ADMIN', 'SUPER_ADMIN']}>
-                  <CustomerDashboard />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/customer-dashboard" element={<Navigate to="/user-dashboard" replace />} />
+            <Route path="/customer/dashboard" element={<Navigate to="/user-dashboard" replace />} />
+            <Route path="/dashboard" element={<Navigate to="/user-dashboard" replace />} />
+
             <Route
               path="/agent-dashboard"
               element={
-                <ProtectedRoute allowedRoles={['TRAVEL_AGENT', 'ADMIN', 'SUPER_ADMIN']}>
+                <ProtectedRoute allowedRoles={['TRAVEL_AGENT', 'ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN']}>
                   <AgentDashboard />
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/agent/dashboard"
-              element={
-                <ProtectedRoute allowedRoles={['TRAVEL_AGENT', 'ADMIN', 'SUPER_ADMIN']}>
-                  <AgentDashboard />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/agent/dashboard" element={<Navigate to="/agent-dashboard" replace />} />
+
             <Route
               path="/hotel-dashboard"
               element={
-                <ProtectedRoute allowedRoles={['HOTEL_MANAGER', 'ADMIN', 'SUPER_ADMIN']}>
+                <ProtectedRoute allowedRoles={['HOTEL_MANAGER', 'ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN']}>
                   <HotelDashboard />
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/hotel/dashboard"
-              element={
-                <ProtectedRoute allowedRoles={['HOTEL_MANAGER', 'ADMIN', 'SUPER_ADMIN']}>
-                  <HotelDashboard />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/hotel/dashboard" element={<Navigate to="/hotel-dashboard" replace />} />
+
             <Route
               path="/transport-dashboard"
               element={
-                <ProtectedRoute allowedRoles={['TRANSPORT_PROVIDER', 'ADMIN', 'SUPER_ADMIN']}>
+                <ProtectedRoute allowedRoles={['TRANSPORT_PROVIDER', 'ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN']}>
                   <TransportDashboard />
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/transport/dashboard"
-              element={
-                <ProtectedRoute allowedRoles={['TRANSPORT_PROVIDER', 'ADMIN', 'SUPER_ADMIN']}>
-                  <TransportDashboard />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/transport/dashboard" element={<Navigate to="/transport-dashboard" replace />} />
+
             <Route
               path="/guide-dashboard"
               element={
-                <ProtectedRoute allowedRoles={['TOUR_GUIDE', 'ADMIN', 'SUPER_ADMIN']}>
+                <ProtectedRoute allowedRoles={['TOUR_GUIDE', 'ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN']}>
                   <GuideDashboard />
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/guide/dashboard"
-              element={
-                <ProtectedRoute allowedRoles={['TOUR_GUIDE', 'ADMIN', 'SUPER_ADMIN']}>
-                  <GuideDashboard />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/guide/dashboard" element={<Navigate to="/guide-dashboard" replace />} />
 
             <Route path="/" element={<MainLayout />}>
               <Route index element={<Home />} />

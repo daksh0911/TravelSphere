@@ -9,24 +9,29 @@
         }
       })();
     </script>
-    <!-- Favicon & Apple Touch Icon -->
+    <!-- Favicon, Manifest & Apple Touch Icon -->
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="canonical" href="https://travel--sphere.vercel.app/" />
     <!-- Basic SEO -->
     <title>TravelSphere - Discover your next journey</title>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="TravelSphere brings curated destinations, stays, and journeys together." />
-    <meta name="theme-color" content="#0066ff" />
+    <meta name="description" content="TravelSphere brings curated destinations, tour packages, stays, scheduled transit, vehicle rentals, and AI trip planning together with 24/7 traveler support." />
+    <meta name="theme-color" content="#a3704c" />
+    <meta name="robots" content="index, follow" />
     <!-- Open Graph / Twitter Card -->
-    <meta property="og:title" content="TravelSphere – Travel Package Management System" />
-    <meta property="og:description" content="Explore hand‑picked travel packages, compare prices, and book with a single click." />
+    <meta property="og:site_name" content="TravelSphere" />
+    <meta property="og:title" content="TravelSphere — Curated Destinations, Stays &amp; Trip Planning" />
+    <meta property="og:description" content="Explore hand-picked destinations, tour packages, boutique stays, flights, trains, and vehicle rentals with transparent pricing and live support." />
     <meta property="og:image" content="https://travel--sphere.vercel.app/og-image.jpg" />
+    <meta property="og:image:alt" content="Scenic alpine lake representing curated journeys on TravelSphere" />
     <meta property="og:url" content="https://travel--sphere.vercel.app/" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="TravelSphere – Travel Package Management System" />
-    <meta name="twitter:description" content="Explore hand‑picked travel packages, compare prices, and book with a single click." />
+    <meta name="twitter:title" content="TravelSphere — Curated Destinations, Stays &amp; Trip Planning" />
+    <meta name="twitter:description" content="Explore hand-picked destinations, tour packages, boutique stays, flights, trains, and vehicle rentals with transparent pricing and live support." />
     <meta name="twitter:image" content="https://travel--sphere.vercel.app/og-image.jpg" />
     <!-- Structured Data (Schema.org) for search & AI discoverability -->
     <script type="application/ld+json">
@@ -38,7 +43,9 @@
             "name": "TravelSphere",
             "url": "https://travel--sphere.vercel.app/",
             "description": "Curated destinations, tour packages, stays, scheduled transit, vehicle rentals, and AI itinerary planning.",
-            "email": "hello@travelsphere.com"
+            "email": "hello@travelsphere.com",
+            "telephone": "+91 9825388470",
+            "image": "https://travel--sphere.vercel.app/og-image.jpg"
           },
           {
             "@type": "WebSite",
@@ -54,8 +61,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preload" as="image" href="/hero-lago-di-braies.jpg" fetchpriority="high" />
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,400&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
-    <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,400&display=swap" rel="stylesheet"></noscript>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Playfair+Display:ital,wght@0,500;0,700;1,400;1,500;1,700&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Playfair+Display:ital,wght@0,500;0,700;1,400;1,500;1,700&display=swap" rel="stylesheet" /></noscript>
     <style>
       /* Critical inline styles — instant branded loading screen */
       *{margin:0;padding:0;box-sizing:border-box}
@@ -64,11 +71,22 @@
       #ts-splash.hide{opacity:0;visibility:hidden;pointer-events:none}
       #ts-splash svg{width:48px;height:48px;color:#a3704c;animation:ts-spin 1.2s linear infinite}
       #ts-splash p{margin-top:1rem;font-size:.95rem;font-weight:600;color:#78716c;letter-spacing:.03em}
+      .ts-noscript{max-width:680px;margin:4rem auto;padding:2rem;background:#fff;border:1px solid #e7e5e4;border-radius:16px;font-family:system-ui,-apple-system,sans-serif;color:#292524;line-height:1.6}
+      .ts-noscript h1{font-family:Georgia,serif;font-size:1.75rem;margin-bottom:.75rem;color:#292524}
+      .ts-noscript p{margin-bottom:.75rem;color:#57534e}
+      .ts-noscript a{color:#a3704c;font-weight:600}
       @keyframes ts-spin{to{transform:rotate(360deg)}}
     </style>
   </head>
   <body>
-    <noscript>TravelSphere needs JavaScript to run. Please enable JavaScript in your browser.</noscript>
+    <noscript>
+      <div class="ts-noscript">
+        <h1>TravelSphere — Curated Journeys &amp; Travel Planning</h1>
+        <p>TravelSphere brings together 16 curated destinations, multi-day tour packages, boutique stays, scheduled flights and trains, vehicle rentals, and AI itinerary planning with live traveler support.</p>
+        <p>Interactive browsing, currency conversion, and bookings require JavaScript. Please enable JavaScript in your browser to continue.</p>
+        <p>Need assistance? Contact our travel team at <a href="mailto:hello@travelsphere.com">hello@travelsphere.com</a> or call +1 800 TRAVEL / +91 9825388470.</p>
+      </div>
+    </noscript>
     <!-- Instant branded splash shown while JS bundles download & parse -->
     <div id="ts-splash" aria-label="Loading TravelSphere">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
