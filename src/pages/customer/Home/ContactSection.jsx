@@ -50,44 +50,82 @@ const ContactSection = () => {
 
   const [submitError, setSubmitError] = useState(false);
 
+  const saveContactLocally = (subjectLine) => {
+    try {
+      const existing = JSON.parse(localStorage.getItem('ts_admin_contacts') || '[]');
+      const record = {
+        id: Date.now(),
+        name: formData.fullName.trim(),
+        email: formData.email.trim(),
+        subject: subjectLine,
+        message: formData.message.trim(),
+        is_read: 0,
+        replied_at: null,
+        reply: '',
+        created_at: new Date().toISOString().replace('T', ' ').slice(0, 19)
+      };
+      localStorage.setItem('ts_admin_contacts', JSON.stringify([record, ...(Array.isArray(existing) ? existing : [])]));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const resetFormFields = () => {
+    setFormData({
+      fullName: '',
+      email: '',
+      phone: '',
+      inquiryType: '',
+      subject: '',
+      message: '',
+      agreeTerms: false
+    });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
     setSubmitMessage('');
     setSubmitError(false);
+    const subjectLine = formData.subject || `${formData.inquiryType || 'General'} Inquiry (${formData.phone || 'No phone'})`;
     try {
       const { data } = await api.post('/contact', {
         name: formData.fullName,
         email: formData.email,
-        subject: formData.subject || `${formData.inquiryType || 'General'} Inquiry (${formData.phone || 'No phone'})`,
+        subject: subjectLine,
         message: formData.message
-      });
+      }, { timeout: 2500 });
       if (data?.success) {
         setSubmitted(true);
         setSubmitMessage('Message sent successfully! Our travel team will contact you shortly.');
-        setFormData({
-          fullName: '',
-          email: '',
-          phone: '',
-          inquiryType: '',
-          subject: '',
-          message: '',
-          agreeTerms: false
-        });
+        resetFormFields();
       } else {
-        setSubmitError(true);
-        setSubmitMessage(data?.message || 'Unable to send your message right now. Please email support@travelsphere.com directly.');
+        const savedLocal = saveContactLocally(subjectLine);
+        if (savedLocal) resetFormFields();
+        setSubmitError(false);
+        setSubmitMessage(
+          savedLocal
+            ? 'Saved in this browser and queued under Admin → Contact Messages. Live email delivery is unavailable while the server database is offline — you can also email support@travelsphere.com.'
+            : (data?.message || 'Unable to send your message right now. Please email support@travelsphere.com directly.')
+        );
       }
-    } catch (err) {
-      setSubmitError(true);
-      setSubmitMessage(err?.response?.data?.message || 'Message could not be delivered right now because the messaging service is unavailable. Please email support@travelsphere.com directly.');
+    } catch {
+      const savedLocal = saveContactLocally(subjectLine);
+      if (savedLocal) resetFormFields();
+      setSubmitError(!savedLocal);
+      setSubmitMessage(
+        savedLocal
+          ? 'Saved in this browser and queued under Admin → Contact Messages. Live email delivery is unavailable while the server database is offline — you can also email support@travelsphere.com.'
+          : 'Message could not be delivered right now because the messaging service is unavailable. Please email support@travelsphere.com directly.'
+      );
     } finally {
       setSubmitting(false);
       setTimeout(() => {
         setSubmitted(false);
         setSubmitError(false);
         setSubmitMessage('');
-      }, 6000);
+      }, 7000);
     }
   };
 
@@ -452,10 +490,16 @@ const ContactSection = () => {
                     New York, NY 10001, United States
                   </p>
                 </div>
-                <button className="get-directions-btn">
+                <a
+                  href="https://www.google.com/maps/search/?api=1&query=New+York+NY+10001"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="get-directions-btn"
+                  style={{ textDecoration: 'none' }}
+                >
                   <Navigation size={16} />
                   <span>Get Directions</span>
-                </button>
+                </a>
               </div>
             </div>
 

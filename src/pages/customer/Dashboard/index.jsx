@@ -3010,7 +3010,16 @@ const CustomerDashboard = () => {
                   </div>
 
                   <div className="ts-table-filters">
-                    <button className="ts-filter-chip active">All Bookings ({liveBookings.length})</button>
+                    <button
+                      type="button"
+                      className="ts-filter-chip active"
+                      onClick={() => {
+                        setBookingFilter('all');
+                        setActiveTab('bookings');
+                      }}
+                    >
+                      All Bookings ({liveBookings.length})
+                    </button>
                   </div>
                 </div>
 
