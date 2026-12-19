@@ -563,6 +563,7 @@ export const dashboardService = {
 
   getAdminData: async () => {
     const syncData = dashboardService.getAdminDataSync();
+    if (!isServerAuthenticated()) return syncData;
     try {
       const response = await api.get('/users', { timeout: 3000 });
       if (response.data?.success && Array.isArray(response.data.users)) {

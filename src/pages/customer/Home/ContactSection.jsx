@@ -48,10 +48,13 @@ const ContactSection = () => {
     setFormData(prev => ({ ...prev, agreeTerms: !prev.agreeTerms }));
   };
 
+  const [submitError, setSubmitError] = useState(false);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
     setSubmitMessage('');
+    setSubmitError(false);
     try {
       const { data } = await api.post('/contact', {
         name: formData.fullName,
@@ -59,7 +62,7 @@ const ContactSection = () => {
         subject: formData.subject || `${formData.inquiryType || 'General'} Inquiry (${formData.phone || 'No phone'})`,
         message: formData.message
       });
-      if (data.success) {
+      if (data?.success) {
         setSubmitted(true);
         setSubmitMessage('Message sent successfully! Our travel team will contact you shortly.');
         setFormData({
@@ -71,17 +74,20 @@ const ContactSection = () => {
           message: '',
           agreeTerms: false
         });
+      } else {
+        setSubmitError(true);
+        setSubmitMessage(data?.message || 'Unable to send your message right now. Please email support@travelsphere.com directly.');
       }
-    } catch {
-      // Fallback optimistic display if offline/local
-      setSubmitted(true);
-      setSubmitMessage('Thank you! Your message has been received.');
+    } catch (err) {
+      setSubmitError(true);
+      setSubmitMessage(err?.response?.data?.message || 'Message could not be delivered right now because the messaging service is unavailable. Please email support@travelsphere.com directly.');
     } finally {
       setSubmitting(false);
       setTimeout(() => {
         setSubmitted(false);
+        setSubmitError(false);
         setSubmitMessage('');
-      }, 5000);
+      }, 6000);
     }
   };
 
@@ -114,7 +120,7 @@ const ContactSection = () => {
             <Mail size={14} />
             <span>GET IN TOUCH</span>
           </div>
-          <h2 className="contact-hero-title">We're Here to Help You Travel Better</h2>
+          <h1 className="contact-hero-title">We're Here to Help You Travel Better</h1>
           <p className="contact-hero-desc">
             Have questions about bookings, destinations, hotels, or tour packages? Our travel experts are always ready to assist you in crafting the perfect journey.
           </p>
@@ -149,7 +155,7 @@ const ContactSection = () => {
             </div>
             <h4 className="info-card-title">Phone Number</h4>
             <p className="info-card-text">
-              <span style={{ whiteSpace: 'nowrap' }}>+1 800 TRAVEL</span> / <span style={{ whiteSpace: 'nowrap' }}>+1 (212) 555-0199</span><br />
+              <span style={{ whiteSpace: 'nowrap' }}>+1 800 TRAVEL</span><br />
               <span style={{ whiteSpace: 'nowrap' }}>+91 9825388470</span> (International)
             </p>
           </div>
@@ -345,7 +351,19 @@ const ContactSection = () => {
               </div>
 
               {submitMessage && (
-                <div style={{ marginTop: '1rem', padding: '0.75rem 1rem', borderRadius: '8px', background: '#ecfdf5', color: '#065f46', fontSize: '0.875rem', fontWeight: 600 }}>
+                <div
+                  role={submitError ? 'alert' : 'status'}
+                  style={{
+                    marginTop: '1rem',
+                    padding: '0.75rem 1rem',
+                    borderRadius: '8px',
+                    background: submitError ? '#fef2f2' : '#ecfdf5',
+                    border: submitError ? '1px solid #fecaca' : '1px solid #a7f3d0',
+                    color: submitError ? '#991b1b' : '#065f46',
+                    fontSize: '0.875rem',
+                    fontWeight: 600
+                  }}
+                >
                   {submitMessage}
                 </div>
               )}

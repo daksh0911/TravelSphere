@@ -474,7 +474,7 @@ const AdminDashboard = () => {
           </div>
 
           <div className="admin-user-profile">
-            <CurrencySwitcher variant="dark" />
+            <CurrencySwitcher variant="light" />
             <div style={{ position: 'relative' }}>
               <button 
                 type="button" 

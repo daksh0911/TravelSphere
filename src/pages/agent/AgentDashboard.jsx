@@ -523,7 +523,7 @@ const AgentDashboard = () => {
           <Compass size={17} /> Custom Trip Plans ({tripPlans.length})
         </button>
         <button className={`tab-btn ${activeTab === 'payments' ? 'active' : ''}`} onClick={() => setActiveTab('payments')}>
-          <CreditCard size={17} /> Payments & Escrow (DFD 5.0)
+          <CreditCard size={17} /> Payments &amp; Escrow
         </button>
         <button className={`tab-btn ${activeTab === 'profile' ? 'active' : ''}`} onClick={() => setActiveTab('profile')}>
           <Building2 size={17} /> Agency & Agent Profile
@@ -648,7 +648,7 @@ const AgentDashboard = () => {
                       <MessageSquare size={18} className="shortcut-icon" />
                       <div>
                         <strong>Client Q&A</strong>
-                        <span>{pendingInquiriesCount} questions pending</span>
+                        <span>{pendingInquiriesCount} {pendingInquiriesCount === 1 ? 'question' : 'questions'} pending</span>
                       </div>
                       <ArrowRight size={16} className="shortcut-arrow" />
                     </button>

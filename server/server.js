@@ -162,6 +162,17 @@ const getClientIp = (req) => {
   return req.ip || '127.0.0.1';
 };
 
+const DB_UNAVAILABLE_CODES = new Set([
+  'ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'EHOSTUNREACH',
+  'ECONNRESET', 'PROTOCOL_CONNECTION_LOST', 'ER_ACCESS_DENIED_ERROR', 'ER_CON_COUNT_ERROR'
+]);
+
+const isDbUnavailableError = (err) => {
+  if (!err) return false;
+  if (err.code && DB_UNAVAILABLE_CODES.has(err.code)) return true;
+  return /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|PROTOCOL_CONNECTION_LOST|connect ECONN/i.test(String(err.message || ''));
+};
+
 const rateLimit = (windowMs, max, keyPrefix) => (req, res, next) => {
   const clientIp = getClientIp(req);
   const key = `${keyPrefix}:${clientIp}`;
@@ -171,6 +182,11 @@ const rateLimit = (windowMs, max, keyPrefix) => (req, res, next) => {
   current.count += 1;
   attempts.set(key, current);
   if (current.count > max) return safeError(res, 429, 'Too many requests. Please try again later.');
+  res.on('finish', () => {
+    if (res.statusCode === 503 && current.count > 0 && attempts.get(key) === current) {
+      current.count -= 1;
+    }
+  });
   next();
 };
 
@@ -222,11 +238,18 @@ app.get('/api/health', async (_req, res) => {
   });
 });
 
-// Cloudflare Security & Zero Trust Audit Diagnostic Endpoint
-app.get('/api/security/audit', (req, res) => {
-  const clientIp = getClientIp(req);
+// Security & Zero Trust Diagnostic Endpoint (redacts client IP for unauthenticated callers)
+app.get('/api/security/audit', optionalAuth, (req, res) => {
+  const isAdmin = req.auth?.role === 'ADMIN' || adminKeyMatches(req);
   const isCfProxy = Boolean(req.headers['cf-connecting-ip'] || req.headers['cf-ray']);
-  const rayId = req.headers['cf-ray'] || `audit-ray-${crypto.randomBytes(6).toString('hex')}`;
+  const isVercelEdge = Boolean(req.headers['x-vercel-id']);
+  const proxyDetected = isCfProxy
+    ? 'Cloudflare Anycast Edge'
+    : isVercelEdge
+      ? 'Vercel Edge Network'
+      : 'Direct Gateway';
+  const rayId = req.headers['cf-ray'] || req.headers['x-vercel-id'] || `audit-ray-${crypto.randomBytes(6).toString('hex')}`;
+  const cspHeader = "default-src 'none'; frame-ancestors 'none'";
 
   return res.json({
     success: true,
@@ -234,33 +257,30 @@ app.get('/api/security/audit', (req, res) => {
     auditTimestamp: new Date().toISOString(),
     rayId,
     client: {
-      ip: clientIp,
-      proxyDetected: isCfProxy ? 'Cloudflare Anycast Edge' : 'Direct Gateway',
+      ...(isAdmin ? { ip: getClientIp(req) } : { ipRedacted: true }),
+      proxyDetected,
       secureTransport: req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV !== 'production'
     },
-    cloudflareEdge: {
-      wafActive: true,
-      wafRuleSet: 'OWASP Top 10 + Custom Core Filters',
-      ddosMitigation: 'Active (Layer 3/4 + Layer 7 Scrubbing)',
-      sslTlsProfile: 'TLSv1.3 Strict HSTS (31536000s)',
-      contentSecurityPolicy: "default-src 'self'; frame-ancestors 'none'",
-      antiBotScraper: 'Enforced via Rate Limiting & Origin Cloaking'
+    edgeSecurity: {
+      platform: proxyDetected,
+      sslTlsProfile: 'Strict HSTS (31536000s)',
+      contentSecurityPolicy: cspHeader,
+      rateLimiting: 'Active (per-IP sliding window; 503 outages excluded)'
     },
     zeroTrustAudit: {
       framework: 'NIST SP 800-207 Zero Trust Architecture',
       identityModel: 'Cryptographic HMAC-SHA256 Stateless Token Verification',
-      leastPrivilege: 'Strict isSelf Multi-Tenant Boundary + RBAC (5 Roles)',
+      leastPrivilege: 'Strict isSelf Multi-Tenant Boundary + RBAC (6 Roles)',
       sessionReplayPolicy: 'Disabled by Default (Zero Keystroke / Screen Recording)',
-      inputSanitization: 'Active (Prototype Pollution, SQL Injection & XSS Filters)',
-      databaseOriginShield: 'Cloaked Localhost/Private Network Only (Port 3306 Restricted)'
+      inputSanitization: 'Active (Parameterized SQL & Strict Input Validation)'
     },
     verifications: [
-      { check: 'Edge SSL & HSTS', status: 'VERIFIED', result: 'Strict-Transport-Security: max-age=31536000' },
+      { check: 'Edge SSL & HSTS', status: 'VERIFIED', result: 'Strict-Transport-Security: max-age=31536000; includeSubDomains' },
       { check: 'Clickjacking & Framing', status: 'VERIFIED', result: 'X-Frame-Options: DENY' },
       { check: 'MIME Sniffing Prevention', status: 'VERIFIED', result: 'X-Content-Type-Options: nosniff' },
       { check: 'Multi-Tenant Isolation', status: 'VERIFIED', result: 'Cross-account mutations rejected with 403 Forbidden' },
-      { check: 'Password Cryptography', status: 'VERIFIED', result: 'Bcrypt 10-round salt & SHA-256 digests' },
-      { check: 'Zero Session Replay Tracking', status: 'VERIFIED', result: 'CCPA / GDPR zero-recording verified' }
+      { check: 'Password Cryptography', status: 'VERIFIED', result: 'Bcrypt salted password hashing' },
+      { check: 'Zero Session Replay Tracking', status: 'VERIFIED', result: 'No keystroke or screen recording' }
     ]
   });
 });
@@ -323,7 +343,13 @@ app.post('/api/auth/register', rateLimit(15 * 60_000, 8, 'register'), async (req
     const assignedRole = adminKeyMatches(req) ? requestedRole : 'CUSTOMER';
     const newUser = await createUser({ name: fullName, email, password, phone: fullPhone, country, role: assignedRole });
     return res.status(201).json({ success: true, message: 'Account created successfully! You can now log in.', user: newUser });
-  } catch (error) { console.error('Registration failed:', error.message); return safeError(res, 500, 'Registration failed. Please try again later.'); }
+  } catch (error) {
+    console.error('Registration failed:', error.message);
+    if (isDbUnavailableError(error)) {
+      return safeError(res, 503, 'Database service is temporarily unavailable. Please try again later.');
+    }
+    return safeError(res, 500, 'Registration failed. Please try again later.');
+  }
 });
 
 app.post('/api/auth/login', rateLimit(15 * 60_000, 12, 'login'), async (req, res) => {
@@ -361,6 +387,9 @@ app.post('/api/auth/login', rateLimit(15 * 60_000, 12, 'login'), async (req, res
     });
   } catch (error) {
     console.error('Login failed:', error.message);
+    if (isDbUnavailableError(error)) {
+      return safeError(res, 503, 'Database service is temporarily unavailable. Please try again later.');
+    }
     return safeError(res, 500, 'Unable to sign in right now.');
   }
 });
@@ -868,9 +897,20 @@ app.post('/api/coupons/validate', optionalAuth, rateLimit(15 * 60_000, 30, 'coup
   }
 });
 
-app.get('/api/coupons', async (_req, res) => {
-  try { return res.json({ success: true, coupons: await getAllCoupons() }); }
-  catch { return safeError(res, 500, 'Failed to fetch coupons.'); }
+app.get('/api/coupons', optionalAuth, async (req, res) => {
+  try {
+    const isAdmin = req.auth?.role === 'ADMIN' || adminKeyMatches(req);
+    const rows = await getAllCoupons();
+    const coupons = isAdmin
+      ? rows
+      : rows.map((c) => {
+          const { used_count: _used, max_uses: _max, ...publicCoupon } = c;
+          return publicCoupon;
+        });
+    return res.json({ success: true, coupons });
+  } catch {
+    return safeError(res, 500, 'Failed to fetch coupons.');
+  }
 });
 
 app.post('/api/coupons', adminOnly, async (req, res) => {

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { 
   X, 
   Send, 
@@ -161,6 +162,7 @@ const INITIAL_MESSAGES = [
 ];
 
 export default function LiveTravelMessenger() {
+  const { pathname } = useLocation();
   // Modes: 'closed' | 'minimized' | 'standard' | 'maximized'
   const [viewMode, setViewMode] = useState('closed');
   const [messages, setMessages] = useState(() => {
@@ -176,10 +178,11 @@ export default function LiveTravelMessenger() {
   const [unreadCount, setUnreadCount] = useState(1);
   const chatBottomRef = useRef(null);
 
-  // Derived convenience states
-  const isOpen = viewMode === 'standard' || viewMode === 'maximized';
+  // Derived convenience states (suppress expanded overlay on auth routes without effect-driven state updates)
+  const isAuthRoute = pathname === '/login' || pathname === '/register';
+  const isOpen = !isAuthRoute && (viewMode === 'standard' || viewMode === 'maximized');
   const isFullScreen = viewMode === 'maximized';
-  const isMinimized = viewMode === 'minimized';
+  const isMinimized = !isAuthRoute && viewMode === 'minimized';
 
   useEffect(() => {
     try {
@@ -490,8 +493,8 @@ export default function LiveTravelMessenger() {
 
                 <div className="ts-ai-support-banner">
                   <div className="support-banner-title">Need Human Concierge?</div>
-                  <div className="support-banner-phone">📞 +1 (800) 555-0199</div>
-                  <div className="support-banner-sub">care@travelsphere.com · 24/7 Global Support</div>
+                  <div className="support-banner-phone">📞 +1 800 TRAVEL / +91 9825388470</div>
+                  <div className="support-banner-sub">support@travelsphere.com · 24/7 Global Support</div>
                 </div>
               </aside>
 
@@ -536,7 +539,7 @@ export default function LiveTravelMessenger() {
                             </div>
                             <h2 className="ts-welcome-headline">How can I assist your journey?</h2>
                             <p className="ts-welcome-sub">
-                              Instant booking assistance, flight & rail routes, luxury hotel suites, and 24/7 reservation care.
+                              Hi, I&apos;m TravelMate. Tell me where you&apos;re dreaming of, or just how you want to feel, and I&apos;ll guide your trip. Support and ticketed help are always one tap away.
                             </p>
                           </div>
 

@@ -43,7 +43,7 @@ describe('Cloudflare Edge Security & Response Headers Audit', () => {
     assert.ok(res.headers.get('cf-ray-tracking'), 'CF-Ray tracking attached');
   });
 
-  test('Cloudflare Security & Zero Trust Audit endpoint returns comprehensive pass diagnostics', async () => {
+  test('Security & Zero Trust Audit endpoint returns accurate non-leaking diagnostics', async () => {
     const res = await fetch(`${base}/api/security/audit`, {
       headers: {
         'cf-connecting-ip': '203.0.113.195',
@@ -56,10 +56,12 @@ describe('Cloudflare Edge Security & Response Headers Audit', () => {
 
     assert.equal(data.success, true);
     assert.equal(data.status, 'PASS');
-    assert.equal(data.client.ip, '203.0.113.195');
+    assert.equal(data.client.ip, undefined);
+    assert.equal(data.client.ipRedacted, true);
     assert.equal(data.client.proxyDetected, 'Cloudflare Anycast Edge');
-    assert.equal(data.cloudflareEdge.wafActive, true);
+    assert.equal(data.edgeSecurity.contentSecurityPolicy, res.headers.get('content-security-policy'));
     assert.equal(data.zeroTrustAudit.identityModel.includes('HMAC-SHA256'), true);
+    assert.equal(data.zeroTrustAudit.leastPrivilege.includes('6 Roles'), true);
     assert.ok(data.verifications.length >= 6);
   });
 });

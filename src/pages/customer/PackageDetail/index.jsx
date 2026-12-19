@@ -126,7 +126,8 @@ export default function PackageDetailPage() {
       if (fallback && isMounted) {
         setPkg(fallback);
       } else if (isMounted) {
-        setErrorMsg('Package details could not be retrieved.');
+        setPkg(null);
+        setErrorMsg('We could not find a travel package matching this ID.');
       }
       if (isMounted) setLoading(false);
     };
@@ -242,9 +243,9 @@ export default function PackageDetailPage() {
     return (
       <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '2rem' }}>
         <div>
-          <h2>Package Information Temporarily Unavailable</h2>
+          <h1>Package not found</h1>
           <p style={{ color: '#64748b', margin: '1rem 0' }}>{errorMsg}</p>
-          <Link to="/packages" className="btn-book-pkg" style={{ display: 'inline-flex', width: 'auto', padding: '0.6rem 1.5rem' }}>
+          <Link to="/packages" className="btn-book-pkg" style={{ display: 'inline-flex', width: 'auto', padding: '0.6rem 1.5rem', textDecoration: 'none' }}>
             Back to All Packages
           </Link>
         </div>

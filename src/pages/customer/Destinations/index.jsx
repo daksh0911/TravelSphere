@@ -30,14 +30,19 @@ export default function DestinationsPage() {
   const [viewMode, setViewMode] = useState('grid');
   const [saved, setSaved] = useState(() => { try { return JSON.parse(localStorage.getItem('ts_saved_destinations') || '[]'); } catch { return []; } });
   
-  // Keep query in sync with URL searchParams
+  // Keep query and region in sync with URL searchParams on client-side navigation
   useEffect(() => {
     const q = searchParams.get('q') || searchParams.get('search') || '';
     if (q !== query) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setQuery(q);
     }
-  }, [searchParams, query]);
+    const reqRegion = searchParams.get('region');
+    const nextRegion = REGIONS.includes(reqRegion) ? reqRegion : 'All regions';
+    if (nextRegion !== region) {
+      setRegion(nextRegion);
+    }
+  }, [searchParams, query, region]);
 
   const handleQueryChange = (val) => {
     setQuery(val);
@@ -51,10 +56,27 @@ export default function DestinationsPage() {
     setSearchParams(newParams, { replace: true });
   };
 
+  const handleRegionChange = (nextRegion) => {
+    setRegion(nextRegion);
+    setCountry('All countries');
+    const newParams = new URLSearchParams(searchParams);
+    if (nextRegion && nextRegion !== 'All regions') {
+      newParams.set('region', nextRegion);
+    } else {
+      newParams.delete('region');
+    }
+    setSearchParams(newParams, { replace: true });
+  };
+
   const clearSearch = () => {
-    handleQueryChange('');
+    setQuery('');
     setRegion('All regions');
     setCountry('All countries');
+    const newParams = new URLSearchParams(searchParams);
+    newParams.delete('q');
+    newParams.delete('search');
+    newParams.delete('region');
+    setSearchParams(newParams, { replace: true });
   };
   
   const filtered = useMemo(() => {
@@ -177,7 +199,7 @@ export default function DestinationsPage() {
         
         <div className="region-tabs">
           {REGIONS.map(item => (
-            <button key={item} className={region === item ? 'active' : ''} onClick={() => { setRegion(item); setCountry('All countries'); }}>{item}</button>
+            <button key={item} className={region === item ? 'active' : ''} onClick={() => handleRegionChange(item)}>{item}</button>
           ))}
         </div>
         <div className="region-tabs country-tabs">

@@ -21,7 +21,7 @@
   background: radial-gradient(circle at top, #f6faf7 0%, var(--agent-canvas) 100%);
   color: var(--color-text-dark, #1f2937);
   font-family: var(--font-family-base, 'Plus Jakarta Sans', system-ui, sans-serif);
-  padding-bottom: 4rem;
+  padding-bottom: 5.5rem;
 }
 
 /* 1. TOP HEADER: Deep Emerald Forest Gradient with Mint/Gold Accents */

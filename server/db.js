@@ -116,7 +116,15 @@ export const CANONICAL_FALLBACK_PACKAGES = [
   { package_id: 5, id: 5, title: 'Kyoto Culture & Sakura Blossom Tour', category: 'Culture & Heritage', location: 'Kyoto, Japan', destination: 'Kyoto, Japan', description: 'Historic UNESCO temples, blooming sakura gardens, tea ceremonies, and bamboo groves.', days: 7, nights: 6, price: 955.00, rating: 4.9, image_url: '/package-images/5-kyoto.webp', is_active: 1 },
   { package_id: 6, id: 6, title: 'Dubai Desert & Skyline Escape', category: 'Luxury & Wellness', location: 'Dubai, UAE', destination: 'Dubai, UAE', description: 'Futuristic architectural wonders, private desert resort, and Marina dinner yacht cruises.', days: 4, nights: 3, price: 450.00, rating: 4.9, image_url: '/package-images/6-dubai.webp', is_active: 1 },
   { package_id: 7, id: 7, title: 'Paris VIP Art & Seine Gastronomy', category: 'International Getaways', location: 'Paris, France', destination: 'Paris, France', description: 'Louvre VIP entry, Montmartre walks, Versailles tour, and champagne Seine river cruise.', days: 5, nights: 4, price: 1650.00, rating: 4.8, image_url: '/package-images/7-paris.webp', is_active: 1 },
-  { package_id: 8, id: 8, title: 'Rajasthan Royal Palaces & Desert Safari', category: 'Culture & Heritage', location: 'Jaipur & Udaipur, India', destination: 'Jaipur & Udaipur, India', description: 'Heritage palace stays, Amber Fort guided tour, and Lake Pichola sunset boat cruise.', days: 6, nights: 5, price: 1280.00, rating: 4.8, image_url: '/package-images/8-rajasthan.webp', is_active: 1 }
+  { package_id: 8, id: 8, title: 'Rajasthan Royal Palaces & Desert Safari', category: 'Culture & Heritage', location: 'Jaipur & Udaipur, India', destination: 'Jaipur & Udaipur, India', description: 'Heritage palace stays, Amber Fort guided tour, and Lake Pichola sunset boat cruise.', days: 6, nights: 5, price: 1280.00, rating: 4.8, image_url: '/package-images/8-rajasthan.webp', is_active: 1 },
+  { package_id: 10, id: 10, title: 'Bangkok Temple & Riverside Escape', category: 'Culture', location: 'Bangkok, Thailand', destination: 'Bangkok, Thailand', description: 'Grand Palace and Wat Pho tour, Chao Phraya river cruise, and riverside hotel stay.', days: 4, nights: 3, price: 490.00, rating: 4.8, image_url: '/package-images/9-bangkok.webp', is_active: 1 },
+  { package_id: 11, id: 11, title: 'Amsterdam Historic Canals & Keukenhof', category: 'Culture', location: 'Amsterdam, Netherlands', destination: 'Amsterdam, Netherlands', description: 'Canal-side boutique hotel, Van Gogh Museum skip-the-line, and Keukenhof tulip entry.', days: 5, nights: 4, price: 1550.00, rating: 4.7, image_url: '/package-images/10-amsterdam.webp', is_active: 1 },
+  { package_id: 12, id: 12, title: 'Rome Antiquity & Trattoria Trails', category: 'Culture', location: 'Rome, Italy', destination: 'Rome, Italy', description: 'Historic-centre stay, Colosseum guided visit, and neighbourhood food walk.', days: 5, nights: 4, price: 1180.00, rating: 4.8, image_url: '/package-images/11-rome.webp', is_active: 1 },
+  { package_id: 13, id: 13, title: 'Cairo Pyramids & Nile Evenings', category: 'Culture', location: 'Cairo, Egypt', destination: 'Cairo, Egypt', description: 'Nile-side hotel, Giza pyramid visit, and Old Cairo guide.', days: 5, nights: 4, price: 780.00, rating: 4.7, image_url: '/package-images/12-cairo.webp', is_active: 1 },
+  { package_id: 14, id: 14, title: 'Sydney Harbour & Coastal Walks', category: 'Adventure', location: 'Sydney, Australia', destination: 'Sydney, Australia', description: 'Harbour-side stay, Bondi to Coogee walk, and Blue Mountains day trip.', days: 6, nights: 5, price: 1490.00, rating: 4.8, image_url: '/package-images/13-sydney.webp', is_active: 1 },
+  { package_id: 15, id: 15, title: 'Cape Town Mountain & Winelands', category: 'Adventure', location: 'Cape Town, South Africa', destination: 'Cape Town, South Africa', description: 'City boutique hotel, Table Mountain visit, and Stellenbosch wine route.', days: 6, nights: 5, price: 1320.00, rating: 4.8, image_url: '/package-images/14-capetown.webp', is_active: 1 },
+  { package_id: 16, id: 16, title: 'New York Neighbourhoods & Museums', category: 'Culture', location: 'New York, United States', destination: 'New York, United States', description: 'Manhattan hotel, Museum Mile pass, and Brooklyn waterfront walk.', days: 5, nights: 4, price: 1690.00, rating: 4.7, image_url: '/package-images/15-new-york.webp', is_active: 1 },
+  { package_id: 17, id: 17, title: 'Banff Lakes & Rocky Mountain Roads', category: 'Adventure', location: 'Banff, Canada', destination: 'Banff, Canada', description: 'Mountain lodge, Lake Louise visit, and scenic parkway drive.', days: 7, nights: 6, price: 1890.00, rating: 4.9, image_url: '/package-images/16-banff.webp', is_active: 1 }
 ];
 
 export const CANONICAL_FALLBACK_GUIDES = [
@@ -146,11 +154,11 @@ const CANONICAL_FALLBACK_HOTELS = [
 ];
 
 const CANONICAL_FALLBACK_VEHICLES = [
-  { vehicle_id: 1, type: 'flight', model: 'Air France AF-104 Transatlantic Jet', capacity: 280, price_per_day: 420.00, image_url: '/destination-images/paris.webp', is_active: 1 },
-  { vehicle_id: 2, type: 'train', model: 'JR Central Nozomi Shinkansen', capacity: 350, price_per_day: 148.00, image_url: '/destination-images/kyoto.webp', is_active: 1 },
-  { vehicle_id: 3, type: 'bus', model: 'Alpine Panorama Luxury Coach', capacity: 45, price_per_day: 68.00, image_url: '/destination-images/swiss-alps.webp', is_active: 1 },
-  { vehicle_id: 4, type: 'car', model: 'Mercedes-Benz E-Class Executive Sedan', capacity: 4, price_per_day: 120.00, image_url: '/vehicle-images/mercedes-e-class.webp', is_active: 1 },
-  { vehicle_id: 5, type: 'car', model: 'Range Rover Sport Luxury SUV', capacity: 7, price_per_day: 185.00, image_url: '/vehicle-images/bmw-5-series.webp', is_active: 1 }
+  { vehicle_id: 1, type: 'car', model: 'Mercedes-Benz E-Class', capacity: 4, price_per_day: 120.00, image_url: '/vehicle-images/mercedes-e-class.webp', is_active: 1 },
+  { vehicle_id: 6, type: 'car', model: 'Range Rover Velar', capacity: 5, price_per_day: 185.00, image_url: '/vehicle-images/range-rover-velar.webp', is_active: 1 },
+  { vehicle_id: 101, type: 'flight', model: 'Air France AF-104 Transatlantic Jet', capacity: 280, price_per_day: 420.00, image_url: '/destination-images/paris.webp', is_active: 1 },
+  { vehicle_id: 102, type: 'train', model: 'JR Central Nozomi Shinkansen', capacity: 350, price_per_day: 148.00, image_url: '/destination-images/kyoto.webp', is_active: 1 },
+  { vehicle_id: 103, type: 'bus', model: 'Alpine Panorama Luxury Coach', capacity: 45, price_per_day: 68.00, image_url: '/destination-images/swiss-alps.webp', is_active: 1 }
 ];
 
 const CANONICAL_FALLBACK_FAQS = [

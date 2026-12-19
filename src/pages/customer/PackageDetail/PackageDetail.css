@@ -324,12 +324,17 @@
   font-size: 1.85rem;
   font-weight: 800;
   color: #1e293b;
+  white-space: nowrap;
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
 }
 
 .pkg-sticky-price small {
   font-size: 0.85rem;
   color: #64748b;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .pkg-booking-field {

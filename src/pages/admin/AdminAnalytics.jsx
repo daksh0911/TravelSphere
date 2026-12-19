@@ -51,7 +51,7 @@ export default function AdminAnalytics({
         </div>
         <div style={{ width: '100%', height: 280 }}>
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={convertedMonthlyData} margin={{ top: 10, right: 20, left: -10, bottom: 0 }}>
+            <AreaChart data={convertedMonthlyData} margin={{ top: 10, right: 20, left: 12, bottom: 0 }}>
               <defs>
                 <linearGradient id="copperGradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#a3704c" stopOpacity={0.45}/>
@@ -64,7 +64,7 @@ export default function AdminAnalytics({
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
               <XAxis dataKey="month" stroke="#94a3b8" fontSize={12} tickLine={false} />
-              <YAxis stroke="#94a3b8" fontSize={12} tickLine={false} tickFormatter={(value) => formatCurrencyPrice(value, currency)} />
+              <YAxis width={82} stroke="#94a3b8" fontSize={12} tickLine={false} tickFormatter={(value) => formatCurrencyPrice(value, currency)} />
               <Tooltip
                 contentStyle={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 8px 24px rgba(0,0,0,0.08)' }}
                 formatter={(value, name, item) => [name === revenueLabel ? formatPrice(item?.payload?.revenueUsd ?? 0) : value, name]}

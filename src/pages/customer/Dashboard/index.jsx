@@ -3293,9 +3293,9 @@ const CustomerDashboard = () => {
               <div className="ts-panel-header" style={{ flexWrap: 'wrap', gap: '1rem' }}>
                 <div>
                   <div className="ts-section-tag">RESERVATION DIRECTORY</div>
-                  <div className="ts-section-title">
+                  <h2 className="ts-section-title">
                     {bookingFilter === 'flight' ? 'Flight Bookings' : bookingFilter === 'train' ? 'Train Bookings' : bookingFilter === 'bus' ? 'Bus Bookings' : bookingFilter === 'car' ? 'Car Rental Bookings' : bookingFilter === 'guide' ? 'Tour Guide Bookings' : bookingFilter === 'package' ? 'Tour Package Bookings' : 'All Travel Bookings'} ({displayedBookings.length})
-                  </div>
+                  </h2>
                 </div>
 
                 <div className="ts-booking-quick-actions">
@@ -4489,7 +4489,7 @@ const CustomerDashboard = () => {
               <div className="ts-panel-header">
                 <div>
                   <div className="ts-section-tag">DREAM ESCAPES</div>
-                  <div className="ts-section-title">Saved Wishlist ({liveWishlist.length})</div>
+                  <h2 className="ts-section-title">Saved Wishlist ({liveWishlist.length})</h2>
                 </div>
                 <button onClick={() => setActiveTab('explore')} className="ts-btn-outline">
                   Browse Packages

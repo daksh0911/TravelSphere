@@ -513,62 +513,74 @@ export const PACKAGE_CATALOG = {
   }
 };
 
+const EXTENDED_PACKAGES_META = {
+  10: { title: 'Bangkok Temple & Riverside Escape', location: 'Bangkok, Thailand', destination: 'Bangkok, Thailand', category: 'Culture', days: 4, nights: 3, price: 490, rating: 4.8, imageUrl: '/package-images/9-bangkok.webp', hotelImg: '/hotel-images/bangkok-stay.webp', hotelName: 'Anantara Siam Bangkok Hotel', destImg: '/destination-images/bangkok.webp', inclusions: ['Grand Palace and Wat Pho tour', 'Chao Phraya river cruise', 'Riverside hotel stay'] },
+  11: { title: 'Amsterdam Historic Canals & Keukenhof', location: 'Amsterdam, Netherlands', destination: 'Amsterdam, Netherlands', category: 'Culture', days: 5, nights: 4, price: 1550, rating: 4.7, imageUrl: '/package-images/10-amsterdam.webp', hotelImg: '/hotel-images/amsterdam-stay.webp', hotelName: 'Conservatorium Hotel Amsterdam', destImg: '/destination-images/amsterdam.webp', inclusions: ['Canal-side boutique hotel', 'Van Gogh Museum skip-the-line', 'Keukenhof tulip entry'] },
+  12: { title: 'Rome Antiquity & Trattoria Trails', location: 'Rome, Italy', destination: 'Rome, Italy', category: 'Culture', days: 5, nights: 4, price: 1180, rating: 4.8, imageUrl: '/package-images/11-rome.webp', hotelImg: '/hotel-images/rome-stay.webp', hotelName: 'Hotel de Russie, Rome', destImg: '/destination-images/rome.webp', inclusions: ['Historic-centre stay', 'Colosseum guided visit', 'Neighbourhood food walk'] },
+  13: { title: 'Cairo Pyramids & Nile Evenings', location: 'Cairo, Egypt', destination: 'Cairo, Egypt', category: 'Culture', days: 5, nights: 4, price: 780, rating: 4.7, imageUrl: '/package-images/12-cairo.webp', hotelImg: '/hotel-images/cairo-stay.webp', hotelName: 'Four Seasons Hotel Cairo at Nile Plaza', destImg: '/destination-images/cairo.webp', inclusions: ['Nile-side hotel', 'Giza pyramid visit', 'Old Cairo guide'] },
+  14: { title: 'Sydney Harbour & Coastal Walks', location: 'Sydney, Australia', destination: 'Sydney, Australia', category: 'Adventure', days: 6, nights: 5, price: 1490, rating: 4.8, imageUrl: '/package-images/13-sydney.webp', hotelImg: '/hotel-images/sydney-stay.webp', hotelName: 'Park Hyatt Sydney', destImg: '/destination-images/sydney.webp', inclusions: ['Harbour-side stay', 'Bondi to Coogee walk', 'Blue Mountains day trip'] },
+  15: { title: 'Cape Town Mountain & Winelands', location: 'Cape Town, South Africa', destination: 'Cape Town, South Africa', category: 'Adventure', days: 6, nights: 5, price: 1320, rating: 4.8, imageUrl: '/package-images/14-capetown.webp', hotelImg: '/hotel-images/capetown-stay.webp', hotelName: 'One&Only Cape Town', destImg: '/destination-images/capetown.webp', inclusions: ['City boutique hotel', 'Table Mountain visit', 'Stellenbosch wine route'] },
+  16: { title: 'New York Neighbourhoods & Museums', location: 'New York, United States', destination: 'New York, United States', category: 'Culture', days: 5, nights: 4, price: 1690, rating: 4.7, imageUrl: '/package-images/15-new-york.webp', hotelImg: '/hotel-images/new-york-stay.webp', hotelName: 'The Greenwich Hotel, New York', destImg: '/destination-images/new-york.webp', inclusions: ['Manhattan hotel', 'Museum Mile pass', 'Brooklyn waterfront walk'] },
+  17: { title: 'Banff Lakes & Rocky Mountain Roads', location: 'Banff, Canada', destination: 'Banff, Canada', category: 'Adventure', days: 7, nights: 6, price: 1890, rating: 4.9, imageUrl: '/package-images/16-banff.webp', hotelImg: '/hotel-images/banff-stay.webp', hotelName: 'Fairmont Banff Springs', destImg: '/destination-images/banff.webp', inclusions: ['Mountain lodge', 'Lake Louise visit', 'Scenic parkway drive'] }
+};
+
 /**
- * Lookup helper returning full package details by numeric or string ID
+ * Lookup helper returning full package details by numeric or string ID.
+ * Returns null for unknown IDs so PackageDetail renders a genuine 404 state.
  */
 export function getPackageDetailById(id) {
   const numId = Number(id);
+  if (!Number.isInteger(numId) || numId <= 0) return null;
   if (PACKAGE_CATALOG[numId]) return PACKAGE_CATALOG[numId];
-  
-  // Dynamic fallback for any other package ID
+
+  const meta = EXTENDED_PACKAGES_META[numId];
+  if (!meta) return null;
+
   return {
     id: numId,
-    title: `TravelSphere Curated Journey #${numId}`,
-    location: 'Global Curated Destination',
-    destination: 'Global Destination',
-    category: 'Curated Tour',
-    days: 6,
-    nights: 5,
-    price: 1150,
-    rating: 4.8,
-    description: 'Experience thoughtful travel curated with verified luxury stays, accredited local guides, and seamless private transfers.',
-    imageUrl: '/destination-images/santorini.webp',
-    images: ['/destination-images/santorini.webp', '/destination-images/kyoto.webp'],
+    title: meta.title,
+    location: meta.location,
+    destination: meta.destination,
+    category: meta.category,
+    days: meta.days,
+    nights: meta.nights,
+    price: meta.price,
+    rating: meta.rating,
+    description: `Explore ${meta.destination} with curated stays at ${meta.hotelName}, accredited local leadership, and private transfers.`,
+    imageUrl: meta.imageUrl,
+    images: [meta.imageUrl, meta.destImg],
     hotel: {
-      name: 'TravelSphere Preferred Boutique Retreat',
-      details: 'Hand-picked luxury retreat with panoramic views, personalized guest concierge, and fine culinary dining.',
-      address: 'Central Scenic Avenue, Historic Quarter',
-      rating: 4.85,
-      amenities: ['Breakfast Included', 'High-Speed Wi-Fi', 'Concierge Service', 'Private Balcony', 'Spa Access'],
-      imageUrl: '/hotel-images/canaves-oia.webp'
+      name: meta.hotelName,
+      details: 'Hand-picked partner property with concierge service and verified guest standards.',
+      address: meta.destination,
+      rating: meta.rating,
+      amenities: ['Breakfast Included', 'High-Speed Wi-Fi', 'Concierge Service', 'Airport Transfer'],
+      imageUrl: meta.hotelImg
     },
     guide: {
       name: 'Certified Local Specialist',
-      bio: 'Accredited local cultural specialist with over a decade of storytelling and private tour leadership.',
+      bio: `Accredited ${meta.destination} cultural specialist with deep local insight.`,
       languages: ['English', 'Local Language'],
       rating: 4.9,
       photoUrl: '/guide-avatar.svg'
     },
     transportation: {
-      type: 'Private Air-Conditioned Executive Chauffeur',
+      type: 'Private Air-Conditioned Chauffeur',
       model: 'Executive Sedan / Luxury SUV',
       capacity: 'Up to 4 travelers',
-      details: 'All airport transfers and excursion chauffeuring included.',
+      details: 'All airport transfers and planned excursion chauffeuring included.',
       imageUrl: '/vehicle-images/mercedes-e-class.webp'
     },
     itinerary: [
-      { day: 1, title: 'Arrival & Welcome Reception', desc: 'Meet your private chauffeur at the airport, transfer to your hotel, and enjoy a curated welcome dinner.' },
-      { day: 2, title: 'Historic Highlights & Heritage Tour', desc: 'Guided morning walking tour through iconic historic landmarks followed by lunch at an authentic local eatery.' },
-      { day: 3, title: 'Scenic Excursions & Nature Exploration', desc: 'Explore breathtaking viewpoints and local artisan markets with your dedicated cultural guide.' },
-      { day: 4, title: 'Leisure & Culinary Experiences', desc: 'Enjoy a leisurely morning, optional spa relaxation, and a private evening food and wine tasting.' },
-      { day: 5, title: 'Cultural Immersion & Hidden Gems', desc: 'Discover quiet neighborhood alleys, local craft workshops, and panoramic sunset viewpoints.' },
-      { day: 6, title: 'Farewell Breakfast & Chauffeur Transfer', desc: 'Enjoy breakfast at your hotel, finish packing, and take a private chauffeur transfer to the airport.' }
+      { day: 1, title: `Arrival in ${meta.destination}`, desc: `Meet your private chauffeur at the airport and check in to ${meta.hotelName}.` },
+      { day: 2, title: 'Signature Highlights Tour', desc: meta.inclusions[0] },
+      { day: 3, title: 'Guided Local Experiences', desc: meta.inclusions[1] || 'Explore local sights and dining with your guide.' },
+      { day: 4, title: 'Leisure & Cultural Immersion', desc: meta.inclusions[2] || 'Enjoy curated free time and neighbourhood discovery.' },
+      ...(meta.days >= 5 ? [{ day: meta.days, title: 'Farewell & Departure Transfer', desc: 'Breakfast at your hotel followed by private airport transfer.' }] : [])
     ],
     includedServices: [
-      '5 nights luxury hotel accommodation',
-      'Daily gourmet breakfast',
-      'Private air-conditioned airport and excursion transfers',
-      'Dedicated certified English-speaking tour guide',
+      `${meta.nights} nights accommodation at ${meta.hotelName}`,
+      ...meta.inclusions,
       '24/7 TravelSphere customer support guarantee'
     ],
     excludedServices: [
