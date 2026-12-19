@@ -1,4 +1,5 @@
 import { useState, useTransition } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import confetti from 'canvas-confetti';
 import {
   Calendar,
@@ -128,18 +129,31 @@ export default function ItineraryPlanner() {
   usePageTitle('AI Trip Planner & Studio | TravelSphere');
   const { formatPrice } = useCurrency();
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
+  const initialDestParam = searchParams.get('destination');
+  const matchedDest = DESTINATIONS.find(
+    d => d.id === initialDestParam || d.name.toLowerCase() === String(initialDestParam || '').toLowerCase()
+  );
+  const initialDestId = matchedDest?.id || 'kyoto';
+  const initialDays = Math.min(14, Math.max(2, Number(searchParams.get('days')) || 5));
+  const rawBudget = searchParams.get('budget');
+  const initialBudget = ['budget', 'moderate', 'luxury'].includes(rawBudget) ? rawBudget : 'moderate';
+  const rawVibe = searchParams.get('vibe');
+  const initialVibe = VIBE_OPTIONS.some(v => v.id === rawVibe) ? rawVibe : 'Culture & Heritage';
+  const initialTravelers = Math.min(12, Math.max(1, Number(searchParams.get('travelers')) || 2));
+
   // Wizard state
-  const [selectedDestId, setSelectedDestId] = useState('kyoto');
+  const [selectedDestId, setSelectedDestId] = useState(initialDestId);
   const [originCity, setOriginCity] = useState('New York, JFK');
-  const [durationDays, setDurationDays] = useState(5);
-  const [vibe, setVibe] = useState('Culture & Heritage');
-  const [budgetTier, setBudgetTier] = useState('moderate');
-  const [travelers, setTravelers] = useState(2);
+  const [durationDays, setDurationDays] = useState(initialDays);
+  const [vibe, setVibe] = useState(initialVibe);
+  const [budgetTier, setBudgetTier] = useState(initialBudget);
+  const [travelers, setTravelers] = useState(initialTravelers);
 
   // Group split state
-  const [splitCount, setSplitCount] = useState(2);
+  const [splitCount, setSplitCount] = useState(initialTravelers);
   const [copiedLink, setCopiedLink] = useState(false);
   const [savedSuccessMsg, setSavedSuccessMsg] = useState('');
 
@@ -149,14 +163,15 @@ export default function ItineraryPlanner() {
 
   // Generated Result state
   const [itinerary, setItinerary] = useState(() => {
+    const destObj = DESTINATIONS.find(d => d.id === initialDestId) || { name: 'Kyoto', country: 'Japan' };
     return generateItinerary({
-      destinationId: 'kyoto',
-      destinationName: 'Kyoto, Japan',
+      destinationId: initialDestId,
+      destinationName: destObj.country ? `${destObj.name}, ${destObj.country}` : destObj.name,
       origin: 'New York, JFK',
-      durationDays: 5,
-      vibe: 'Culture & Heritage',
-      budgetTier: 'moderate',
-      travelers: 2
+      durationDays: initialDays,
+      vibe: initialVibe,
+      budgetTier: initialBudget,
+      travelers: initialTravelers
     });
   });
 

@@ -65,10 +65,10 @@ const FAQ_CHIPS = [
 ];
 
 const SUGGESTED_QUESTIONS = [
+  'Plan a 5-day honeymoon',
   'How do I book flights or trains?',
   'Where can I find my booking status?',
   'How to reserve a car rental?',
-  'Can I cancel and get a 100% refund?',
   'What payment methods are supported?'
 ];
 
@@ -135,7 +135,12 @@ function getTravelMateReply(userText) {
 
   // 8. How to contact customer support
   if (t.includes('support') || t.includes('contact') || t.includes('help') || t.includes('agent') || t.includes('human') || t.includes('phone') || t.includes('email')) {
-    return "How to contact Customer Support:\n1. Visit the 'Support' or 'Contact' page from the top menu.\n2. Submit an instant support ticket or general inquiry form.\n3. Emergency Hotline: +1 (800) 555-0199 (Available 24/7).\n4. Email Support: care@travelsphere.com.\nOur global concierge team responds within 15 minutes!";
+    return "How to contact Customer Support:\n1. Visit the 'Support' or 'Contact' page from the menu.\n2. Submit a support ticket (tracked with a ticket number) or general inquiry form.\n3. Urgent travel line: +1 800 TRAVEL / +91 9825388470.\n4. Email Support: support@travelsphere.com (general: hello@travelsphere.com).";
+  }
+
+  // Honeymoon / AI itinerary planning
+  if (t.includes('honeymoon') || t.includes('plan a') || t.includes('itinerary')) {
+    return "✨ Planning a custom trip or honeymoon:\n1. Open the AI Trip Planner (from the homepage 'Ask AI' tab or top menu 'More' → 'AI Trip Planner').\n2. Choose your destination (e.g., Maldives, Santorini, Kyoto, Swiss Alps), trip length, vibe (like 'Romance & Couples Retreat'), and budget tier.\n3. Generate a day-by-day itinerary with matched hotels and estimated costs, download it as PDF, or save it to your dashboard!";
   }
 
   // General greeting / fallback
@@ -150,7 +155,7 @@ const INITIAL_MESSAGES = [
   {
     id: 'm1',
     sender: 'assistant',
-    text: "Hello! I am TravelMate AI, your 24/7 intelligent travel companion. How can I assist your explorations, flight/train/bus/car bookings, or account reservations today?",
+    text: "Hi, I'm TravelMate. Tell me where you're dreaming of, or just how you want to feel, and I'll guide your trip. Support and ticketed help are always one tap away.",
     time: 'Just now'
   }
 ];

@@ -37,10 +37,65 @@
   margin-bottom: 1.5rem;
 }
 
+.newsletter-form-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-bottom: 0.75rem;
+}
+
 .newsletter-form {
   display: flex;
   gap: 0.5rem;
-  margin-bottom: 0.75rem;
+}
+
+.newsletter-consent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  color: var(--color-text-light);
+  cursor: pointer;
+}
+
+.newsletter-consent input[type="checkbox"] {
+  accent-color: var(--color-primary);
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.footer-payments-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.footer-payments-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.footer-payment-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.footer-payment-pills span {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--color-text-dark);
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
 }
 
 .newsletter-form input {

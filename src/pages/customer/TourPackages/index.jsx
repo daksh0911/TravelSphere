@@ -52,8 +52,12 @@ export default function TourPackagesPage() {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const destinationParam = searchParams.get('destination');
-  const [query, setQuery] = useState(() => DESTINATIONS_BY_ID[destinationParam]?.name || localStorage.getItem('ts_destination_interest') || '');
-  const [category, setCategory] = useState('All packages');
+  const queryParam = searchParams.get('q') || searchParams.get('search') || '';
+  const categoryParam = searchParams.get('category');
+  const maxPriceParam = Number(searchParams.get('maxPrice')) || 0;
+  const guestsParam = Number(searchParams.get('guests')) || 0;
+  const [query, setQuery] = useState(() => queryParam || DESTINATIONS_BY_ID[destinationParam]?.name || localStorage.getItem('ts_destination_interest') || '');
+  const [category, setCategory] = useState(() => CATEGORIES.includes(categoryParam) ? categoryParam : 'All packages');
   const [sort, setSort] = useState('recommended');
   const [viewMode, setViewMode] = useState('grid');
   const [compare, setCompare] = useState([]);
@@ -118,7 +122,7 @@ export default function TourPackagesPage() {
 
     setCheckInDate(startStr);
     setCheckOutDate(endStr);
-    setTravelersCount(2);
+    setTravelersCount(guestsParam > 0 ? guestsParam : 2);
     setBooking(pkg);
   };
 
@@ -133,9 +137,13 @@ export default function TourPackagesPage() {
   };
 
   const results = useMemo(() => {
-    const filtered = packages.filter(pkg => (category === 'All packages' || pkg.category === category) && `${pkg.title} ${pkg.location}`.toLowerCase().includes(query.toLowerCase()));
+    const filtered = packages.filter(pkg =>
+      (category === 'All packages' || pkg.category === category) &&
+      (!maxPriceParam || Number(pkg.price) <= maxPriceParam) &&
+      `${pkg.title} ${pkg.location}`.toLowerCase().includes(query.toLowerCase())
+    );
     return [...filtered].sort((a, b) => sort === 'price' ? a.price - b.price : sort === 'rating' ? b.rating - a.rating : 0);
-  }, [packages, query, category, sort]);
+  }, [packages, query, category, sort, maxPriceParam]);
 
   const toggleWish = async (id) => {
     const isSaved = wishlist.includes(id);

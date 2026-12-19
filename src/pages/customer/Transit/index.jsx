@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { 
   Plane, 
   Train, 
@@ -259,8 +260,10 @@ export default function TransitPage() {
   usePageTitle('Flights, Trains & Buses - Scheduled Transit');
   const { formatPrice } = useCurrency();
   
-  const [selectedMode, setSelectedMode] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchParams] = useSearchParams();
+  const initialMode = searchParams.get('mode');
+  const [selectedMode, setSelectedMode] = useState(['all', 'flight', 'train', 'bus'].includes(initialMode) ? initialMode : 'all');
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || searchParams.get('search') || '');
   const [selectedClass, setSelectedClass] = useState('all');
   
   // Checkout modal state for direct booking

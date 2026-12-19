@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ChevronDown, Gauge, MapPin, Search, ShieldCheck, Users } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import './Vehicles.css';
 import SmartImage from '../../../components/common/SmartImage';
 import RoundCarousel from '../../../components/common/RoundCarousel';
@@ -22,7 +22,8 @@ const itemVariants = { hidden: { opacity: 0, y: 30 }, show: { opacity: 1, y: 0, 
 export default function VehiclesPage() {
   usePageTitle('Vehicles');
   const { formatPrice, currency } = useCurrency();
-  const [query, setQuery] = useState('');
+  const [searchParams] = useSearchParams();
+  const [query, setQuery] = useState(() => searchParams.get('q') || searchParams.get('search') || '');
   const [category, setCategory] = useState('All vehicles');
   const [type, setType] = useState('All types');
   const [familyOnly, setFamilyOnly] = useState(false);
