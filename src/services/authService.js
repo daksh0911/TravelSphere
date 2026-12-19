@@ -148,10 +148,11 @@ export const loginUser = async (credentials) => {
     // If backend is unreachable (offline/network timeout), proceed to offline fallback
   }
 
-// Demo/local offline fallback is strictly restricted to non-production builds (or explicit opt-in VITE_ENABLE_DEMO_AUTH=true)
-const DEMO_AUTH_ENABLED = Boolean(import.meta.env?.DEV || import.meta.env?.VITE_ENABLE_DEMO_AUTH === 'true');
+  // Offline fallback remains active unless explicitly disabled via VITE_ENABLE_DEMO_AUTH=false
+  // (e.g. once live MySQL env vars are configured on Vercel). Real 401/403 API errors always fail above.
+  const DEMO_AUTH_ENABLED = import.meta.env?.VITE_ENABLE_DEMO_AUTH !== 'false';
 
-  // 2. Offline Fallback for Demo Accounts (non-production only)
+  // 2. Offline Fallback for Demo Accounts (All 6 Roles)
   if (!DEMO_AUTH_ENABLED) {
     throw new Error('Authentication service is temporarily unavailable. Please try again later.');
   }

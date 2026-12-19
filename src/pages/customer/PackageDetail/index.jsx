@@ -109,23 +109,27 @@ export default function PackageDetailPage() {
   useEffect(() => {
     let isMounted = true;
     const fetchPackage = async () => {
-      setLoading(true);
-      setErrorMsg('');
+      const localMatch = getPackageDetailById(id);
+      if (localMatch && isMounted) {
+        setPkg(localMatch);
+        setErrorMsg('');
+        setLoading(false);
+      } else {
+        setLoading(true);
+        setErrorMsg('');
+      }
       try {
-        const { data } = await api.get(`/packages/${id}`);
+        const { data } = await api.get(`/packages/${id}`, { timeout: 2500 });
         if (data.success && isMounted && data.package) {
           setPkg(data.package);
           setLoading(false);
           return;
         }
       } catch {
-        // Fallback to rich built-in catalog for offline & Vercel deployment
+        // Keep local catalog package (or show 404 for unknown IDs) when backend is offline
       }
 
-      const fallback = getPackageDetailById(id);
-      if (fallback && isMounted) {
-        setPkg(fallback);
-      } else if (isMounted) {
+      if (!localMatch && isMounted) {
         setPkg(null);
         setErrorMsg('We could not find a travel package matching this ID.');
       }
