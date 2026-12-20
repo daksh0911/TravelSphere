@@ -237,6 +237,21 @@ const TransportDashboard = () => {
     };
   };
 
+  // Escape key & body scroll lock for service modal
+  useEffect(() => {
+    if (!showServiceModal) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowServiceModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showServiceModal]);
+
   const handleOpenServiceModal = (service = null) => {
     setEditingService(service);
     if (service) {
@@ -543,57 +558,70 @@ const TransportDashboard = () => {
 
                 <div className="schedules-list">
                   {services.length === 0 && <p className="empty-state">No schedules available.</p>}
-                  {services.map(svc => (
-                    <div key={svc.id} className="schedule-row-item" style={{ flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}>
-                      <div className="sch-icon-box">{getTransportIcon(svc.serviceType)}</div>
-                      <div className="sch-details" style={{ flex: '1 1 200px' }}>
-                        <h4>{svc.title}</h4>
-                        <p>{svc.origin} → {svc.destination} ({svc.vehicleName})</p>
+                  {services.map(svc => {
+                    const statusSlug = String(svc.status || 'On Schedule').toLowerCase().replace(/\s+/g, '-');
+                    return (
+                    <div key={svc.id} className={`schedule-card status-${statusSlug}`}>
+                      <div className="schedule-card-top">
+                        <div className="schedule-identity">
+                          <div className="sch-icon-box">{getTransportIcon(svc.serviceType)}</div>
+                          <div className="sch-details">
+                            <div className="sch-title-row">
+                              <h4>{svc.title}</h4>
+                              <span className="sch-type-pill">{svc.serviceType}</span>
+                            </div>
+                            <p className="sch-route-flow">
+                              <strong>{svc.origin}</strong>
+                              <span className="sch-arrow">→</span>
+                              <strong>{svc.destination}</strong>
+                              <span className="sch-vehicle">• {svc.vehicleName}</span>
+                            </p>
+                          </div>
+                        </div>
+                        <div className="sch-status">
+                          <select
+                            className={`sch-status-select ${statusSlug}`}
+                            value={svc.status}
+                            onChange={e => handleQuickUpdateSchedule(svc.id, { status: e.target.value })}
+                          >
+                            <option value="On Schedule">On Schedule</option>
+                            <option value="Delayed">Delayed</option>
+                            <option value="Departed">Departed</option>
+                            <option value="Cancelled">Cancelled</option>
+                          </select>
+                        </div>
                       </div>
-                      <div className="sch-times" style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                        <div>
-                          <label style={{ fontSize: '0.7rem', color: '#64748b', display: 'block', fontWeight: 700 }}>DATE</label>
+
+                      <div className="schedule-card-times">
+                        <div className="sch-time-field">
+                          <label>Travel Date</label>
                           <input
                             type="date"
                             min={new Date().toLocaleDateString('en-CA')}
                             value={svc.travelDate || ''}
                             onChange={e => handleQuickUpdateSchedule(svc.id, { travelDate: e.target.value })}
-                            style={{ padding: '0.25rem 0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.82rem' }}
                           />
                         </div>
-                        <div>
-                          <label style={{ fontSize: '0.7rem', color: '#64748b', display: 'block', fontWeight: 700 }}>DEPART</label>
+                        <div className="sch-time-field">
+                          <label>Departure Time</label>
                           <input
                             type="text"
                             defaultValue={svc.departureTime}
                             onBlur={e => handleQuickUpdateSchedule(svc.id, { departureTime: e.target.value })}
-                            style={{ padding: '0.25rem 0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.82rem', width: '90px' }}
                           />
                         </div>
-                        <div>
-                          <label style={{ fontSize: '0.7rem', color: '#64748b', display: 'block', fontWeight: 700 }}>ARRIVE</label>
+                        <div className="sch-time-field">
+                          <label>Arrival Time</label>
                           <input
                             type="text"
                             defaultValue={svc.arrivalTime}
                             onBlur={e => handleQuickUpdateSchedule(svc.id, { arrivalTime: e.target.value })}
-                            style={{ padding: '0.25rem 0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.82rem', width: '90px' }}
                           />
                         </div>
                       </div>
-                      <div className="sch-status">
-                        <select
-                          value={svc.status}
-                          onChange={e => handleQuickUpdateSchedule(svc.id, { status: e.target.value })}
-                          style={{ padding: '0.3rem 0.6rem', borderRadius: '20px', border: '1px solid #cbd5e1', fontWeight: 700, fontSize: '0.8rem', background: '#f8fafc', cursor: 'pointer' }}
-                        >
-                          <option value="On Schedule">On Schedule</option>
-                          <option value="Delayed">Delayed</option>
-                          <option value="Departed">Departed</option>
-                          <option value="Cancelled">Cancelled</option>
-                        </select>
-                      </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -623,36 +651,37 @@ const TransportDashboard = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {bookings.map(b => (
+                      {bookings.map(b => {
+                        const normStatus = String(b.status || '').trim().toLowerCase();
+                        const isPending = normStatus === 'pending';
+                        const isConfirmed = normStatus === 'confirmed';
+                        return (
                         <tr key={b.id}>
                           <td><strong>{String(b.id).startsWith('#') ? b.id : `#${b.id}`}</strong></td>
                           <td>{b.passengerName}</td>
                           <td>{b.serviceTitle}</td>
                           <td style={{ whiteSpace: 'nowrap' }}>{formatDate(b.travelDate)}</td>
                           <td><span className="seat-badge" style={{ whiteSpace: 'nowrap' }}>{b.seatNumbers}</span></td>
-                          <td><strong>{formatPrice(b.totalAmount)}</strong></td>
-                          <td><span className={`status-pill ${b.status.toLowerCase()}`}>{b.status}</span></td>
+                          <td style={{ whiteSpace: 'nowrap' }}><strong>{formatPrice(b.totalAmount)}</strong></td>
+                          <td><span className={`status-pill ${normStatus}`}>{b.status}</span></td>
                           <td>
-                            {b.status === 'Pending' ? (
-                              <div style={{ display: 'flex', gap: '0.4rem' }}>
-                                <button className="btn-confirm-bk" onClick={() => handleBookingStatus(b.id, 'Confirmed')}>Confirm</button>
-                                <button 
-                                  className="btn-cancel-bk" 
-                                  style={{ background: '#ef4444', color: '#fff', border: 'none', padding: '0.35rem 0.65rem', borderRadius: '6px', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer' }}
-                                  onClick={() => handleBookingStatus(b.id, 'Cancelled')}
-                                >
-                                  Reject / Cancel
-                                </button>
-                              </div>
-                            ) : b.status === 'Confirmed' ? (
-                              <button className="btn-cancel-bk" onClick={() => handleBookingStatus(b.id, 'Cancelled')}>Cancel Ticket</button>
-                            ) : (
-                              <span style={{ fontSize: '0.8rem', color: '#94a3b8', fontStyle: 'italic' }}>Closed</span>
-                            )}
+                            <div className="transport-res-actions">
+                              {isPending ? (
+                                <>
+                                  <button type="button" className="btn-confirm-bk" onClick={() => handleBookingStatus(b.id, 'Confirmed')}>Confirm</button>
+                                  <button type="button" className="btn-cancel-bk" onClick={() => handleBookingStatus(b.id, 'Cancelled')}>Reject</button>
+                                </>
+                              ) : isConfirmed ? (
+                                <button type="button" className="btn-cancel-bk" onClick={() => handleBookingStatus(b.id, 'Cancelled')}>Cancel</button>
+                              ) : (
+                                <span className="res-closed-pill">Closed</span>
+                              )}
+                            </div>
                           </td>
                         </tr>
-                      ))}
-                      {bookings.length === 0 && <tr><td colSpan="8">No passenger bookings are available.</td></tr>}
+                        );
+                      })}
+                      {bookings.length === 0 && <tr><td colSpan="8" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>No passenger bookings are available.</td></tr>}
                     </tbody>
                   </table>
                 </div>
@@ -786,9 +815,20 @@ const TransportDashboard = () => {
 
       {/* SERVICE MODAL */}
       {showServiceModal && createPortal(
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="transport-modal-card">
-            <h3>{editingService ? 'Edit Transportation Service' : 'Add New Transport Route'}</h3>
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          data-lenis-prevent
+          onClick={(e) => { if (e.target === e.currentTarget) setShowServiceModal(false); }}
+          style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        >
+          <div className="transport-modal-card" data-lenis-prevent onClick={(e) => e.stopPropagation()}>
+            <div className="transport-modal-header">
+              <h3>{editingService ? 'Edit Transportation Service' : 'Add New Transport Route'}</h3>
+              <button type="button" className="transport-modal-close" onClick={() => setShowServiceModal(false)} aria-label="Close modal">×</button>
+            </div>
+            <div className="transport-modal-body" data-lenis-prevent>
             <form onSubmit={handleSaveService}>
               {serviceFormData.serviceType === 'Train' ? (
                 <>
@@ -1563,6 +1603,7 @@ const TransportDashboard = () => {
                 <button type="submit" className="btn-save">Save Service Route</button>
               </div>
             </form>
+            </div>
           </div>
         </div>,
         document.body
