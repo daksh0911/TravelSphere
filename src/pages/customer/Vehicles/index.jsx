@@ -36,14 +36,17 @@ export default function VehiclesPage() {
       .then(res => {
         if (res.data?.vehicles && res.data.vehicles.length > 0) {
           const existingIds = new Set(VEHICLES.map(v => Number(v.id)));
-          const scheduledTypes = new Set(['flight', 'train', 'bus']);
+          const blockedTransit = new Set(['flight', 'train', 'bus', 'coach', 'rail', 'plane', 'aircraft', 'airline', 'shuttle']);
+          const blockedNamePattern = /\b(flight|airline|transatlantic|jet|aircraft|boeing|airbus|train|shinkansen|rail|bullet train|coachline|intercity bus)\b/i;
           const dbNew = res.data.vehicles
             .filter(v => {
               const idNum = Number(v.vehicle_id || v.id);
-              const kind = String(v.type || v.category || '').toLowerCase();
-              return !existingIds.has(idNum) && !scheduledTypes.has(kind);
+              const kind = String(v.type || v.category || '').trim().toLowerCase();
+              const modelName = String(v.model || v.name || '');
+              return !existingIds.has(idNum) && !blockedTransit.has(kind) && !blockedNamePattern.test(modelName);
             })
-            .map(normalizeApiVehicle);
+            .map(normalizeApiVehicle)
+            .filter(v => CATEGORIES.includes(v.category));
           if (dbNew.length > 0) {
             setVehicleList([...VEHICLES, ...dbNew]);
           }
@@ -69,12 +72,15 @@ export default function VehiclesPage() {
     return [...new Set(pool.map(vehicle => vehicle.type))];
   }, [vehicleList, category]);
 
-  const vehicles = useMemo(() => vehicleList.filter(vehicle =>
-    (category === 'All vehicles' || vehicle.category === category) &&
-    (type === 'All types' || vehicle.type === type) &&
-    (!familyOnly || vehicle.family) &&
-    `${vehicle.name} ${vehicle.pickup} ${vehicle.category} ${vehicle.type} ${vehicle.safety}`.toLowerCase().includes(query.toLowerCase())
-  ), [vehicleList, query, category, type, familyOnly]);
+  const vehicles = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return vehicleList.filter(vehicle =>
+      (category === 'All vehicles' || vehicle.category === category) &&
+      (type === 'All types' || vehicle.type === type) &&
+      (!familyOnly || vehicle.family) &&
+      (!q || `${vehicle.name} ${vehicle.pickup} ${vehicle.category} ${vehicle.type} ${vehicle.safety}`.toLowerCase().includes(q))
+    );
+  }, [vehicleList, query, category, type, familyOnly]);
 
   const groupedVehicles = useMemo(() => {
     const targetGroups = category === 'All vehicles' ? CATEGORIES.slice(1) : [category];
@@ -130,16 +136,24 @@ export default function VehiclesPage() {
       <section className="vehicle-toolbar">
         <div className="vehicle-search">
           <Search size={18} aria-hidden="true" />
+          <label htmlFor="vehicle-search-input" className="visually-hidden">Search vehicles</label>
           <input
+            id="vehicle-search-input"
+            type="search"
             aria-label="Search vehicle, city, safety feature, or category"
             value={query}
             onChange={event => setQuery(event.target.value)}
             placeholder="Search vehicle, city, safety feature, or category"
           />
         </div>
-        <label>
+        <label htmlFor="vehicle-type-select">
           Vehicle type
-          <select value={type} onChange={event => setType(event.target.value)}>
+          <select
+            id="vehicle-type-select"
+            aria-label="Filter by vehicle type"
+            value={type}
+            onChange={event => setType(event.target.value)}
+          >
             <option>All types</option>
             {types.map(item => <option key={item}>{item}</option>)}
           </select>
@@ -155,6 +169,7 @@ export default function VehiclesPage() {
               type="button"
               key={item}
               className={category === item ? 'active' : ''}
+              aria-pressed={category === item}
               onClick={() => {
                 setCategory(item);
                 setType('All types');
@@ -167,6 +182,7 @@ export default function VehiclesPage() {
         <button
           type="button"
           className={`family-filter ${familyOnly ? 'active' : ''}`}
+          aria-pressed={familyOnly}
           onClick={() => setFamilyOnly(value => !value)}
         >
           <Users size={14} aria-hidden="true" /> Family-ready ({vehicleList.filter(v => v.family).length})

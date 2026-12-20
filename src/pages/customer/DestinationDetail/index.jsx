@@ -143,6 +143,34 @@ export default function DestinationDetailPage() {
         </aside>
       </section>
 
+      <section className="detail-showcase-section" style={{ paddingTop: '0', paddingBottom: '18px' }} aria-label={`Travel advisory for ${destination.name}`}>
+        <div className="showcase-header" style={{ marginBottom: '16px' }}>
+          <div>
+            <span className="detail-eyebrow dark"><Compass size={14} /> General Travel Advisory</span>
+            <h2>Plan smart for <em>{destination.name}.</em></h2>
+            <p>General destination guidance — confirm live weather forecasts and official embassy entry rules before booking.</p>
+          </div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '14px' }}>
+          <div style={{ background: '#fff', border: '1px solid rgba(163, 112, 76, 0.16)', borderRadius: '14px', padding: '16px' }}>
+            <strong style={{ display: 'block', fontSize: '0.82rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#a3704c', marginBottom: '6px' }}>Weather & Season</strong>
+            <p style={{ margin: 0, fontSize: '0.9rem', color: '#44403c', lineHeight: 1.5 }}>{destination.weather}</p>
+          </div>
+          <div style={{ background: '#fff', border: '1px solid rgba(163, 112, 76, 0.16)', borderRadius: '14px', padding: '16px' }}>
+            <strong style={{ display: 'block', fontSize: '0.82rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#a3704c', marginBottom: '6px' }}>Visa & Entry</strong>
+            <p style={{ margin: 0, fontSize: '0.9rem', color: '#44403c', lineHeight: 1.5 }}>{destination.visaAdvisory}</p>
+          </div>
+          <div style={{ background: '#fff', border: '1px solid rgba(163, 112, 76, 0.16)', borderRadius: '14px', padding: '16px' }}>
+            <strong style={{ display: 'block', fontSize: '0.82rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#a3704c', marginBottom: '6px' }}>Key Experiences</strong>
+            <p style={{ margin: 0, fontSize: '0.9rem', color: '#44403c', lineHeight: 1.5 }}>{destination.activityNote}</p>
+          </div>
+          <div style={{ background: '#fff', border: '1px solid rgba(163, 112, 76, 0.16)', borderRadius: '14px', padding: '16px' }}>
+            <strong style={{ display: 'block', fontSize: '0.82rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#a3704c', marginBottom: '6px' }}>Local Safety Tips</strong>
+            <p style={{ margin: 0, fontSize: '0.9rem', color: '#44403c', lineHeight: 1.5 }}>{destination.safetyNote}</p>
+          </div>
+        </div>
+      </section>
+
       {/* FEATURED PACKAGES FOR THIS DESTINATION */}
       <section className="detail-showcase-section">
         <div className="showcase-header">

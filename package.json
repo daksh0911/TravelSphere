@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "server": "python server/app.py",
-    "test": "node --test server/test/auth.test.js test/features.test.js test/zero-trust-audit.test.js test/senior-fixes.test.js test/backend-dashboard-e2e.test.js"
+    "test": "node --test server/test/auth.test.js test/features.test.js test/zero-trust-audit.test.js test/senior-fixes.test.js test/backend-dashboard-e2e.test.js test/phase1-regression.test.js",
+    "test:e2e": "node scripts/qa-regression.mjs"
   },
   "dependencies": {
     "axios": "^1.19.0",

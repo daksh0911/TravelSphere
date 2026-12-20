@@ -71,6 +71,7 @@ export default function TourPackagesPage() {
   const [checkInDate, setCheckInDate] = useState('2026-10-15');
   const [checkOutDate, setCheckOutDate] = useState('2026-10-20');
   const [travelersCount, setTravelersCount] = useState(2);
+  const [bookingError, setBookingError] = useState('');
   const [compareOpen, setCompareOpen] = useState(false);
   const [toast, setToast] = useState('');
   const [lastConfirmedBooking, setLastConfirmedBooking] = useState(null);
@@ -175,7 +176,21 @@ export default function TourPackagesPage() {
 
   const submitBooking = (e) => {
     e.preventDefault();
-    const guests = Number(travelersCount) || 2;
+    const todayStr = new Date().toLocaleDateString('en-CA');
+    const guests = Number(travelersCount);
+    if (!checkInDate || checkInDate < todayStr) {
+      setBookingError('Choose a check-in date that is today or in the future.');
+      return;
+    }
+    if (!checkOutDate || checkOutDate <= checkInDate) {
+      setBookingError('Choose a check-out date after the check-in date.');
+      return;
+    }
+    if (!Number.isInteger(guests) || guests < 1 || guests > 8) {
+      setBookingError('Choose between 1 and 8 travellers.');
+      return;
+    }
+    setBookingError('');
     const totalAmount = booking.price * guests;
     
     // Open Checkout Modal for real payment & coupon validation (Tasks 1 & 2)
@@ -231,12 +246,20 @@ export default function TourPackagesPage() {
 
       <section className="package-toolbar">
         <div className="package-search">
-          <Search size={18} />
-          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Where do you want to go?" />
+          <Search size={18} aria-hidden="true" />
+          <label htmlFor="package-search-input" className="visually-hidden">Search tour packages</label>
+          <input
+            id="package-search-input"
+            type="search"
+            aria-label="Search tour packages"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Where do you want to go?"
+          />
         </div>
         <div className="category-scroll">
           {CATEGORIES.map(item => (
-            <button className={category === item ? 'active' : ''} key={item} onClick={() => setCategory(item)}>{item}</button>
+            <button type="button" className={category === item ? 'active' : ''} aria-pressed={category === item} key={item} onClick={() => setCategory(item)}>{item}</button>
           ))}
         </div>
         <div className="package-sort">
@@ -257,8 +280,8 @@ export default function TourPackagesPage() {
             </button>
           </div>
           <span>{results.length} curated trips</span>
-          <label>Sort by 
-            <select value={sort} onChange={e => setSort(e.target.value)}>
+          <label htmlFor="package-sort-select">Sort by 
+            <select id="package-sort-select" aria-label="Sort tour packages" value={sort} onChange={e => setSort(e.target.value)}>
               <option value="recommended">Recommended</option>
               <option value="price">Price: low to high</option>
               <option value="rating">Highest rated</option>
@@ -434,6 +457,10 @@ export default function TourPackagesPage() {
           >
             <motion.form 
               className="booking-modal" 
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Request booking for ${booking.title}`}
+              noValidate
               onClick={e => e.stopPropagation()} 
               onSubmit={submitBooking}
               initial={{ scale: 0.9, opacity: 0 }}
@@ -441,7 +468,7 @@ export default function TourPackagesPage() {
               exit={{ scale: 0.9, opacity: 0 }}
               transition={{ type: "spring", stiffness: 300, damping: 20 }}
             >
-              <button type="button" className="modal-close" onClick={() => setBooking(null)}><X size={18} /></button>
+              <button type="button" className="modal-close" aria-label="Close booking request" onClick={() => { setBooking(null); setBookingError(''); }}><X size={18} /></button>
               <span className="market-eyebrow">REQUEST YOUR JOURNEY</span>
               <h2>{booking.title}</h2>
               <p><MapPin size={14} /> {booking.location} · {booking.days} days / {booking.nights} nights</p>
@@ -516,11 +543,17 @@ export default function TourPackagesPage() {
                 <strong>{booking.priceLabel} <small>/ person</small></strong>
               </div>
 
+              {bookingError && (
+                <div role="alert" style={{ marginTop: '12px', padding: '8px 12px', borderRadius: '8px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.82rem', fontWeight: 600 }}>
+                  {bookingError}
+                </div>
+              )}
+
               <button className="primary-book" type="submit">
                 Proceed to Payment & Checkout <ArrowRight size={17} />
               </button>
               <small className="booking-note">
-                <ShieldCheck size={14} /> 256-Bit Encrypted Checkout · Instant Travel Voucher & QR Manifest.
+                <ShieldCheck size={14} /> Protected Demo Checkout · Instant Travel Voucher & QR Manifest.
               </small>
             </motion.form>
           </motion.div>

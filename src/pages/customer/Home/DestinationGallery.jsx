@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -10,6 +10,8 @@ const padIndex = (index) => String(index + 1).padStart(2, '0');
 export default function DestinationGallery({ destinations }) {
   const viewportRef = useRef(null);
   const scrollRafRef = useRef(null);
+  const programmaticTimerRef = useRef(null);
+  const programmaticTargetRef = useRef(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const prefersReducedMotion = useReducedMotion();
 
@@ -30,6 +32,21 @@ export default function DestinationGallery({ destinations }) {
       if (!viewport) return;
       const { step, maxScroll } = getSlideMetrics(viewport);
       const scrollLeft = viewport.scrollLeft;
+
+      // Ignore intermediate smooth-scroll positions until the programmatic slide settles
+      if (programmaticTargetRef.current !== null) {
+        const { index: targetIndex, left: targetLeft } = programmaticTargetRef.current;
+        if (Math.abs(scrollLeft - targetLeft) <= 8) {
+          programmaticTargetRef.current = null;
+          if (programmaticTimerRef.current) {
+            clearTimeout(programmaticTimerRef.current);
+            programmaticTimerRef.current = null;
+          }
+          setActiveIndex(prev => (prev === targetIndex ? prev : targetIndex));
+        }
+        return;
+      }
+
       const newIndex = (maxScroll > 0 && scrollLeft >= maxScroll - 4)
         ? destinations.length - 1
         : Math.min(destinations.length - 1, Math.max(0, Math.round(scrollLeft / step)));
@@ -43,12 +60,39 @@ export default function DestinationGallery({ destinations }) {
     const clamped = Math.min(destinations.length - 1, Math.max(0, nextIndex));
     const { step, maxScroll } = getSlideMetrics(viewport);
     const targetLeft = clamped === destinations.length - 1 ? maxScroll : Math.min(maxScroll, clamped * step);
+    if (programmaticTimerRef.current) clearTimeout(programmaticTimerRef.current);
+    programmaticTargetRef.current = { index: clamped, left: targetLeft };
+    programmaticTimerRef.current = setTimeout(() => {
+      programmaticTargetRef.current = null;
+      programmaticTimerRef.current = null;
+    }, 850);
     setActiveIndex(clamped);
-    viewport.scrollTo({ left: targetLeft, behavior: 'smooth' });
+    viewport.scrollTo({ left: targetLeft, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
   };
 
   const scrollPrev = () => scrollToIndex(activeIndex - 1);
   const scrollNext = () => scrollToIndex(activeIndex + 1);
+
+  useEffect(() => () => {
+    if (programmaticTimerRef.current) clearTimeout(programmaticTimerRef.current);
+    if (scrollRafRef.current) cancelAnimationFrame(scrollRafRef.current);
+  }, []);
+
+  const handleKeyDown = (event) => {
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      if (activeIndex < destinations.length - 1) scrollNext();
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      if (activeIndex > 0) scrollPrev();
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      scrollToIndex(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      scrollToIndex(destinations.length - 1);
+    }
+  };
 
   const handlePointerMove = (event) => {
     if (event.pointerType !== 'mouse' || prefersReducedMotion) return;
@@ -110,8 +154,9 @@ export default function DestinationGallery({ destinations }) {
         className="destination-gallery-viewport"
         ref={viewportRef}
         onScroll={handleScroll}
+        onKeyDown={handleKeyDown}
         role="region"
-        aria-label="Featured destinations. Scroll horizontally to browse."
+        aria-label="Featured destinations. Scroll horizontally or use left and right arrow keys to browse."
         tabIndex={0}
       >
         <div className="destination-gallery-track">

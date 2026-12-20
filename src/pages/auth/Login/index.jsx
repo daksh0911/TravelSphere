@@ -68,14 +68,20 @@ export default function LoginPage() {
     let valid = true;
     const finalEmail = resolveEmail(email);
 
-    if (!validateEmail(email)) {
-      setEmailError('Please enter a valid email address.');
+    if (!finalEmail) {
+      setEmailError('Enter your email address.');
+      valid = false;
+    } else if (!validateEmail(email)) {
+      setEmailError('Enter a valid email address (for example, you@example.com).');
       valid = false;
     } else {
       setEmailError('');
     }
 
-    if (!validatePassword(password)) {
+    if (!password) {
+      setPasswordError('Enter your password.');
+      valid = false;
+    } else if (!validatePassword(password)) {
       setPasswordError('Password must be at least 6 characters.');
       valid = false;
     } else {
@@ -198,18 +204,32 @@ export default function LoginPage() {
               </div>
             )}
 
-            {errorMessage && <div className="login-error"><span>!</span>{errorMessage}</div>}
+            {errorMessage && <div className="login-error" role="alert"><span>!</span>{errorMessage}</div>}
 
             <form onSubmit={submit} className="login-form-new" noValidate>
-              <label>
+              <label htmlFor="login-email">
                 <span>Email address</span>
                 <div className={`login-input ${emailError ? 'error-input' : ''}`}>
-                  <Mail size={16} />
-                  <input type="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} />
+                  <Mail size={16} aria-hidden="true" />
+                  <input
+                    id="login-email"
+                    name="email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    aria-invalid={Boolean(emailError)}
+                    aria-describedby={emailError ? 'login-email-error' : undefined}
+                    onChange={e => { setEmail(e.target.value); if (emailError) setEmailError(''); }}
+                  />
                 </div>
                 <AnimatePresence>
                   {emailError && (
                     <motion.div 
+                      id="login-email-error"
+                      role="alert"
+                      aria-live="polite"
                       initial={{ opacity: 0, y: -5, height: 0 }} 
                       animate={{ opacity: 1, y: 0, height: 'auto' }} 
                       exit={{ opacity: 0, y: -5, height: 0 }} 
@@ -217,24 +237,42 @@ export default function LoginPage() {
                       className="form-validation-error"
                       style={{ color: '#e74c3c', fontSize: '13px', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}
                     >
-                      <AlertCircle size={14} /> <span>{emailError}</span>
+                      <AlertCircle size={14} aria-hidden="true" /> <span>{emailError}</span>
                     </motion.div>
                   )}
                 </AnimatePresence>
               </label>
               
-              <label>
+              <label htmlFor="login-password">
                 <span>Password</span>
                 <div className={`login-input ${passwordError ? 'error-input' : ''}`}>
-                  <LockKeyhole size={16} />
-                  <input type={showPassword ? 'text' : 'password'} placeholder="Your password" value={password} onChange={e => setPassword(e.target.value)} />
-                  <button type="button" onClick={() => setShowPassword(!showPassword)}>
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  <LockKeyhole size={16} aria-hidden="true" />
+                  <input
+                    id="login-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    placeholder="Your password"
+                    value={password}
+                    aria-invalid={Boolean(passwordError)}
+                    aria-describedby={passwordError ? 'login-password-error' : undefined}
+                    onChange={e => { setPassword(e.target.value); if (passwordError) setPasswordError(''); }}
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
                   </button>
                 </div>
                 <AnimatePresence>
                   {passwordError && (
                     <motion.div 
+                      id="login-password-error"
+                      role="alert"
+                      aria-live="polite"
                       initial={{ opacity: 0, y: -5, height: 0 }} 
                       animate={{ opacity: 1, y: 0, height: 'auto' }} 
                       exit={{ opacity: 0, y: -5, height: 0 }} 
@@ -242,7 +280,7 @@ export default function LoginPage() {
                       className="form-validation-error"
                       style={{ color: '#e74c3c', fontSize: '13px', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}
                     >
-                      <AlertCircle size={14} /> <span>{passwordError}</span>
+                      <AlertCircle size={14} aria-hidden="true" /> <span>{passwordError}</span>
                     </motion.div>
                   )}
                 </AnimatePresence>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { 
   Mail, 
   Phone, 
@@ -11,7 +11,7 @@ import {
   Send, 
   Compass, 
   HelpCircle, 
-  CheckSquare, 
+  AlertCircle,
   Hotel, 
   Car, 
   CreditCard, 
@@ -38,14 +38,85 @@ const ContactSection = () => {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState('');
+  const [errors, setErrors] = useState({});
+  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+  const fullNameRef = useRef(null);
+  const emailRef = useRef(null);
+  const phoneRef = useRef(null);
+  const inquiryTypeRef = useRef(null);
+  const subjectRef = useRef(null);
+  const messageRef = useRef(null);
+  const consentRef = useRef(null);
+  const summaryRef = useRef(null);
+
+  const FIELD_REFS = {
+    fullName: fullNameRef,
+    email: emailRef,
+    phone: phoneRef,
+    inquiryType: inquiryTypeRef,
+    subject: subjectRef,
+    message: messageRef,
+    agreeTerms: consentRef
   };
 
-  const handleCheckboxToggle = () => {
-    setFormData(prev => ({ ...prev, agreeTerms: !prev.agreeTerms }));
+  const FIELD_LABELS = {
+    fullName: 'Full Name',
+    email: 'Email Address',
+    phone: 'Phone Number',
+    inquiryType: 'Inquiry Type',
+    subject: 'Subject',
+    message: 'Message',
+    agreeTerms: 'Privacy Policy Consent'
+  };
+
+  const validateFields = (data) => {
+    const next = {};
+    if (!data.fullName.trim()) {
+      next.fullName = 'Enter your full name.';
+    } else if (data.fullName.trim().length < 2) {
+      next.fullName = 'Full name must be at least 2 characters.';
+    }
+    if (!data.email.trim()) {
+      next.email = 'Enter your email address.';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())) {
+      next.email = 'Enter a valid email address.';
+    }
+    if (data.phone.trim() && data.phone.replace(/\D/g, '').length < 7) {
+      next.phone = 'Enter a phone number with at least 7 digits.';
+    }
+    if (!data.inquiryType) {
+      next.inquiryType = 'Choose an inquiry topic.';
+    }
+    if (!data.subject.trim()) {
+      next.subject = 'Choose or enter a subject.';
+    }
+    if (!data.message.trim()) {
+      next.message = 'Describe how we can help.';
+    } else if (data.message.trim().length < 10) {
+      next.message = 'Include at least 10 characters so we can help properly.';
+    }
+    if (!data.agreeTerms) {
+      next.agreeTerms = 'Accept the Privacy Policy to submit your message.';
+    }
+    return next;
+  };
+
+  const isFormReady = Object.keys(validateFields(formData)).length === 0;
+
+  const handleInputChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    const nextData = { ...formData, [name]: type === 'checkbox' ? checked : value };
+    setFormData(nextData);
+    if (hasAttemptedSubmit) {
+      setErrors(validateFields(nextData));
+    } else if (errors[name]) {
+      setErrors(prev => {
+        const copy = { ...prev };
+        delete copy[name];
+        return copy;
+      });
+    }
   };
 
   const [submitError, setSubmitError] = useState(false);
@@ -85,6 +156,22 @@ const ContactSection = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setHasAttemptedSubmit(true);
+    const nextErrors = validateFields(formData);
+    setErrors(nextErrors);
+    const errorKeys = Object.keys(nextErrors);
+    if (errorKeys.length > 0) {
+      const firstKey = ['fullName', 'email', 'phone', 'inquiryType', 'subject', 'message', 'agreeTerms'].find(k => nextErrors[k]);
+      requestAnimationFrame(() => {
+        if (firstKey && FIELD_REFS[firstKey]?.current) {
+          FIELD_REFS[firstKey].current.focus();
+        } else {
+          summaryRef.current?.focus();
+        }
+      });
+      return;
+    }
+
     setSubmitting(true);
     setSubmitMessage('');
     setSubmitError(false);
@@ -140,6 +227,10 @@ const ContactSection = () => {
       agreeTerms: false
     });
     setSubmitted(false);
+    setErrors({});
+    setHasAttemptedSubmit(false);
+    setSubmitMessage('');
+    setSubmitError(false);
   };
 
   return (
@@ -253,69 +344,126 @@ const ContactSection = () => {
               </div>
             )}
 
-            <form className="contact-form" onSubmit={handleSubmit}>
+            <form className="contact-form" onSubmit={handleSubmit} noValidate>
+
+              {Object.keys(errors).length > 0 && (
+                <div
+                  ref={summaryRef}
+                  role="alert"
+                  tabIndex={-1}
+                  className="contact-error-summary"
+                  style={{
+                    marginBottom: '1rem',
+                    padding: '0.85rem 1rem',
+                    borderRadius: '10px',
+                    background: '#fef2f2',
+                    border: '1px solid #fecaca',
+                    color: '#991b1b',
+                    fontSize: '0.85rem'
+                  }}
+                >
+                  <strong style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '0.35rem' }}>
+                    <AlertCircle size={16} aria-hidden="true" /> Please fix {Object.keys(errors).length} {Object.keys(errors).length === 1 ? 'issue' : 'issues'} before sending:
+                  </strong>
+                  <ul style={{ margin: 0, paddingLeft: '1.25rem', display: 'grid', gap: '2px' }}>
+                    {Object.entries(errors).map(([key, msg]) => (
+                      <li key={key}>
+                        <button
+                          type="button"
+                          onClick={() => FIELD_REFS[key]?.current?.focus()}
+                          style={{ background: 'none', border: 'none', padding: 0, color: '#991b1b', textDecoration: 'underline', cursor: 'pointer', font: 'inherit', textAlign: 'left' }}
+                        >
+                          {FIELD_LABELS[key] || key}: {msg}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               
               {/* Row 1: Full Name & Email */}
               <div className="form-row-2col">
                 <div className="form-group">
-                  <label className="form-label">FULL NAME</label>
+                  <label className="form-label" htmlFor="contact-full-name">FULL NAME *</label>
                   <div className="form-input-wrap">
-                    <User size={18} className="form-icon" />
+                    <User size={18} className="form-icon" aria-hidden="true" />
                     <input 
+                      ref={fullNameRef}
+                      id="contact-full-name"
                       type="text"
                       name="fullName"
                       placeholder="John Doe"
+                      autoComplete="name"
                       className="form-input"
                       value={formData.fullName}
                       onChange={handleInputChange}
+                      aria-invalid={Boolean(errors.fullName)}
+                      aria-describedby={errors.fullName ? 'contact-full-name-error' : undefined}
                       required
                     />
                   </div>
+                  {errors.fullName && <small id="contact-full-name-error" role="alert" style={{ color: '#b91c1c', fontSize: '0.78rem', fontWeight: 600 }}>{errors.fullName}</small>}
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">EMAIL ADDRESS</label>
+                  <label className="form-label" htmlFor="contact-email">EMAIL ADDRESS *</label>
                   <div className="form-input-wrap">
-                    <Mail size={18} className="form-icon" />
+                    <Mail size={18} className="form-icon" aria-hidden="true" />
                     <input 
+                      ref={emailRef}
+                      id="contact-email"
                       type="email"
                       name="email"
                       placeholder="john@example.com"
+                      autoComplete="email"
                       className="form-input"
                       value={formData.email}
                       onChange={handleInputChange}
+                      aria-invalid={Boolean(errors.email)}
+                      aria-describedby={errors.email ? 'contact-email-error' : undefined}
                       required
                     />
                   </div>
+                  {errors.email && <small id="contact-email-error" role="alert" style={{ color: '#b91c1c', fontSize: '0.78rem', fontWeight: 600 }}>{errors.email}</small>}
                 </div>
               </div>
 
               {/* Row 2: Phone & Inquiry Type */}
               <div className="form-row-2col">
                 <div className="form-group">
-                  <label className="form-label">PHONE NUMBER</label>
+                  <label className="form-label" htmlFor="contact-phone">PHONE NUMBER</label>
                   <div className="form-input-wrap">
-                    <Phone size={18} className="form-icon" />
+                    <Phone size={18} className="form-icon" aria-hidden="true" />
                     <input 
+                      ref={phoneRef}
+                      id="contact-phone"
                       type="tel"
                       name="phone"
                       placeholder="+1 (555) 000-0000"
+                      autoComplete="tel"
                       className="form-input"
                       value={formData.phone}
                       onChange={handleInputChange}
+                      aria-invalid={Boolean(errors.phone)}
+                      aria-describedby={errors.phone ? 'contact-phone-error' : undefined}
                     />
                   </div>
+                  {errors.phone && <small id="contact-phone-error" role="alert" style={{ color: '#b91c1c', fontSize: '0.78rem', fontWeight: 600 }}>{errors.phone}</small>}
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">INQUIRY TYPE</label>
+                  <label className="form-label" htmlFor="contact-inquiry-type">INQUIRY TYPE *</label>
                   <div className="form-input-wrap">
-                    <Compass size={18} className="form-icon" />
+                    <Compass size={18} className="form-icon" aria-hidden="true" />
                     <select 
+                      ref={inquiryTypeRef}
+                      id="contact-inquiry-type"
                       name="inquiryType"
                       className="form-select"
                       value={formData.inquiryType}
                       onChange={handleInputChange}
+                      aria-invalid={Boolean(errors.inquiryType)}
+                      aria-describedby={errors.inquiryType ? 'contact-inquiry-type-error' : undefined}
                       required
                     >
                       <option value="">Select a topic</option>
@@ -327,60 +475,86 @@ const ContactSection = () => {
                       <option value="cancellation">Cancellation & Refund</option>
                     </select>
                   </div>
+                  {errors.inquiryType && <small id="contact-inquiry-type-error" role="alert" style={{ color: '#b91c1c', fontSize: '0.78rem', fontWeight: 600 }}>{errors.inquiryType}</small>}
                 </div>
               </div>
 
               {/* Subject */}
               <div className="form-group">
-                <label className="form-label">SUBJECT</label>
+                <label className="form-label" htmlFor="contact-subject">SUBJECT *</label>
                 <div className="form-input-wrap">
-                  <HelpCircle size={18} className="form-icon" />
+                  <HelpCircle size={18} className="form-icon" aria-hidden="true" />
                   <input 
+                    ref={subjectRef}
+                    id="contact-subject"
                     type="text"
                     name="subject"
                     placeholder="Brief summary of your request"
                     className="form-input"
                     value={formData.subject}
                     onChange={handleInputChange}
+                    aria-invalid={Boolean(errors.subject)}
+                    aria-describedby={errors.subject ? 'contact-subject-error' : undefined}
                     required
                   />
                 </div>
+                {errors.subject && <small id="contact-subject-error" role="alert" style={{ color: '#b91c1c', fontSize: '0.78rem', fontWeight: 600 }}>{errors.subject}</small>}
               </div>
 
               {/* Message */}
               <div className="form-group">
-                <label className="form-label">MESSAGE</label>
+                <label className="form-label" htmlFor="contact-message">MESSAGE *</label>
                 <div className="form-input-wrap" style={{ alignItems: 'flex-start' }}>
-                  <MessageSquare size={18} className="form-icon" style={{ marginTop: '0.4rem' }} />
+                  <MessageSquare size={18} className="form-icon" style={{ marginTop: '0.4rem' }} aria-hidden="true" />
                   <textarea 
+                    ref={messageRef}
+                    id="contact-message"
                     name="message"
                     placeholder="Please provide as much detail as possible..."
                     className="form-textarea"
                     rows="4"
                     value={formData.message}
                     onChange={handleInputChange}
+                    aria-invalid={Boolean(errors.message)}
+                    aria-describedby={errors.message ? 'contact-message-error' : undefined}
                     required
                   ></textarea>
                 </div>
+                {errors.message && <small id="contact-message-error" role="alert" style={{ color: '#b91c1c', fontSize: '0.78rem', fontWeight: 600 }}>{errors.message}</small>}
               </div>
 
-              {/* Privacy Checkbox */}
-              <div 
-                className={`checkbox-row ${formData.agreeTerms ? 'checked' : ''}`}
-                onClick={handleCheckboxToggle}
-              >
-                <div className="checkbox-box">
-                  {formData.agreeTerms && <CheckSquare size={14} />}
+              {/* Privacy Consent Checkbox */}
+              <div className="form-group">
+                <div className={`checkbox-row ${formData.agreeTerms ? 'checked' : ''}`} style={{ cursor: 'default' }}>
+                  <input
+                    ref={consentRef}
+                    id="contact-consent"
+                    name="agreeTerms"
+                    type="checkbox"
+                    checked={formData.agreeTerms}
+                    onChange={handleInputChange}
+                    aria-invalid={Boolean(errors.agreeTerms)}
+                    aria-describedby={errors.agreeTerms ? 'contact-consent-error' : undefined}
+                    required
+                    style={{ width: '18px', height: '18px', accentColor: '#a3704c', flexShrink: 0, cursor: 'pointer', marginTop: '2px' }}
+                  />
+                  <label htmlFor="contact-consent" className="checkbox-text" style={{ cursor: 'pointer' }}>
+                    I agree to the <Link to="/privacy">Privacy Policy</Link> and consent to having my data processed to respond to this inquiry.
+                  </label>
                 </div>
-                <span className="checkbox-text">
-                  I agree to the <Link to="/privacy" onClick={(e) => e.stopPropagation()}>Privacy Policy</Link> and consent to having my data processed to respond to this inquiry.
-                </span>
+                {errors.agreeTerms && <small id="contact-consent-error" role="alert" style={{ color: '#b91c1c', fontSize: '0.78rem', fontWeight: 600 }}>{errors.agreeTerms}</small>}
               </div>
 
               {/* Action Buttons */}
               <div className="form-actions-row">
-                <button type="submit" className="send-msg-btn" disabled={submitting}>
-                  <Send size={16} />
+                <button
+                  type="submit"
+                  className="send-msg-btn"
+                  disabled={submitting}
+                  aria-disabled={!isFormReady || submitting}
+                  style={!isFormReady && !submitting ? { opacity: 0.72 } : undefined}
+                >
+                  <Send size={16} aria-hidden="true" />
                   <span>{submitting ? 'Sending...' : 'Send Message'}</span>
                 </button>
                 <button type="button" className="reset-form-btn" onClick={handleReset}>

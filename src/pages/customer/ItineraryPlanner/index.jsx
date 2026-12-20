@@ -126,7 +126,7 @@ const BUDGET_OPTIONS = [
 ];
 
 export default function ItineraryPlanner() {
-  usePageTitle('AI Trip Planner & Studio | TravelSphere');
+  usePageTitle('AI Trip Planner & Studio');
   const { formatPrice } = useCurrency();
   const { user } = useAuth();
   const [searchParams] = useSearchParams();

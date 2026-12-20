@@ -216,7 +216,13 @@ export default function DestinationsPage() {
                 <SmartImage src={item.image} alt={item.name} sizes="(max-width: 620px) 92vw, (max-width: 900px) 48vw, 31vw" />
               </motion.div>
               <div className="tile-overlay"/>
-              <button className={`save-destination ${saved.includes(item.id) ? 'saved' : ''}`} onClick={() => toggleSaved(item)} aria-pressed={saved.includes(item.id)} aria-label={`Save ${item.name}`}>
+              <button
+                type="button"
+                className={`save-destination ${saved.includes(item.id) ? 'saved' : ''}`}
+                onClick={() => toggleSaved(item)}
+                aria-pressed={saved.includes(item.id)}
+                aria-label={saved.includes(item.id) ? `Remove ${item.name} from saved destinations` : `Save ${item.name}`}
+              >
                 <SaveHeart saved={saved.includes(item.id)} />
               </button>
               <div className="tile-content">

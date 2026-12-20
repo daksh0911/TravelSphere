@@ -30,7 +30,7 @@ const CONTENT = {
 };
 
 export default function LegalPage({ type = 'terms' }) {
-  usePageTitle(type === 'privacy' ? 'Privacy Policy & CCPA Rights' : 'Terms of Service');
+  usePageTitle(type === 'privacy' ? 'Privacy Policy' : 'Terms of Service');
   const content = CONTENT[type] || CONTENT.terms;
   const [prefs, setPrefs] = useState(() => getPrivacyPreferences());
   const [savedNotice, setSavedNotice] = useState(false);

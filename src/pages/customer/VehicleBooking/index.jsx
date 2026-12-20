@@ -198,6 +198,9 @@ function VehicleBookingInner({ id }) {
     if (!pickupLocation.trim() || pickupLocation.trim().length < 3) {
       errors.pickupLocation = 'Enter a pickup hub or delivery address (at least 3 characters).';
     }
+    if (returnHubMode === 'different' && (!customReturnHub.trim() || customReturnHub.trim().length < 3)) {
+      errors.customReturnHub = 'Enter a return drop-off hub or switch back to same location.';
+    }
     if (!pickupDate || pickupDate < minToday) {
       errors.pickupDate = 'Choose a pickup date that is today or in the future.';
     }
@@ -205,7 +208,7 @@ function VehicleBookingInner({ id }) {
       errors.returnDate = 'Return date must be on or after the pickup date.';
     }
     return errors;
-  }, [renterName, renterEmail, renterPhone, pickupLocation, pickupDate, returnDate, minToday]);
+  }, [renterName, renterEmail, renterPhone, pickupLocation, returnHubMode, customReturnHub, pickupDate, returnDate, minToday]);
 
   const showErrorFor = (field) => Boolean((touched[field] || submittedAttempt) && validationErrors[field]);
 
@@ -732,8 +735,16 @@ function VehicleBookingInner({ id }) {
                           type="text"
                           list="vb-hub-options"
                           value={customReturnHub}
+                          aria-invalid={showErrorFor('customReturnHub')}
+                          aria-describedby={showErrorFor('customReturnHub') ? 'vb-custom-return-hub-error' : undefined}
                           onChange={(e) => setCustomReturnHub(e.target.value)}
+                          onBlur={() => markTouched('customReturnHub')}
                         />
+                        {showErrorFor('customReturnHub') && (
+                          <span id="vb-custom-return-hub-error" role="alert" className="vb-field-error">
+                            {validationErrors.customReturnHub}
+                          </span>
+                        )}
                       </div>
                     )}
                   </div>

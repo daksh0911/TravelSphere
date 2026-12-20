@@ -4,6 +4,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
 import { useAuth } from '../context/useAuth';
 import useNoIndex from '../hooks/useNoIndex';
+import { formatPageTitle } from '../hooks/usePageTitle';
 import Home from '../pages/customer/Home';
 import Vehicles from '../pages/customer/Vehicles';
 import VehicleBooking from '../pages/customer/VehicleBooking';
@@ -71,6 +72,40 @@ export default function AppRoutes() {
 
     const ogUrl = document.querySelector('meta[property="og:url"]');
     if (ogUrl) ogUrl.setAttribute('content', canonicalHref);
+
+    // Centralized route-level document title fallback (prevents stale titles across transitions)
+    const ROUTE_TITLES = {
+      '/': null,
+      '/destinations': 'Destinations',
+      '/packages': 'Tour Packages',
+      '/tour-packages': 'Tour Packages',
+      '/hotels': 'Hotels',
+      '/vehicles': 'Vehicles',
+      '/transport': 'Flights, Trains & Buses',
+      '/flights': 'Flights',
+      '/trains': 'High-Speed Trains',
+      '/buses': 'Intercity Coaches',
+      '/transit': 'Flights, Trains & Buses',
+      '/itinerary-planner': 'AI Trip Planner & Studio',
+      '/trip-planner': 'AI Trip Planner & Studio',
+      '/about': 'About Us',
+      '/contact': 'Contact Us',
+      '/support': 'Support & FAQs',
+      '/faq': 'Support & FAQs',
+      '/privacy': 'Privacy Policy',
+      '/terms': 'Terms of Service',
+      '/login': 'Sign In',
+      '/register': 'Create Account',
+      '/user-dashboard': 'Customer Dashboard',
+      '/admin-dashboard': 'Admin Dashboard',
+      '/agent-dashboard': 'Agent Dashboard',
+      '/hotel-dashboard': 'Hotel Dashboard',
+      '/transport-dashboard': 'Transport Dashboard',
+      '/guide-dashboard': 'Guide Dashboard',
+    };
+    if (Object.prototype.hasOwnProperty.call(ROUTE_TITLES, canonicalPath)) {
+      document.title = formatPageTitle(ROUTE_TITLES[canonicalPath]);
+    }
   }, [location.pathname]);
 
   useEffect(() => {

@@ -143,17 +143,38 @@ export default function HotelsPage() {
 
       <section className="hotel-search-panel">
         <div className="hotel-search-input">
-          <Search size={18} />
-          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search city, hotel, or experience" />
+          <Search size={18} aria-hidden="true" />
+          <label htmlFor="hotel-search-input" className="visually-hidden">Search hotels</label>
+          <input
+            id="hotel-search-input"
+            type="search"
+            aria-label="Search hotels"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Search city, hotel, or experience"
+          />
         </div>
-        <label>
+        <label htmlFor="hotel-price-range">
           Price / night
-          <input type="range" min="80" max="5000" value={maxPrice} onChange={e => setMaxPrice(Number(e.target.value))} />
+          <input
+            id="hotel-price-range"
+            type="range"
+            min="80"
+            max="5000"
+            aria-label="Maximum price per night"
+            value={maxPrice}
+            onChange={e => setMaxPrice(Number(e.target.value))}
+          />
           <strong>{formatPrice(maxPrice)}</strong>
         </label>
-        <label>
+        <label htmlFor="hotel-rating-select">
           Rating
-          <select value={rating} onChange={e => setRating(e.target.value)}>
+          <select
+            id="hotel-rating-select"
+            aria-label="Minimum hotel rating"
+            value={rating}
+            onChange={e => setRating(e.target.value)}
+          >
             <option>Any rating</option>
             <option value="4.8">4.8+</option>
             <option value="4.5">4.5+</option>
@@ -209,8 +230,14 @@ export default function HotelsPage() {
               <div className="hotel-card-image">
                 <SmartImage src={hotel.image} alt={hotel.name} sizes="(max-width: 620px) 92vw, (max-width: 900px) 48vw, 31vw" />
                 <span>{hotel.badge}</span>
-                <button className={saved.includes(hotel.id) ? 'saved' : ''} onClick={() => toggleSave(hotel.id)}>
-                  <Heart size={17} fill={saved.includes(hotel.id) ? 'currentColor' : 'none'} />
+                <button
+                  type="button"
+                  className={saved.includes(hotel.id) ? 'saved' : ''}
+                  onClick={() => toggleSave(hotel.id)}
+                  aria-pressed={saved.includes(hotel.id)}
+                  aria-label={saved.includes(hotel.id) ? `Remove ${hotel.name} from saved stays` : `Save ${hotel.name}`}
+                >
+                  <Heart size={17} fill={saved.includes(hotel.id) ? 'currentColor' : 'none'} aria-hidden="true" />
                 </button>
               </div>
               <div className="hotel-card-body">

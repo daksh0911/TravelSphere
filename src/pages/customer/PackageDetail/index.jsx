@@ -74,6 +74,7 @@ export default function PackageDetailPage() {
   const [selectedHotelId, setSelectedHotelId] = useState('1');
   const [selectedVehicleId, setSelectedVehicleId] = useState('0');
   const [bookingNotes, setBookingNotes] = useState('');
+  const [bookingValidationError, setBookingValidationError] = useState('');
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [checkoutBookingDetails, setCheckoutBookingDetails] = useState(null);
   const [bookingSuccess, setBookingSuccess] = useState('');
@@ -185,6 +186,20 @@ export default function PackageDetailPage() {
   const handleBookNow = (e) => {
     e.preventDefault();
     setBookingSuccess('');
+
+    if (!startDate || startDate < todayStr) {
+      setBookingValidationError('Choose a check-in date that is today or in the future.');
+      return;
+    }
+    if (!endDate || endDate <= startDate) {
+      setBookingValidationError('Choose a check-out date after your check-in date.');
+      return;
+    }
+    if (!Number.isInteger(Number(guests)) || Number(guests) < 1 || Number(guests) > 8) {
+      setBookingValidationError('Select between 1 and 8 travelers.');
+      return;
+    }
+    setBookingValidationError('');
 
     const vehicleCost = selectedVehicleId === '1' ? 65 * 3 : selectedVehicleId === '2' ? 95 * 3 : selectedVehicleId === '3' ? 130 * 3 : 0;
     const hotelUpgrade = selectedHotelId === '2' ? 150 * 3 : selectedHotelId === '3' ? 80 * 3 : 0;
@@ -605,7 +620,12 @@ export default function PackageDetailPage() {
               </Link>
             </div>
           ) : (
-            <form onSubmit={handleBookNow}>
+            <form onSubmit={handleBookNow} noValidate>
+              {bookingValidationError && (
+                <div role="alert" style={{ marginBottom: '0.85rem', padding: '0.65rem 0.85rem', borderRadius: '8px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.82rem', fontWeight: 600 }}>
+                  {bookingValidationError}
+                </div>
+              )}
               <div className="pkg-booking-field">
                 <label>Check-in Date</label>
                 <input 
@@ -735,6 +755,8 @@ export default function PackageDetailPage() {
                   className={`btn-wish-pkg ${isWishlisted ? 'saved' : ''}`}
                   onClick={toggleWishlist}
                   disabled={wishlistLoading}
+                  aria-pressed={isWishlisted}
+                  aria-label={isWishlisted ? `Remove ${pkg?.title || 'package'} from wishlist` : `Save ${pkg?.title || 'package'} to wishlist`}
                 >
                   <Heart size={16} fill={isWishlisted ? 'currentColor' : 'none'} />
                   {isWishlisted ? 'Saved in Wishlist' : 'Add to Wishlist'}

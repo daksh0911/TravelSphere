@@ -280,7 +280,18 @@ export default function TransitPage() {
     setSelectedMode((prev) => (prev === nextMode ? prev : nextMode));
   }, [pathname, searchParams]);
   
-  // Checkout modal state for direct booking
+  // Pre-checkout traveler details + checkout modal state
+  const todayIso = new Date().toLocaleDateString('en-CA');
+  const [selectedTransit, setSelectedTransit] = useState(null);
+  const [passengerName, setPassengerName] = useState('');
+  const [passengerEmail, setPassengerEmail] = useState('');
+  const [travelDate, setTravelDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    return d.toLocaleDateString('en-CA');
+  });
+  const [passengerCount, setPassengerCount] = useState(1);
+  const [transitFormError, setTransitFormError] = useState('');
   const [checkoutItem, setCheckoutItem] = useState(null);
 
   // Sync scheduled routes with Transport Provider fleet updates from localStorage
@@ -344,15 +355,50 @@ export default function TransitPage() {
   }, [combinedSchedules, selectedMode, selectedClass, searchQuery]);
 
   const handleBookTransit = (transit) => {
+    setSelectedTransit(transit);
+    setPassengerCount(1);
+    setTransitFormError('');
+  };
+
+  const handleConfirmTransitDetails = (e) => {
+    e.preventDefault();
+    if (!selectedTransit) return;
+    if (passengerName.trim().length < 2) {
+      setTransitFormError('Enter the lead passenger full name (at least 2 characters).');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(passengerEmail.trim())) {
+      setTransitFormError('Enter a valid email address for boarding pass delivery.');
+      return;
+    }
+    if (!travelDate || travelDate < todayIso) {
+      setTransitFormError('Choose a departure date that is today or in the future.');
+      return;
+    }
+    const maxSeats = Math.max(1, Number(selectedTransit.seatsLeft) || 1);
+    const pax = Number(passengerCount);
+    if (!Number.isInteger(pax) || pax < 1 || pax > maxSeats) {
+      setTransitFormError(`Select between 1 and ${maxSeats} passenger${maxSeats === 1 ? '' : 's'}.`);
+      return;
+    }
+    setTransitFormError('');
+    const t = selectedTransit;
+    setSelectedTransit(null);
     setCheckoutItem({
-      id: transit.id,
-      title: `${transit.carrier} · ${transit.originCity.split(',')[0]} → ${transit.destinationCity.split(',')[0]}`,
-      price: transit.price,
-      type: transit.mode === 'flight' ? 'Flight Ticket' : (transit.mode === 'train' ? 'Train Ticket' : 'Bus Ticket'),
-      code: transit.code,
-      departure: transit.departureTime,
-      destination: transit.destinationCity,
-      date: '2026-12-15'
+      id: t.id,
+      title: `${t.carrier} · ${t.originCity.split(',')[0]} → ${t.destinationCity.split(',')[0]}`,
+      price: t.price * pax,
+      subtotal: t.price * pax,
+      type: t.mode,
+      code: t.code,
+      departure: t.originCity.split(',')[0],
+      departureTime: t.departureTime,
+      destination: t.destinationCity,
+      startDate: travelDate,
+      endDate: travelDate,
+      guests: pax,
+      renterName: passengerName.trim(),
+      renterEmail: passengerEmail.trim()
     });
   };
 
@@ -583,6 +629,104 @@ export default function TransitPage() {
           )}
         </div>
       </section>
+
+      {/* PRE-CHECKOUT TRAVELER DETAILS & VALIDATION MODAL */}
+      {selectedTransit && (
+        <div
+          style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(15, 23, 42, 0.65)', display: 'grid', placeItems: 'center', padding: '16px' }}
+          onClick={() => setSelectedTransit(null)}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Passenger details for ${selectedTransit.carrier}`}
+            noValidate
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleConfirmTransitDetails}
+            style={{ width: 'min(460px, 100%)', background: '#fff', borderRadius: '18px', padding: '24px', boxShadow: '0 24px 60px rgba(15,23,42,0.35)', display: 'grid', gap: '12px' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.15rem', color: '#1c1917' }}>Passenger & Departure Details</h3>
+                <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#57534e' }}>
+                  {selectedTransit.carrier} · {selectedTransit.originCity.split(',')[0]} → {selectedTransit.destinationCity.split(',')[0]}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close passenger details"
+                onClick={() => setSelectedTransit(null)}
+                style={{ border: '1px solid #e7e5e4', background: '#fafaf9', borderRadius: '999px', width: '32px', height: '32px', cursor: 'pointer', fontWeight: 700 }}
+              >
+                ×
+              </button>
+            </div>
+            {transitFormError && (
+              <div role="alert" style={{ padding: '8px 12px', borderRadius: '8px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.82rem', fontWeight: 600 }}>
+                {transitFormError}
+              </div>
+            )}
+            <label htmlFor="transit-passenger-name" style={{ display: 'grid', gap: '4px', fontSize: '0.82rem', fontWeight: 700, color: '#292524' }}>
+              Lead Passenger Full Name *
+              <input
+                id="transit-passenger-name"
+                type="text"
+                required
+                value={passengerName}
+                onChange={(e) => setPassengerName(e.target.value)}
+                placeholder="Enter full name as on ID"
+                style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid #d6d3d1', fontSize: '0.9rem' }}
+              />
+            </label>
+            <label htmlFor="transit-passenger-email" style={{ display: 'grid', gap: '4px', fontSize: '0.82rem', fontWeight: 700, color: '#292524' }}>
+              Ticket Delivery Email *
+              <input
+                id="transit-passenger-email"
+                type="email"
+                required
+                value={passengerEmail}
+                onChange={(e) => setPassengerEmail(e.target.value)}
+                placeholder="you@example.com"
+                style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid #d6d3d1', fontSize: '0.9rem' }}
+              />
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <label htmlFor="transit-travel-date" style={{ display: 'grid', gap: '4px', fontSize: '0.82rem', fontWeight: 700, color: '#292524' }}>
+                Departure Date *
+                <input
+                  id="transit-travel-date"
+                  type="date"
+                  required
+                  min={todayIso}
+                  value={travelDate}
+                  onChange={(e) => setTravelDate(e.target.value)}
+                  style={{ padding: '10px 10px', borderRadius: '8px', border: '1px solid #d6d3d1', fontSize: '0.86rem' }}
+                />
+              </label>
+              <label htmlFor="transit-passenger-count" style={{ display: 'grid', gap: '4px', fontSize: '0.82rem', fontWeight: 700, color: '#292524' }}>
+                Passengers (max {selectedTransit.seatsLeft}) *
+                <input
+                  id="transit-passenger-count"
+                  type="number"
+                  required
+                  min={1}
+                  max={selectedTransit.seatsLeft}
+                  value={passengerCount}
+                  onChange={(e) => setPassengerCount(Number(e.target.value))}
+                  style={{ padding: '10px 10px', borderRadius: '8px', border: '1px solid #d6d3d1', fontSize: '0.9rem' }}
+                />
+              </label>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px', padding: '10px 12px', borderRadius: '10px', background: '#fafaf9', border: '1px solid #e7e5e4' }}>
+              <span style={{ fontSize: '0.84rem', color: '#57534e' }}>Estimated total</span>
+              <strong style={{ fontSize: '1.05rem', color: '#a3704c' }}>{formatPrice(selectedTransit.price * Math.max(1, Number(passengerCount) || 1))}</strong>
+            </div>
+            <button type="submit" className="transit-book-btn" style={{ width: '100%', justifyContent: 'center', padding: '12px' }}>
+              Continue to Checkout <ArrowRight size={15} />
+            </button>
+          </form>
+        </div>
+      )}
 
       {/* CHECKOUT MODAL INTEGRATION */}
       {checkoutItem && (

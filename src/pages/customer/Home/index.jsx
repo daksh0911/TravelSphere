@@ -31,6 +31,7 @@ import { VEHICLES } from '../../../data/vehicleCatalog';
 import api from '../../../services/api';
 import { useCurrency } from '../../../context/useCurrency';
 import { useAuth } from '../../../context/useAuth';
+import usePageTitle from '../../../hooks/usePageTitle';
 import './Home.css';
 
 const FEATURED = FEATURED_DESTINATION_IDS.map((id) => {
@@ -105,6 +106,7 @@ const headlineLineVariants = {
 };
 
 export default function Home() {
+  usePageTitle();
   const prefersReducedMotion = useReducedMotion();
   const { formatPrice } = useCurrency();
   const { user } = useAuth();

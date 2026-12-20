@@ -1204,8 +1204,16 @@ app.post('/api/hotels', roleOrAdmin('HOTEL_MANAGER'), async (req, res) => {
 });
 
 // ---------------- VEHICLES ----------------
-app.get('/api/vehicles', async (_req, res) => {
-  try { return res.json({ success: true, vehicles: await getAllVehicles() }); }
+const SCHEDULED_TRANSIT_TYPES = new Set(['flight', 'train', 'bus', 'coach', 'rail', 'plane', 'aircraft']);
+app.get('/api/vehicles', async (req, res) => {
+  try {
+    const all = await getAllVehicles();
+    const includeTransit = req.query.includeTransit === 'true' || req.query.includeTransit === '1';
+    const vehicles = includeTransit
+      ? all
+      : all.filter(v => !SCHEDULED_TRANSIT_TYPES.has(String(v?.type || v?.category || '').trim().toLowerCase()));
+    return res.json({ success: true, vehicles });
+  }
   catch { return safeError(res, 500, 'Failed to fetch vehicles.'); }
 });
 
