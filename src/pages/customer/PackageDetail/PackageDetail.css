@@ -42,8 +42,9 @@
 
 .pkg-hero-breadcrumbs {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.35rem 0.5rem;
   font-size: 0.8rem;
   color: rgba(255, 255, 255, 0.75);
   margin-bottom: 0.75rem;
