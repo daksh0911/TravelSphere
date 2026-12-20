@@ -1634,6 +1634,15 @@
 }
 
 @media (max-width: 768px) {
+  .ts-fast-booking-modal,
+  .ts-modal-card {
+    padding: 1.15rem !important;
+  }
+  .ts-fast-booking-modal [style*="grid-template-columns: 1fr 1fr"],
+  .ts-modal-card [style*="grid-template-columns: 1fr 1fr"],
+  .ts-dashboard-container [style*="grid-template-columns: 1fr 1fr"] {
+    grid-template-columns: 1fr !important;
+  }
   .ts-dashboard-page {
     overflow-x: hidden !important;
     width: 100% !important;
@@ -2488,7 +2497,7 @@
 .ts-trip-plans-grid,
 .ts-guides-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 1.25rem;
 }
 

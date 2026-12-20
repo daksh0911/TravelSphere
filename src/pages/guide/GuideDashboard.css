@@ -319,7 +319,7 @@
 /* 4. REQUEST CARDS: Customer details, fees & accept/reject actions */
 .requests-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 1.5rem;
   align-items: stretch;
 }

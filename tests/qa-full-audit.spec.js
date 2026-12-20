@@ -9,6 +9,7 @@
  * Run:
  *   npx playwright test tests/qa-full-audit.spec.js
  */
+/* global process */
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';

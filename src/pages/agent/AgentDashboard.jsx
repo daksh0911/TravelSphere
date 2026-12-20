@@ -1281,7 +1281,7 @@ const AgentDashboard = () => {
                     </button>
                   </div>
                 ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.25rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: '1.25rem' }}>
                     {tripPlans.map((plan) => {
                       const planId = plan.tplan_id || plan.id;
                       const st = String(plan.status || 'New Request');

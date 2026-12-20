@@ -352,7 +352,7 @@
 /* 6. OVERVIEW PANELS */
 .admin-sections-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
   gap: 1.75rem;
 }
 
@@ -690,7 +690,7 @@
 /* 8. APPROVAL CARDS GRID */
 .approval-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 1.75rem;
 }
 
@@ -782,7 +782,7 @@
 /* 9. PACKAGES GRID ADMIN */
 .packages-grid-admin {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 1.75rem;
 }
 
@@ -1284,6 +1284,15 @@
   .complaint-card {
     min-width: 0;
     max-width: 100%;
+  }
+
+  .admin-dashboard-container [style*="grid-template-columns: 1fr 1fr"],
+  .admin-dashboard-container [style*="grid-template-columns: 1fr 1fr 1fr"],
+  .admin-dashboard-container [style*="grid-template-columns: 1.5fr 1fr"],
+  .admin-modal-card [style*="grid-template-columns: 1fr 1fr"],
+  .admin-modal-card [style*="grid-template-columns: 1fr 1fr 1fr"],
+  .admin-modal-card [style*="grid-template-columns: 1.5fr 1fr"] {
+    grid-template-columns: 1fr !important;
   }
 
   .admin-header {

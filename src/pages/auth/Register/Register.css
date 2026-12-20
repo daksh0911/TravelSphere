@@ -751,6 +751,19 @@
 }
 
 @media (max-width: 620px) {
+  .register-story {
+    max-width: 100%;
+    overflow: hidden;
+    padding: 36px 20px;
+    min-height: auto;
+  }
+  .register-story h1 {
+    font-size: clamp(2.4rem, 11vw, 3.2rem);
+    line-height: 0.96;
+  }
+  .register-story-orbit {
+    display: none;
+  }
   .register-topbar {
     height: 62px;
     padding: 0 18px;

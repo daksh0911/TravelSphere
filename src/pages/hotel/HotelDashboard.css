@@ -461,7 +461,7 @@
 /* Overview Split Grid */
 .overview-split-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: 1.5rem;
   margin-bottom: 2rem;
 }
@@ -807,7 +807,7 @@
 /* 5. ROOM CARDS: Improved ratio, pricing callout, status & actions */
 .rooms-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 1.75rem;
 }
 

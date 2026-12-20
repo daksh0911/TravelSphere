@@ -301,7 +301,7 @@
 /* 4. ROUTE CARDS: Origin -> Destination flow, times & duration */
 .services-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 1.75rem;
   padding-bottom: 90px;
 }
@@ -546,7 +546,7 @@
 /* 5. SCHEDULES TAB: Row-based layout */
 .schedules-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
   gap: 1.15rem;
 }
 
@@ -1206,5 +1206,8 @@
   }
   .form-row-2 {
     grid-template-columns: 1fr;
+  }
+  .transport-dashboard-container [style*="grid-template-columns: 1fr 1fr"] {
+    grid-template-columns: 1fr !important;
   }
 }

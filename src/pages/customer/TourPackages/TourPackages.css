@@ -744,6 +744,20 @@
 
   .package-sort {
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    width: 100%;
+    white-space: normal;
+  }
+
+  .package-sort label {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .package-sort select {
+    max-width: 100%;
   }
 
   .package-grid {
