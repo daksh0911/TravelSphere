@@ -10,7 +10,7 @@ export const VEHICLES = [
     category: 'Cars & Sedans',
     type: 'Executive Sedan',
     price: 120,
-    seats: 4,
+    seats: 5,
     luggage: 3,
     gear: 'Automatic',
     image: '/vehicle-images/mercedes-e-class.webp',
@@ -26,7 +26,7 @@ export const VEHICLES = [
     category: 'Cars & Sedans',
     type: 'Compact Sedan',
     price: 45,
-    seats: 4,
+    seats: 5,
     luggage: 2,
     gear: 'Automatic',
     image: '/vehicle-images/toyota-camry.webp',
@@ -42,7 +42,7 @@ export const VEHICLES = [
     category: 'Cars & Sedans',
     type: 'Sport Sedan',
     price: 50,
-    seats: 4,
+    seats: 5,
     luggage: 2,
     gear: 'Automatic',
     image: '/vehicle-images/honda-civic.webp',
@@ -90,7 +90,7 @@ export const VEHICLES = [
     category: 'Cars & Sedans',
     type: 'Executive Sedan',
     price: 145,
-    seats: 4,
+    seats: 5,
     luggage: 3,
     gear: 'Automatic',
     image: '/vehicle-images/bmw-5-series.webp',
@@ -122,7 +122,7 @@ export const VEHICLES = [
     category: 'Cars & Sedans',
     type: 'Luxury Sedan',
     price: 138,
-    seats: 4,
+    seats: 5,
     luggage: 3,
     gear: 'Automatic',
     image: '/vehicle-images/audi-a6.webp',
@@ -138,7 +138,7 @@ export const VEHICLES = [
     category: 'Cars & Sedans',
     type: 'Premium Sedan',
     price: 125,
-    seats: 4,
+    seats: 5,
     luggage: 3,
     gear: 'Automatic',
     image: '/vehicle-images/lexus-es-350.webp',
@@ -453,11 +453,20 @@ export const getVehicleById = (id, extraVehicles = []) => {
 export const getRentalSpecifications = (vehicle) => {
   const isBike = isMotorcycleVehicle(vehicle);
   const isSuv = vehicle?.category === 'SUVs & 4x4';
+  const vName = String(vehicle?.name || '').toLowerCase();
+  const isPerformanceCoupe = vName.includes('mustang') || String(vehicle?.type || '').toLowerCase().includes('sports coupe');
+  const fuelPolicy = isBike
+    ? 'Full-to-Full Fuel Tank · Unleaded Petrol'
+    : isPerformanceCoupe
+      ? 'Full-to-Full Fuel Policy · Premium Unleaded Petrol'
+      : isSuv
+        ? 'Full-to-Full Fuel Policy · Petrol / AWD Variant'
+        : 'Full-to-Full Fuel Policy · Petrol / Hybrid Ready';
 
   return {
     isBike,
     mileagePolicy: 'Unlimited Kilometers Included',
-    fuelPolicy: isBike ? 'Full-to-Full Fuel Tank · Unleaded Petrol' : 'Full-to-Full Fuel Policy · Eco / Hybrid Ready',
+    fuelPolicy,
     licenseRequired: isBike ? 'Valid Motorcycle Endorsement (Class A / Intl Permit)' : 'Valid Driver’s License (Held 1+ Years) / IDP',
     minimumAge: isBike ? '21+ years rider age' : (vehicle?.price >= 130 ? '25+ years driver age' : '21+ years driver age'),
     depositPolicy: 'Refundable zero-hold card verification at pickup',

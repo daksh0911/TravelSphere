@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { HashRouter } from 'react-router-dom';
+import { HashRouter, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import AppRoutes from './routes/AppRoutes';
 import { AuthProvider } from './context/AuthContext';
@@ -9,6 +9,11 @@ import SiteCommandCenter from './components/common/SiteCommandCenter';
 import Toaster from './components/common/Toaster';
 import ErrorBoundary from './components/common/ErrorBoundary';
 const LiveTravelMessenger = lazy(() => import('./components/common/LiveTravelMessenger'));
+
+function RoutedErrorBoundary({ children }) {
+  const { pathname } = useLocation();
+  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>;
+}
 
 function App() {
   const isMobile = typeof window !== 'undefined' && (window.innerWidth <= 768 || window.matchMedia('(max-width: 768px)').matches);
@@ -21,9 +26,9 @@ function App() {
           <HashRouter>
             <SiteCommandCenter />
             <Toaster />
-            <ErrorBoundary>
+            <RoutedErrorBoundary>
               <AppRoutes />
-            </ErrorBoundary>
+            </RoutedErrorBoundary>
             <Suspense fallback={null}>
               <LiveTravelMessenger />
             </Suspense>

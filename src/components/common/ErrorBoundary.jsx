@@ -13,6 +13,12 @@ export default class ErrorBoundary extends Component {
     console.error('TravelSphere UI error:', error, info?.componentStack);
   }
 
+  componentDidUpdate(prevProps) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false });
+    }
+  }
+
   componentDidMount() {
     window.addEventListener('hashchange', this.handleReset);
     window.addEventListener('popstate', this.handleReset);

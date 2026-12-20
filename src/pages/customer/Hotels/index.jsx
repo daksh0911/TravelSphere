@@ -18,6 +18,19 @@ const getLocalDateOffset = (days = 0) => {
   return d.toLocaleDateString('en-CA');
 };
 
+const addDaysToIso = (isoStr, days = 1) => {
+  const base = isoStr ? new Date(`${isoStr}T00:00:00`) : new Date();
+  if (Number.isNaN(base.getTime())) return getLocalDateOffset(days);
+  base.setDate(base.getDate() + days);
+  return base.toLocaleDateString('en-CA');
+};
+
+const ROOM_TIERS = [
+  { id: 'standard', label: 'Standard / Garden Room', surcharge: 0 },
+  { id: 'deluxe', label: 'Deluxe View Room', surcharge: 45 },
+  { id: 'suite', label: 'Signature Luxury Suite', surcharge: 140 },
+];
+
 export default function HotelsPage() {
   usePageTitle('Hotels');
   const { formatPrice, currency } = useCurrency();
@@ -31,6 +44,8 @@ export default function HotelsPage() {
   const [modalCheckIn, setModalCheckIn] = useState(defaultBookingDates.checkIn);
   const [modalCheckOut, setModalCheckOut] = useState(defaultBookingDates.checkOut);
   const [modalGuests, setModalGuests] = useState(initialGuests);
+  const [modalRoomTier, setModalRoomTier] = useState('standard');
+  const [modalDateError, setModalDateError] = useState('');
   const [sortBy, setSortBy] = useState('recommended');
   const [viewMode, setViewMode] = useState('grid');
   const [query, setQuery] = useState(() => searchParams.get('q') || searchParams.get('search') || '');
@@ -117,13 +132,23 @@ export default function HotelsPage() {
     const data = Object.fromEntries(new FormData(e.currentTarget));
     const checkIn = data.checkIn || defaultBookingDates.checkIn;
     const checkOut = data.checkOut || defaultBookingDates.checkOut;
-    const nights = Math.max(1, Math.round((new Date(checkOut) - new Date(checkIn)) / (1000 * 60 * 60 * 24))) || 1;
+    if (!checkIn || checkIn < defaultBookingDates.min) {
+      setModalDateError('Choose a check-in date that is today or later.');
+      return;
+    }
+    if (!checkOut || checkOut <= checkIn) {
+      setModalDateError('Check-out date must be at least 1 night after check-in.');
+      return;
+    }
+    setModalDateError('');
+    const nights = Math.max(1, Math.round((new Date(`${checkOut}T00:00:00`) - new Date(`${checkIn}T00:00:00`)) / (1000 * 60 * 60 * 24)));
     const guests = Number(data.guests) || 2;
-    const subtotal = selected.price * nights;
+    const tier = ROOM_TIERS.find(t => t.id === modalRoomTier) || ROOM_TIERS[0];
+    const subtotal = (selected.price + tier.surcharge) * nights;
 
     // Launch Checkout Modal (Tasks 1, 2, 3)
     setCheckoutDetails({
-      title: `${selected.name} (${selected.type || 'Room'})`,
+      title: `${selected.name} (${tier.label})`,
       type: 'hotel',
       id: selected.id,
       hotelId: selected.id,
@@ -340,10 +365,9 @@ export default function HotelsPage() {
                   onChange={e => {
                     const next = e.target.value;
                     setModalCheckIn(next);
+                    setModalDateError('');
                     if (next && modalCheckOut <= next) {
-                      const d = new Date(next);
-                      d.setDate(d.getDate() + 1);
-                      setModalCheckOut(d.toLocaleDateString('en-CA'));
+                      setModalCheckOut(addDaysToIso(next, 1));
                     }
                   }}
                 />
@@ -354,11 +378,33 @@ export default function HotelsPage() {
                   name="checkOut"
                   type="date"
                   required
-                  min={modalCheckIn || defaultBookingDates.min}
+                  min={addDaysToIso(modalCheckIn || defaultBookingDates.min, 1)}
                   value={modalCheckOut}
-                  onChange={e => setModalCheckOut(e.target.value)}
+                  onChange={e => {
+                    setModalCheckOut(e.target.value);
+                    setModalDateError('');
+                  }}
                 />
               </label>
+              <label htmlFor="hotel-modal-room">Room Type
+                <select
+                  id="hotel-modal-room"
+                  name="roomTier"
+                  value={modalRoomTier}
+                  onChange={e => setModalRoomTier(e.target.value)}
+                >
+                  {ROOM_TIERS.map(tier => (
+                    <option key={tier.id} value={tier.id}>
+                      {tier.label}{tier.surcharge > 0 ? ` (+${formatPrice(tier.surcharge)} / night)` : ' (Included)'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {modalDateError && (
+                <div role="alert" style={{ color: '#b91c1c', fontSize: '0.82rem', fontWeight: 600 }}>
+                  {modalDateError}
+                </div>
+              )}
               <label htmlFor="hotel-modal-guests">Guests
                 <select
                   id="hotel-modal-guests"
@@ -377,12 +423,13 @@ export default function HotelsPage() {
                 </select>
               </label>
               {(() => {
-                const nights = Math.max(1, Math.round((new Date(modalCheckOut) - new Date(modalCheckIn)) / (1000 * 60 * 60 * 24)) || 1);
+                const nights = Math.max(1, Math.round((new Date(`${modalCheckOut}T00:00:00`) - new Date(`${modalCheckIn}T00:00:00`)) / (1000 * 60 * 60 * 24)) || 1);
+                const tier = ROOM_TIERS.find(t => t.id === modalRoomTier) || ROOM_TIERS[0];
                 return (
                   <div className="hotel-booking-note">
                     <BedDouble size={17} />
                     <span>
-                      <strong>Estimated stay total: {formatPrice(selected.price * nights)} ({nights} {nights === 1 ? 'night' : 'nights'})</strong>
+                      <strong>Estimated stay total: {formatPrice((selected.price + tier.surcharge) * nights)} ({nights} {nights === 1 ? 'night' : 'nights'} · {tier.label})</strong>
                       <small>{selected.amenities.join(' · ')} · Taxes included in demo quote.</small>
                     </span>
                   </div>

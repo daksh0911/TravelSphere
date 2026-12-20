@@ -27,6 +27,7 @@ export default function UrgentTravelLineModal({ isOpen, onClose, initialTopic = 
   const [details, setDetails] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [ticketId, setTicketId] = useState('');
+  const [formError, setFormError] = useState('');
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -54,7 +55,18 @@ export default function UrgentTravelLineModal({ isOpen, onClose, initialTopic = 
 
   const handleRequestCallback = async (e) => {
     e.preventDefault();
-    if (!contactPhone.trim() || !details.trim()) return;
+    const rawPhone = contactPhone.trim();
+    const digitsOnly = rawPhone.replace(/\D/g, '');
+    const msg = details.trim();
+    if (!/^[+\d()\s-]{7,20}$/.test(rawPhone) || digitsOnly.length < 7 || digitsOnly.length > 15) {
+      setFormError('Enter a valid phone or WhatsApp number (7 to 15 digits, e.g. +91 98765 43210).');
+      return;
+    }
+    if (msg.length < 10) {
+      setFormError('Please describe your urgent situation in at least 10 characters.');
+      return;
+    }
+    setFormError('');
     setSubmitting(true);
 
     const priorityTicket = `TS-URG-${Date.now().toString().slice(-6)}`;
@@ -153,7 +165,12 @@ export default function UrgentTravelLineModal({ isOpen, onClose, initialTopic = 
             </div>
           </div>
         ) : (
-          <form className="urgent-callback-form" onSubmit={handleRequestCallback}>
+          <form className="urgent-callback-form" onSubmit={handleRequestCallback} noValidate>
+            {formError && (
+              <div role="alert" style={{ padding: '0.65rem 0.85rem', borderRadius: '10px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.82rem', fontWeight: 600 }}>
+                {formError}
+              </div>
+            )}
             <div className="urgent-form-grid">
               <label>
                 Booking Reference (Optional)
@@ -169,8 +186,14 @@ export default function UrgentTravelLineModal({ isOpen, onClose, initialTopic = 
                 <input
                   type="tel"
                   required
+                  minLength={7}
+                  maxLength={20}
+                  pattern="[+0-9()\\s\\-]{7,20}"
                   value={contactPhone}
-                  onChange={(e) => setContactPhone(e.target.value)}
+                  onChange={(e) => {
+                    setContactPhone(e.target.value);
+                    if (formError) setFormError('');
+                  }}
                   placeholder="+91 98765 43210"
                 />
               </label>
@@ -192,8 +215,12 @@ export default function UrgentTravelLineModal({ isOpen, onClose, initialTopic = 
               <textarea
                 rows={3}
                 required
+                minLength={10}
                 value={details}
-                onChange={(e) => setDetails(e.target.value)}
+                onChange={(e) => {
+                  setDetails(e.target.value);
+                  if (formError) setFormError('');
+                }}
                 placeholder="Share your destination, flight/hotel details, and what happened..."
               />
             </label>

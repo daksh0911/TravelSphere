@@ -352,7 +352,7 @@ function VehicleBookingInner({ id }) {
               <div className="vb-spec-pills">
                 <span><Users size={15} aria-hidden="true" /> {vehicle.seats} {isBike ? 'Riders' : 'Seats'}</span>
                 <span><Gauge size={15} aria-hidden="true" /> {vehicle.gear}</span>
-                <span><Luggage size={15} aria-hidden="true" /> {vehicle.luggage} {isBike ? 'Panniers/Bags' : 'Bags'}</span>
+                <span><Luggage size={15} aria-hidden="true" /> {vehicle.luggage} {isBike ? (vehicle.luggage === 1 ? 'Pannier / Bag' : 'Panniers / Bags') : (vehicle.luggage === 1 ? 'Bag' : 'Bags')}</span>
                 <span><MapPin size={15} aria-hidden="true" /> {vehicle.pickup}</span>
               </div>
 

@@ -12,6 +12,24 @@
   font-family: var(--font-body, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
 }
 
+.ts-messenger-wrapper.compact-corner {
+  bottom: 16px;
+  right: 14px;
+}
+
+.ts-messenger-wrapper.compact-corner .ts-messenger-launcher {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.ts-messenger-wrapper.compact-corner .ts-launcher-label,
+.ts-messenger-wrapper.compact-corner .launcher-pulse-dot {
+  display: none;
+}
+
 /* Ensure page content has bottom clearance for floating launcher */
 .ts-dashboard-page,
 .admin-dashboard-container,

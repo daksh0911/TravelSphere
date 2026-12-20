@@ -190,6 +190,7 @@ export default function LiveTravelMessenger() {
 
   // Derived convenience states (suppress expanded overlay on auth routes without effect-driven state updates)
   const isAuthRoute = pathname === '/login' || pathname === '/register';
+  const isStickyDetailRoute = /^\/(vehicles|packages)\/[^/]+/.test(pathname);
   const isOpen = !isAuthRoute && (viewMode === 'standard' || viewMode === 'maximized');
   const isFullScreen = viewMode === 'maximized';
   const isMinimized = !isAuthRoute && viewMode === 'minimized';
@@ -278,7 +279,7 @@ export default function LiveTravelMessenger() {
     <>
       {/* 1. CLOSED MODE: FLOATING LAUNCHER BUTTON */}
       {viewMode === 'closed' && (
-        <div className="ts-messenger-wrapper">
+        <div className={`ts-messenger-wrapper${isStickyDetailRoute ? ' compact-corner' : ''}`}>
           <button 
             type="button"
             className="ts-messenger-launcher" 
@@ -288,7 +289,7 @@ export default function LiveTravelMessenger() {
           >
             <span className="launcher-pulse-dot" />
             <Sparkles size={17} color="#f59e0b" />
-            <span>TravelMate AI</span>
+            <span className="ts-launcher-label">TravelMate AI</span>
             {unreadCount > 0 && <span className="launcher-badge">{unreadCount}</span>}
           </button>
         </div>
