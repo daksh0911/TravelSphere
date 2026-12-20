@@ -39,7 +39,8 @@ export function formatCurrencyPrice(amountInUSD, currencyCode = 'USD', options =
     ? options.decimals
     : info.decimals;
   const converted = convertUsdAmount(amountInUSD, currencyCode, useDecimals);
-  const formatted = converted.toLocaleString(undefined, {
+  const locale = currencyCode === 'INR' ? 'en-IN' : 'en-US';
+  const formatted = converted.toLocaleString(locale, {
     minimumFractionDigits: useDecimals,
     maximumFractionDigits: useDecimals,
   });

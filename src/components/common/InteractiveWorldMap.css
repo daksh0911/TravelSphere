@@ -112,6 +112,10 @@
 .ts-custom-div-icon {
   background: transparent !important;
   border: none !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto !important;
 }
 
 .ts-pin-wrapper {
@@ -119,9 +123,9 @@
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  transform: translate(-50%, -50%);
   cursor: pointer;
   user-select: none;
+  pointer-events: auto;
 }
 
 .ts-pin-badge {

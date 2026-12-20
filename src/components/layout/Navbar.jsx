@@ -4,6 +4,7 @@ import { ChevronDown, LogOut, Menu, Search, Sparkles, X } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
 import { useCurrency } from '../../context/useCurrency';
 import { openCommandPalette } from '../common/siteCommandCenterActions';
+import toast from '../../services/toast';
 import './Navbar.css';
 
 const PRIMARY_LINKS = [
@@ -191,7 +192,7 @@ const Navbar = () => {
             ) : 'Sign In'}
           </Link>
           {isAuthenticated && (
-            <button type="button" className="nav-logout-btn" onClick={logout} aria-label="Sign out" title="Sign out">
+            <button type="button" className="nav-logout-btn" onClick={() => { logout(); toast('Signed out successfully.'); }} aria-label="Sign out" title="Sign out">
               <LogOut size={15} aria-hidden="true" />
             </button>
           )}
@@ -243,7 +244,7 @@ const Navbar = () => {
             <div className="mobile-nav-account">
               <Link to={accountPath} onClick={closeMobile} className="mobile-account-primary">{isAuthenticated ? 'My account' : 'Sign In'}</Link>
               {isAuthenticated
-                ? <button type="button" className="mobile-account-secondary" onClick={() => { closeMobile(); logout(); }}>Sign out</button>
+                ? <button type="button" className="mobile-account-secondary" onClick={() => { closeMobile(); logout(); toast('Signed out successfully.'); }}>Sign out</button>
                 : <Link to="/register" onClick={closeMobile} className="mobile-account-secondary">Create account</Link>}
             </div>
           </div>

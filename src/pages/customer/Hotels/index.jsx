@@ -22,7 +22,7 @@ export default function HotelsPage() {
   usePageTitle('Hotels');
   const { formatPrice, currency } = useCurrency();
   const [searchParams] = useSearchParams();
-  const initialGuests = Math.min(6, Math.max(1, Number(searchParams.get('guests')) || 2));
+  const initialGuests = Math.min(8, Math.max(1, Number(searchParams.get('guests')) || 2));
   const [defaultBookingDates] = useState(() => ({
     min: getLocalDateOffset(0),
     checkIn: searchParams.get('checkIn') || getLocalDateOffset(1),
@@ -372,6 +372,8 @@ export default function HotelsPage() {
                   <option value="4">4</option>
                   <option value="5">5</option>
                   <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
                 </select>
               </label>
               {(() => {

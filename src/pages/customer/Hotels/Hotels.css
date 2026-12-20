@@ -145,6 +145,13 @@
   color: var(--color-primary);
   font: inherit;
   font-weight: 800;
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 1.15rem;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a3704c' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0 center;
 }
 
 .hotel-search-panel select option {
@@ -192,6 +199,9 @@
 
 /* ── Hotel Card ───────────────────────────────────────────────── */
 .hotel-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   background: var(--color-bg-white);
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 16px;
@@ -267,6 +277,9 @@
 
 .hotel-card-body {
   padding: 18px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
 }
 
 .hotel-card-location {
@@ -330,6 +343,7 @@
   align-items: end;
   border-top: 1px solid rgba(0, 0, 0, 0.08);
   padding-top: 13px;
+  margin-top: auto;
 }
 
 .hotel-card-footer small,

@@ -331,16 +331,10 @@ export default function TransitPage() {
     return [...newItems, ...TRANSIT_SCHEDULES];
   }, []);
 
-  const filteredTransit = useMemo(() => {
+  const filteredTransitPool = useMemo(() => {
     return combinedSchedules.filter(item => {
-      // Mode filter
-      if (selectedMode !== 'all' && item.mode !== selectedMode) return false;
-      
-      // Class filter
       if (selectedClass === 'first' && !item.cabinClass.toLowerCase().includes('first') && !item.cabinClass.toLowerCase().includes('executive') && !item.cabinClass.toLowerCase().includes('business')) return false;
       if (selectedClass === 'economy' && !item.cabinClass.toLowerCase().includes('economy') && !item.cabinClass.toLowerCase().includes('classic') && !item.cabinClass.toLowerCase().includes('comfort') && !item.cabinClass.toLowerCase().includes('single')) return false;
-
-      // Search query
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchesCarrier = item.carrier.toLowerCase().includes(q);
@@ -349,10 +343,21 @@ export default function TransitPage() {
         const matchesCode = item.code.toLowerCase().includes(q);
         if (!matchesCarrier && !matchesOrigin && !matchesDest && !matchesCode) return false;
       }
-
       return true;
     });
-  }, [combinedSchedules, selectedMode, selectedClass, searchQuery]);
+  }, [combinedSchedules, selectedClass, searchQuery]);
+
+  const filteredTransit = useMemo(
+    () => (selectedMode === 'all' ? filteredTransitPool : filteredTransitPool.filter(item => item.mode === selectedMode)),
+    [filteredTransitPool, selectedMode]
+  );
+
+  const modeCounts = useMemo(() => ({
+    all: filteredTransitPool.length,
+    flight: filteredTransitPool.filter(t => t.mode === 'flight').length,
+    train: filteredTransitPool.filter(t => t.mode === 'train').length,
+    bus: filteredTransitPool.filter(t => t.mode === 'bus').length,
+  }), [filteredTransitPool]);
 
   const handleBookTransit = (transit) => {
     setSelectedTransit(transit);
@@ -452,7 +457,7 @@ export default function TransitPage() {
                 className={`transit-mode-btn ${selectedMode === 'all' ? 'active' : ''}`}
                 onClick={() => setSelectedMode('all')}
               >
-                <span>All Transit ({TRANSIT_SCHEDULES.length})</span>
+                <span>All Transit ({modeCounts.all})</span>
               </button>
               <button 
                 type="button" 
@@ -460,7 +465,7 @@ export default function TransitPage() {
                 onClick={() => setSelectedMode('flight')}
               >
                 <Plane size={16} />
-                <span>Flights (4)</span>
+                <span>Flights ({modeCounts.flight})</span>
               </button>
               <button 
                 type="button" 
@@ -468,7 +473,7 @@ export default function TransitPage() {
                 onClick={() => setSelectedMode('train')}
               >
                 <Train size={16} />
-                <span>High-Speed Trains (4)</span>
+                <span>High-Speed Trains ({modeCounts.train})</span>
               </button>
               <button 
                 type="button" 
@@ -476,7 +481,7 @@ export default function TransitPage() {
                 onClick={() => setSelectedMode('bus')}
               >
                 <Bus size={16} />
-                <span>Intercity Coaches (3)</span>
+                <span>Intercity Coaches ({modeCounts.bus})</span>
               </button>
             </div>
 

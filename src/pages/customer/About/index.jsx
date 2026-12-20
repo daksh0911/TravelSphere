@@ -14,11 +14,11 @@ const stats = [
 ];
 
 const team = [
-  { name: 'Daksh', role: 'Founder & Journey Curator', emoji: '🧭' },
-  { name: 'Hriday', role: 'Head of Travel Experiences', emoji: '🌍' },
-  { name: 'Manav', role: 'Technology & Platform Lead', emoji: '💻' },
-  { name: 'Misha', role: 'Guest Experience Guide', emoji: '✨' },
-  { name: 'Mahi', role: 'Destination Storyteller', emoji: '📸' },
+  { name: 'Daksh', role: 'Founder & Journey Curator', initials: 'D' },
+  { name: 'Hriday', role: 'Head of Travel Experiences', initials: 'H' },
+  { name: 'Manav', role: 'Technology & Platform Lead', initials: 'M' },
+  { name: 'Misha', role: 'Guest Experience Guide', initials: 'MS' },
+  { name: 'Mahi', role: 'Destination Storyteller', initials: 'MH' },
 ];
 
 const values = [
@@ -113,7 +113,7 @@ const AboutPage = () => {
           <div className="about-team-grid">
             {team.map((member, i) => (
               <div key={i} className="about-team-card">
-                <div className="about-team-avatar">{member.emoji}</div>
+                <div className="about-team-avatar" aria-hidden="true">{member.initials}</div>
                 <h4 className="about-team-name">{member.name}</h4>
                 <p className="about-team-role">{member.role}</p>
               </div>

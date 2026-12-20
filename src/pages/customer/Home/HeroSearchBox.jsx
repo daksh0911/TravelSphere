@@ -18,7 +18,7 @@ const TABS = [
   { id: 'transit', label: 'Flights & Trains', icon: Plane, placeholder: 'Origin, destination, or carrier...' },
   { id: 'vehicles', label: 'Vehicles', icon: Car, placeholder: 'Sedan, SUV, bike, or pickup hub...' },
   { id: 'packages', label: 'Packages', icon: Compass, placeholder: 'Where to? (e.g. Maldives, Bali)...' },
-  { id: 'ai', label: 'Ask AI', icon: Sparkles, placeholder: 'e.g. 5 calm days in Kyoto' }
+  { id: 'ai', label: 'Ask AI', icon: Sparkles, placeholder: '5 calm days in Kyoto…' }
 ];
 
 function parseAiPrompt(raw) {

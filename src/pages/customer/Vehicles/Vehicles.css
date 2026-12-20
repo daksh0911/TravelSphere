@@ -142,6 +142,10 @@
   background: transparent;
   font: inherit;
   color: var(--color-primary);
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  padding-right: 4px;
 }
 
 .vehicle-toolbar select option {
@@ -341,10 +345,10 @@
 .vehicle-image > .smart-image {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   object-position: center;
   display: block;
-  padding: 8px;
+  padding: 0;
   background: transparent;
   box-sizing: border-box;
 }

@@ -1099,7 +1099,8 @@
   font-family: inherit;
   font-weight: 500;
   color: #1c1917;
-  padding: 6px 0;
+  padding: 6px 8px 6px 0;
+  text-overflow: ellipsis;
 }
 
 .hero-search-submit {

@@ -356,9 +356,9 @@ export default function RegisterPage() {
                       exit={{ opacity: 0, y: -5, height: 0 }} 
                       transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                       className="form-validation-error"
-                      style={{ color: '#e74c3c', fontSize: '13px', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}
+                      style={{ color: '#e74c3c', fontSize: '12.5px', lineHeight: 1.35, marginTop: '8px', display: 'flex', alignItems: 'flex-start', gap: '5px' }}
                     >
-                      <AlertCircle size={14} /> <span>{errors.password}</span>
+                      <AlertCircle size={14} style={{ flexShrink: 0, marginTop: '2px' }} /> <span>{errors.password}</span>
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -391,9 +391,9 @@ export default function RegisterPage() {
                       exit={{ opacity: 0, y: -5, height: 0 }} 
                       transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                       className="form-validation-error"
-                      style={{ color: '#e74c3c', fontSize: '13px', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}
+                      style={{ color: '#e74c3c', fontSize: '12.5px', lineHeight: 1.35, marginTop: '8px', display: 'flex', alignItems: 'flex-start', gap: '5px' }}
                     >
-                      <AlertCircle size={14} /> <span>{errors.confirmPassword}</span>
+                      <AlertCircle size={14} style={{ flexShrink: 0, marginTop: '2px' }} /> <span>{errors.confirmPassword}</span>
                     </motion.div>
                   )}
                 </AnimatePresence>

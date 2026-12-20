@@ -212,8 +212,17 @@
   padding-bottom: 90px;
 }
 
+@media (min-width: 1200px) {
+  .package-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 /* ── Product Card ─────────────────────────────────────────────── */
 .package-product-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   background: var(--color-bg-white);
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 16px;
@@ -289,6 +298,9 @@
 
 .package-card-body {
   padding: 18px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
 }
 
 .package-location {
@@ -351,6 +363,7 @@
   gap: 12px;
   border-top: 1px solid rgba(0, 0, 0, 0.08);
   padding-top: 13px;
+  margin-top: auto;
 }
 
 .package-card-footer small,

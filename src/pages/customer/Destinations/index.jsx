@@ -13,8 +13,8 @@ import { DESTINATIONS } from '../../../data/destinations';
 
 
 import usePageTitle from '../../../hooks/usePageTitle';
-const COUNTRIES = ['All countries', ...new Set(DESTINATIONS.map((item) => item.country))];
 const REGIONS = ['All regions', ...new Set(DESTINATIONS.map((item) => item.region))];
+const COUNTRIES = ['All countries', ...new Set(DESTINATIONS.map((item) => item.country).filter((c) => !REGIONS.includes(c)))];
 
 export default function DestinationsPage() {
   usePageTitle('Destinations');

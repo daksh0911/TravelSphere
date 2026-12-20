@@ -4,7 +4,27 @@ import 'leaflet/dist/leaflet.css';
 import { ArrowRight, Globe, Layers, MapPin, RotateCcw, X } from 'lucide-react';
 import SmartImage from './SmartImage';
 import { useCurrency } from '../../context/useCurrency';
+import { getPackageDetailById } from '../../data/packageCatalog';
 import './InteractiveWorldMap.css';
+
+const DESTINATION_PACKAGE_ID = {
+  maldives: 1,
+  santorini: 2,
+  bali: 3,
+  'swiss-alps': 4,
+  kyoto: 5,
+  dubai: 6,
+  paris: 7,
+  rajasthan: 8,
+  bangkok: 10,
+  amsterdam: 11,
+  rome: 12,
+  cairo: 13,
+  sydney: 14,
+  capetown: 15,
+  'new-york': 16,
+  banff: 17,
+};
 
 const DESTINATION_COORDS = {
   maldives: { lat: 3.2028, lng: 73.2207, price: '$1,850' },
@@ -73,9 +93,10 @@ export default function InteractiveWorldMap({ items = [], type = 'destinations',
 
       if (type === 'destinations') {
         const dest = DESTINATION_COORDS[item.id] || { lat: 20, lng: 0, price: '$1,200' };
+        const matchedPkg = getPackageDetailById(DESTINATION_PACKAGE_ID[item.id]);
         coords = [dest.lat, dest.lng];
-        const num = dest.price ? parseFloat(dest.price.replace(/[^0-9.]/g, '')) : 1200;
-        displayPrice = formatPrice ? formatPrice(num) : dest.price;
+        const num = matchedPkg?.price || (dest.price ? parseFloat(dest.price.replace(/[^0-9.]/g, '')) : 1200);
+        displayPrice = formatPrice ? formatPrice(num) : `$${num}`;
       } else if (type === 'packages') {
         const loc = (item.location || '').toLowerCase();
         let matched = Object.entries(DESTINATION_COORDS).find(([key]) => loc.includes(key.replace('-', ' ')));
@@ -262,13 +283,14 @@ export default function InteractiveWorldMap({ items = [], type = 'destinations',
         const customIcon = L.divIcon({
           className: 'ts-custom-div-icon',
           html,
-          iconSize: [0, 0],
-          iconAnchor: [0, 0]
+          iconSize: [72, 32],
+          iconAnchor: [36, 16]
         });
 
-        const marker = L.marker(item.coords, { icon: customIcon }).addTo(map);
+        const marker = L.marker(item.coords, { icon: customIcon, interactive: true, keyboard: true, zIndexOffset: isSelected ? 600 : 100 }).addTo(map);
 
-        marker.on('click', () => {
+        marker.on('click', (ev) => {
+          if (ev?.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
           setSelectedItem(item);
           try {
             map.flyTo(item.coords, Math.max(map.getZoom(), 4.8), {

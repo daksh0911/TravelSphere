@@ -72,15 +72,20 @@ export default function VehiclesPage() {
     return [...new Set(pool.map(vehicle => vehicle.type))];
   }, [vehicleList, category]);
 
-  const vehicles = useMemo(() => {
+  const searchPool = useMemo(() => {
     const q = query.trim().toLowerCase();
     return vehicleList.filter(vehicle =>
-      (category === 'All vehicles' || vehicle.category === category) &&
-      (type === 'All types' || vehicle.type === type) &&
       (!familyOnly || vehicle.family) &&
       (!q || `${vehicle.name} ${vehicle.pickup} ${vehicle.category} ${vehicle.type} ${vehicle.safety}`.toLowerCase().includes(q))
     );
-  }, [vehicleList, query, category, type, familyOnly]);
+  }, [vehicleList, query, familyOnly]);
+
+  const vehicles = useMemo(() => {
+    return searchPool.filter(vehicle =>
+      (category === 'All vehicles' || vehicle.category === category) &&
+      (type === 'All types' || vehicle.type === type)
+    );
+  }, [searchPool, category, type]);
 
   const groupedVehicles = useMemo(() => {
     const targetGroups = category === 'All vehicles' ? CATEGORIES.slice(1) : [category];
@@ -163,7 +168,7 @@ export default function VehiclesPage() {
 
       <section className="vehicle-category-bar" aria-label="Vehicle categories">
         {CATEGORIES.map(item => {
-          const count = item === 'All vehicles' ? vehicleList.length : vehicleList.filter(v => v.category === item).length;
+          const count = item === 'All vehicles' ? searchPool.length : searchPool.filter(v => v.category === item).length;
           return (
             <button
               type="button"

@@ -58,6 +58,11 @@ const Footer = () => {
                   />
                   <span>I agree to receive emails from TravelSphere. I can unsubscribe anytime.</span>
                 </label>
+                {!consent && (
+                  <p className="newsletter-disclaimer" style={{ marginTop: '0.35rem', color: '#64748b' }}>
+                    Tick the consent box above to enable Subscribe.
+                  </p>
+                )}
               </form>
             )}
             <p className="newsletter-disclaimer">We respect your privacy. Unsubscribe at any time.</p>
@@ -117,8 +122,8 @@ const Footer = () => {
           <div className="footer-col">
             <h4>Contact Us</h4>
             <ul className="contact-info">
-              <li><Mail size={16} /> hello@travelsphere.com</li>
-              <li><Phone size={16} /> +1 800 TRAVEL / +91 9825388470</li>
+              <li><Mail size={16} /> <a href="mailto:hello@travelsphere.com" style={{ color: 'inherit', textDecoration: 'none' }}>hello@travelsphere.com</a></li>
+              <li><Phone size={16} /> <span><a href="tel:+1800872835" style={{ color: 'inherit', textDecoration: 'none' }}>+1 800 TRAVEL</a> / <a href="tel:+919825388470" style={{ color: 'inherit', textDecoration: 'none' }}>+91 9825388470</a></span></li>
               <li><MapPin size={16} /> 123 Horizon Blvd, Suite 400, New York, NY 10001</li>
             </ul>
           </div>
