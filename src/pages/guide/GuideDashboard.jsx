@@ -114,12 +114,18 @@ const GuideDashboard = () => {
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
-    setProfile(profileFormData);
-    await dashboardService.saveGuideProfile(profileFormData);
+    const cleaned = {
+      ...profileFormData,
+      hourlyRate: Math.max(1, parseFloat(profileFormData.hourlyRate) || 60),
+      dailyRate: Math.max(1, parseFloat(profileFormData.dailyRate) || 350),
+      avatarUrl: String(profileFormData.avatarUrl || '').trim() || '/guide-avatar.svg',
+    };
+    setProfile(cleaned);
+    setProfileFormData(cleaned);
+    await dashboardService.saveGuideProfile(cleaned);
     setActionMsg('Tour Guide Profile & Rates updated successfully!');
     setShowProfileModal(false);
     setTimeout(() => setActionMsg(''), 3000);
-    loadGuideData();
   };
 
   const handleQuickAvailabilityStatus = async (newStatus) => {
@@ -145,14 +151,17 @@ const GuideDashboard = () => {
   };
 
   const handleRequestStatus = async (requestId, status) => {
+    setRequests(prev => prev.map(r => r.id === requestId ? { ...r, status } : r));
     await dashboardService.updateGuideRequestStatus(requestId, status);
     setActionMsg(`Tour Request #${requestId} updated to ${status}`);
     setTimeout(() => setActionMsg(''), 3000);
-    loadGuideData();
   };
 
-  const pendingRequests = requests.filter(r => r.status === 'Pending');
-  const acceptedTours = requests.filter(r => r.status === 'Accepted' || r.status === 'Completed');
+  const pendingRequests = requests.filter(r => String(r.status || '').toLowerCase() === 'pending');
+  const acceptedTours = requests.filter(r => {
+    const st = String(r.status || '').toLowerCase();
+    return st === 'accepted' || st === 'completed';
+  });
 
   return (
     <div className="guide-dashboard-container">
@@ -221,11 +230,15 @@ const GuideDashboard = () => {
                 </div>
 
                 <div className="requests-grid">
-                  {requests.map(req => (
+                  {requests.map(req => {
+                    const normStatus = String(req.status || '').trim().toLowerCase();
+                    const isPending = normStatus === 'pending';
+                    const isAccepted = normStatus === 'accepted';
+                    return (
                     <div key={req.id} className="request-card">
                       <div className="req-header">
-                        <span className="req-id">{req.id}</span>
-                        <span className={`status-pill ${req.status.toLowerCase()}`}>{req.status}</span>
+                        <span className="req-id">#{req.id}</span>
+                        <span className={`status-pill ${normStatus}`}>{req.status}</span>
                       </div>
 
                       <h4>{req.tourName}</h4>
@@ -233,35 +246,46 @@ const GuideDashboard = () => {
 
                       <div className="req-customer-box">
                         <p><strong>Customer:</strong> {req.customerName}</p>
-                        <p><Phone size={13} /> {req.phone}</p>
+                        <p><Phone size={13} /> {req.phone || 'Not provided'}</p>
                         <p><strong>Date:</strong> {req.requestDate} • <strong>Guests:</strong> {req.guests} Persons</p>
-                        <p><strong>Special Request:</strong> &quot;{req.specialNotes}&quot;</p>
+                        {req.specialNotes && (
+                          <p><strong>Special Request:</strong> &quot;{req.specialNotes}&quot;</p>
+                        )}
                       </div>
 
                       <div className="req-footer">
-                        <span className="req-fee">Guide Fee: <strong>{formatPrice(req.totalAmount)}</strong></span>
-                        <div className="req-actions" style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <div className="req-fee-bar">
+                          <span className="req-fee-label">Guide Fee</span>
+                          <strong className="req-fee-amount">{formatPrice(req.totalAmount)}</strong>
+                        </div>
+                        <div className="req-actions">
                           <button
                             type="button"
+                            className="guide-act-btn details"
                             onClick={() => setSelectedCustomerTour(req)}
-                            style={{ padding: '0.4rem 0.7rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', color: '#0f172a', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}
                           >
-                            View Customer Details
+                            View Details
                           </button>
-                          {req.status === 'Pending' && (
+                          {isPending && (
                             <>
-                              <button className="btn-accept" onClick={() => handleRequestStatus(req.id, 'Accepted')}>
-                                <Check size={16} /> Accept Request
+                              <button type="button" className="btn-accept" onClick={() => handleRequestStatus(req.id, 'Accepted')}>
+                                <Check size={15} /> Accept
                               </button>
-                              <button className="btn-reject" onClick={() => handleRequestStatus(req.id, 'Rejected')}>
-                                <X size={16} /> Reject
+                              <button type="button" className="btn-reject" onClick={() => handleRequestStatus(req.id, 'Rejected')}>
+                                <X size={15} /> Reject
                               </button>
                             </>
+                          )}
+                          {isAccepted && (
+                            <button type="button" className="btn-reject" onClick={() => handleRequestStatus(req.id, 'Rejected')}>
+                              <X size={15} /> Reject
+                            </button>
                           )}
                         </div>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -292,59 +316,78 @@ const GuideDashboard = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {acceptedTours.map(t => (
+                      {acceptedTours.length === 0 ? (
+                        <tr>
+                          <td colSpan="9" style={{ textAlign: 'center', padding: '2.5rem', color: '#64748b' }}>
+                            No confirmed or completed tours scheduled yet. Accept a tour request to see it here.
+                          </td>
+                        </tr>
+                      ) : acceptedTours.map(t => {
+                        const normStatus = String(t.status || '').trim().toLowerCase();
+                        return (
                         <tr key={t.id}>
                           <td><strong>#{t.id}</strong></td>
-                          <td>{t.tourName}</td>
+                          <td><strong>{t.tourName}</strong></td>
                           <td>{t.location}</td>
-                          <td>{t.requestDate}</td>
-                          <td>{t.customerName} ({t.phone})</td>
-                          <td>{t.guests} Guests</td>
-                          <td><strong>{formatPrice(t.totalAmount)}</strong></td>
-                          <td><span className={`status-pill ${t.status.toLowerCase()}`}>{t.status}</span></td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{t.requestDate}</td>
                           <td>
-                            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                              <span>{t.customerName}</span>
+                              <small style={{ color: '#64748b' }}>{t.phone || 'No phone'}</small>
+                            </div>
+                          </td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{t.guests} Guests</td>
+                          <td style={{ whiteSpace: 'nowrap' }}><strong>{formatPrice(t.totalAmount)}</strong></td>
+                          <td><span className={`status-pill ${normStatus}`}>{t.status}</span></td>
+                          <td>
+                            <div className="guide-schedule-actions">
                               <button
                                 type="button"
+                                className="guide-act-btn details"
                                 onClick={() => setSelectedCustomerTour(t)}
-                                style={{ padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #bfdbfe', background: '#eff6ff', color: '#1d4ed8', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}
                                 title="View full customer details"
                               >
-                                Customer Details
+                                Details
                               </button>
-                              {t.status === 'Accepted' ? (
+                              {normStatus === 'accepted' && (
                                 <>
-                                  <button 
+                                  <button
+                                    type="button"
+                                    className="guide-act-btn neutral"
                                     onClick={() => handleEditMeetingPoint(t.id, t.location)}
-                                    style={{ padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #cbd5e1', background: '#f8fafc', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}
                                     title="Edit meeting location"
                                   >
                                     Meeting Point
                                   </button>
-                                  <button 
+                                  <button
+                                    type="button"
+                                    className="guide-act-btn neutral"
                                     onClick={() => handleRescheduleTour(t.id, t.requestDate)}
-                                    style={{ padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #cbd5e1', background: '#f8fafc', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}
                                     title="Reschedule tour date"
                                   >
                                     Reschedule
                                   </button>
-                                  <button className="btn-mark-complete" onClick={() => handleRequestStatus(t.id, 'Completed')}>
+                                  <button
+                                    type="button"
+                                    className="guide-act-btn complete"
+                                    onClick={() => handleRequestStatus(t.id, 'Completed')}
+                                  >
                                     Complete
                                   </button>
-                                  <button 
+                                  <button
+                                    type="button"
+                                    className="guide-act-btn danger"
                                     onClick={() => handleRequestStatus(t.id, 'Cancelled')}
-                                    style={{ padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}
                                   >
                                     Cancel
                                   </button>
                                 </>
-                              ) : (
-                                <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>{t.status}</span>
                               )}
                             </div>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -365,10 +408,18 @@ const GuideDashboard = () => {
                 </div>
 
                 <div className="guide-profile-card">
-                  <SmartImage src={profile.avatarUrl} alt={profile.fullName} className="guide-avatar-img" />
+                  <SmartImage
+                    src={profile.avatarUrl || '/guide-avatar.svg'}
+                    fallback="/guide-avatar.svg"
+                    alt={profile.fullName || 'Tour guide'}
+                    className="guide-avatar-img"
+                    priority
+                  />
                   <div className="guide-profile-info">
                     <div className="guide-badge-row">
-                      <span className="status-badge active">{profile.status}</span>
+                      <span className={`status-badge ${String(profile.status || 'Available').toLowerCase().replace(/\s+/g, '-')}`}>
+                        {profile.status || 'Available'}
+                      </span>
                       <span className="rating-pill">★ {profile.rating} Rating ({profile.completedTours} Tours Completed)</span>
                     </div>
                     <h2>{profile.fullName}</h2>
@@ -462,8 +513,8 @@ const GuideDashboard = () => {
 
       {/* EDIT PROFILE MODAL (Centered via Portal) */}
       {showProfileModal && createPortal(
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="guide-modal-card">
+        <div className="modal-overlay" data-lenis-prevent style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="guide-modal-card" data-lenis-prevent>
             <h3>Update Tour Guide Profile</h3>
             <form onSubmit={handleSaveProfile}>
               <div className="form-group">
@@ -504,18 +555,20 @@ const GuideDashboard = () => {
               <div className="form-row-2">
                 <div className="form-group">
                   <label>Hourly Rate ($)</label>
-                  <input 
-                    type="number" 
-                    value={profileFormData.hourlyRate || 60} 
-                    onChange={e => setProfileFormData({ ...profileFormData, hourlyRate: parseFloat(e.target.value) })}
+                  <input
+                    type="number"
+                    min="1"
+                    value={profileFormData.hourlyRate ?? ''}
+                    onChange={e => setProfileFormData({ ...profileFormData, hourlyRate: e.target.value })}
                   />
                 </div>
                 <div className="form-group">
                   <label>Daily Rate ($)</label>
-                  <input 
-                    type="number" 
-                    value={profileFormData.dailyRate || 350} 
-                    onChange={e => setProfileFormData({ ...profileFormData, dailyRate: parseFloat(e.target.value) })}
+                  <input
+                    type="number"
+                    min="1"
+                    value={profileFormData.dailyRate ?? ''}
+                    onChange={e => setProfileFormData({ ...profileFormData, dailyRate: e.target.value })}
                   />
                 </div>
               </div>
@@ -563,8 +616,8 @@ const GuideDashboard = () => {
 
       {/* CUSTOMER DETAILS MODAL */}
       {selectedCustomerTour && createPortal(
-        <div className="modal-overlay" onClick={() => setSelectedCustomerTour(null)} style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="guide-modal-card" onClick={e => e.stopPropagation()}>
+        <div className="modal-overlay" data-lenis-prevent onClick={() => setSelectedCustomerTour(null)} style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="guide-modal-card" data-lenis-prevent onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
               <h3 style={{ margin: 0 }}>Customer & Tour Details</h3>
               <button type="button" onClick={() => setSelectedCustomerTour(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}>
