@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, useEffect } from 'react';
+import { Suspense, useMemo, useState, useEffect } from 'react';
 import { ArrowRight, Check, Clock3, FileDown, Globe, Heart, LayoutGrid, MapPin, Search, ShieldCheck, Star, Users, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSearchParams, Link } from 'react-router-dom';
@@ -9,7 +9,8 @@ import './Compare.css';
 import { useCurrency } from '../../../context/useCurrency';
 import { useAuth } from '../../../context/useAuth';
 import SmartImage from '../../../components/common/SmartImage';
-const InteractiveWorldMap = lazy(() => import('../../../components/common/InteractiveWorldMap'));
+import { lazyWithRetry } from '../../../utils/lazyWithRetry';
+const InteractiveWorldMap = lazyWithRetry(() => import('../../../components/common/InteractiveWorldMap'));
 import { generateBookingPDF } from '../../../utils/pdfVoucher';
 import { DESTINATIONS_BY_ID } from '../../../data/destinations';
 import usePageTitle from '../../../hooks/usePageTitle';

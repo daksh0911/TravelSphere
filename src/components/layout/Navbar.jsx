@@ -49,7 +49,8 @@ const PRELOAD_MAP = {
 
 const handlePreload = (path) => {
   try {
-    PRELOAD_MAP[path]?.();
+    const p = PRELOAD_MAP[path]?.();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
   } catch {
     /* ignore */
   }

@@ -1,11 +1,12 @@
-import { lazy, Suspense, useMemo, useState, useEffect } from 'react';
+import { Suspense, useMemo, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowRight, BedDouble, Check, Globe, Heart, LayoutGrid, MapPin, Search, ShieldCheck, Star, X } from 'lucide-react';
 import './Hotels.css';
 import '../../../styles/showcase-skin.css';
 import SmartImage from '../../../components/common/SmartImage';
-const InteractiveWorldMap = lazy(() => import('../../../components/common/InteractiveWorldMap'));
+import { lazyWithRetry } from '../../../utils/lazyWithRetry';
+const InteractiveWorldMap = lazyWithRetry(() => import('../../../components/common/InteractiveWorldMap'));
 import usePageTitle from '../../../hooks/usePageTitle';
 import { useCurrency } from '../../../context/useCurrency';
 import api from '../../../services/api';

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { ArrowRight, CalendarDays, Globe, Heart, LayoutGrid, MapPin, Search, Sparkles, X } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -7,7 +7,8 @@ import './Destinations.css';
 import SmartImage from '../../../components/common/SmartImage';
 import TiltArticle from '../../../components/common/TiltArticle';
 import SaveHeart from '../../../components/common/SaveHeart';
-const InteractiveWorldMap = lazy(() => import('../../../components/common/InteractiveWorldMap'));
+import { lazyWithRetry } from '../../../utils/lazyWithRetry';
+const InteractiveWorldMap = lazyWithRetry(() => import('../../../components/common/InteractiveWorldMap'));
 import toast from '../../../services/toast';
 import { DESTINATIONS } from '../../../data/destinations';
 

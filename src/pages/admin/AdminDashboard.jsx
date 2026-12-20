@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useMemo } from 'react';
+import { Suspense, useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { 
@@ -40,7 +40,8 @@ import dashboardService from '../../services/dashboardDataService';
 import './AdminDashboard.css';
 import SmartImage from '../../components/common/SmartImage';
 import CurrencySwitcher from '../../components/common/CurrencySwitcher';
-const AdminAnalytics = lazy(() => import('./AdminAnalytics'));
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+const AdminAnalytics = lazyWithRetry(() => import('./AdminAnalytics'));
 
 const AdminDashboard = () => {
   const { user, logout } = useAuth();

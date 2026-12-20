@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { HashRouter, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import AppRoutes from './routes/AppRoutes';
@@ -8,7 +8,8 @@ import GlobalExperienceLayer from './components/common/GlobalExperienceLayer';
 import SiteCommandCenter from './components/common/SiteCommandCenter';
 import Toaster from './components/common/Toaster';
 import ErrorBoundary from './components/common/ErrorBoundary';
-const LiveTravelMessenger = lazy(() => import('./components/common/LiveTravelMessenger'));
+import { lazyWithRetry } from './utils/lazyWithRetry';
+const LiveTravelMessenger = lazyWithRetry(() => import('./components/common/LiveTravelMessenger'));
 
 function RoutedErrorBoundary({ children }) {
   const { pathname } = useLocation();
