@@ -14,11 +14,11 @@ import {
 import { DESTINATIONS } from '../../../data/destinations';
 
 const TABS = [
-  { id: 'stays', label: 'Stays', icon: Building2, placeholder: 'City or hotel (e.g. Kyoto, Santorini, Dubai)...' },
-  { id: 'transit', label: 'Flights & Trains', icon: Plane, placeholder: 'Origin, destination, or carrier (e.g. Zurich, Rome)...' },
-  { id: 'vehicles', label: 'Vehicles', icon: Car, placeholder: 'Sedan, SUV, motorcycle, or pickup hub...' },
-  { id: 'packages', label: 'Packages', icon: Compass, placeholder: 'Where to? (e.g. Maldives, Swiss Alps, Bali)...' },
-  { id: 'ai', label: 'Ask AI', icon: Sparkles, placeholder: 'Describe your dream trip… e.g. 5 calm days in Kyoto' }
+  { id: 'stays', label: 'Stays', icon: Building2, placeholder: 'City or hotel (e.g. Kyoto, Dubai)...' },
+  { id: 'transit', label: 'Flights & Trains', icon: Plane, placeholder: 'Origin, destination, or carrier...' },
+  { id: 'vehicles', label: 'Vehicles', icon: Car, placeholder: 'Sedan, SUV, bike, or pickup hub...' },
+  { id: 'packages', label: 'Packages', icon: Compass, placeholder: 'Where to? (e.g. Maldives, Bali)...' },
+  { id: 'ai', label: 'Ask AI', icon: Sparkles, placeholder: 'e.g. 5 calm days in Kyoto' }
 ];
 
 function parseAiPrompt(raw) {
@@ -57,6 +57,7 @@ export default function HeroSearchBox() {
   const [checkIn, setCheckIn] = useState('');
   const [checkOut, setCheckOut] = useState('');
   const [guests, setGuests] = useState(2);
+  const todayStr = new Date().toLocaleDateString('en-CA');
 
   const currentTab = TABS.find((t) => t.id === activeTab) || TABS[0];
 
@@ -157,7 +158,12 @@ export default function HeroSearchBox() {
                   <input
                     type="date"
                     value={checkIn}
-                    onChange={(e) => setCheckIn(e.target.value)}
+                    min={todayStr}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setCheckIn(next);
+                      if (checkOut && next && checkOut < next) setCheckOut(next);
+                    }}
                     aria-label="Check-in date"
                   />
                 </label>
@@ -166,7 +172,7 @@ export default function HeroSearchBox() {
                   <input
                     type="date"
                     value={checkOut}
-                    min={checkIn || undefined}
+                    min={checkIn || todayStr}
                     onChange={(e) => setCheckOut(e.target.value)}
                     aria-label="Check-out date"
                   />

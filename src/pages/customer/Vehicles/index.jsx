@@ -36,8 +36,13 @@ export default function VehiclesPage() {
       .then(res => {
         if (res.data?.vehicles && res.data.vehicles.length > 0) {
           const existingIds = new Set(VEHICLES.map(v => Number(v.id)));
+          const scheduledTypes = new Set(['flight', 'train', 'bus']);
           const dbNew = res.data.vehicles
-            .filter(v => !existingIds.has(Number(v.vehicle_id || v.id)))
+            .filter(v => {
+              const idNum = Number(v.vehicle_id || v.id);
+              const kind = String(v.type || v.category || '').toLowerCase();
+              return !existingIds.has(idNum) && !scheduledTypes.has(kind);
+            })
             .map(normalizeApiVehicle);
           if (dbNew.length > 0) {
             setVehicleList([...VEHICLES, ...dbNew]);
@@ -109,7 +114,7 @@ export default function VehiclesPage() {
         <div className="vehicle-showcase-head">
           <div>
             <span className="vehicle-eyebrow">FLEET SHOWCASE</span>
-            <p style={{ margin: '4px 0 0', color: 'var(--color-text-medium)', fontSize: '0.92rem' }}>Browse sedans, SUVs, and adventure touring bikes.</p>
+            <p>Browse sedans, SUVs, and adventure touring bikes.</p>
           </div>
           <div className="vehicle-showcase-legend">
             <span><b>{vehicleList.length}</b> models</span>

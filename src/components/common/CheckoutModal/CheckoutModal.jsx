@@ -66,8 +66,9 @@ export default function CheckoutModal({
   const [payError, setPayError] = useState('');
   const [paymentSuccess, setPaymentSuccess] = useState(null);
 
-  // Tour Guide selection state
+  // Tour Guide selection state (only used when guide is NOT already bundled in the package)
   const [selectedGuideId, setSelectedGuideId] = useState(() => {
+    if (bookingDetails?.guideIncluded) return null;
     return bookingDetails?.guide_id || bookingDetails?.guideId || null;
   });
 
@@ -79,7 +80,7 @@ export default function CheckoutModal({
       setProcessing(false);
       setCouponError('');
       setAppliedCoupon(null);
-      setSelectedGuideId(bookingDetails?.guide_id || bookingDetails?.guideId || null);
+      setSelectedGuideId(bookingDetails?.guideIncluded ? null : (bookingDetails?.guide_id || bookingDetails?.guideId || null));
       if (user?.name) setCardName(user.name);
     }
   }, [isOpen, bookingDetails, user?.name]);
@@ -113,11 +114,12 @@ export default function CheckoutModal({
 
   const basePrice = Number(bookingDetails.subtotal || bookingDetails.amount || bookingDetails.price || 500);
   const bookingTypeLower = String(bookingDetails.type || bookingDetails.item_type || '').toLowerCase();
+  const guideIncluded = Boolean(bookingDetails.guideIncluded);
   const hideGuideSection = ['flight', 'train', 'bus', 'car', 'guide'].includes(bookingTypeLower);
-  const selectedGuide = hideGuideSection
+  const selectedGuide = (hideGuideSection || guideIncluded)
     ? TOUR_GUIDES[0]
     : (TOUR_GUIDES.find(g => String(g.id) === String(selectedGuideId)) || TOUR_GUIDES[0]);
-  const guideFee = selectedGuide?.fee || 0;
+  const guideFee = (guideIncluded || hideGuideSection) ? 0 : (selectedGuide?.fee || 0);
   const subtotalWithGuide = basePrice + guideFee;
   const discountAmount = appliedCoupon ? Number(appliedCoupon.discount) || 0 : 0;
   const finalPayable = Math.max(0, subtotalWithGuide - discountAmount);
@@ -259,10 +261,14 @@ export default function CheckoutModal({
     const userId = user?.user_id || user?.id || 101;
     const resolvedGuideId = bookingTypeLower === 'guide'
       ? (bookingDetails.guideId || bookingDetails.guide_id || bookingDetails.id || null)
-      : (selectedGuide?.id || null);
+      : guideIncluded
+        ? (bookingDetails.guideId || bookingDetails.guide_id || null)
+        : (selectedGuide?.id || null);
     const resolvedGuideName = bookingTypeLower === 'guide'
       ? (bookingDetails.guideName || bookingDetails.guide_name || bookingDetails.title || null)
-      : (selectedGuide?.id ? selectedGuide.name : null);
+      : guideIncluded
+        ? (bookingDetails.guideName || bookingDetails.guide_name || null)
+        : (selectedGuide?.id ? selectedGuide.name : null);
 
     const bookingPayload = {
       userId,
@@ -432,7 +438,7 @@ export default function CheckoutModal({
             </div>
             <div>
               <h3>Secure Checkout & Payment</h3>
-              <p>256-Bit Encrypted Platform Payment Gateway</p>
+              <p>Protected Demo Checkout · Instant Confirmation & PDF Voucher</p>
             </div>
           </div>
           <button type="button" className="checkout-close-btn" onClick={(e) => { e.stopPropagation(); onClose(); }} aria-label="Close checkout">
@@ -557,35 +563,51 @@ export default function CheckoutModal({
                 </div>
               )}
 
-              {/* Tour Guide Selection Section (hidden for flight and guide bookings) */}
+              {/* Tour Guide Selection Section (shows included guide at $0 for packages, optional add-on otherwise) */}
               {!hideGuideSection && (
-                <div className="checkout-guide-section" style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '14px', border: '1px solid #e2e8f0', marginBottom: '14px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <label htmlFor="checkout-tour-guide-select" style={{ fontSize: '12px', fontWeight: 800, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Compass size={15} color="#a3704c" /> Certified Tour Guide (Optional)
-                    </label>
-                    {guideFee > 0 && (
-                      <span style={{ fontSize: '11px', fontWeight: 700, color: '#059669', background: '#ecfdf5', padding: '2px 8px', borderRadius: '10px' }}>
-                        +{formatPrice(guideFee)} added
+                guideIncluded ? (
+                  <div className="checkout-guide-section" style={{ background: '#f0fdf4', padding: '12px 14px', borderRadius: '14px', border: '1px solid #bbf7d0', marginBottom: '14px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ fontSize: '12px', fontWeight: 800, color: '#166534', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Compass size={15} color="#16a34a" /> Licensed Tour Guide Included
                       </span>
-                    )}
+                      <span style={{ fontSize: '11px', fontWeight: 700, color: '#166534', background: '#dcfce7', padding: '2px 8px', borderRadius: '10px', whiteSpace: 'nowrap' }}>
+                        Included ({formatPrice(0)})
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '13px', color: '#14532d', fontWeight: 700, marginTop: '6px' }}>
+                      {bookingDetails.guideName || bookingDetails.guide_name || 'Assigned Local Guide'}
+                    </div>
                   </div>
-                  <select 
-                    id="checkout-tour-guide-select"
-                    value={selectedGuideId || ''} 
-                    onChange={e => handleGuideChange(e.target.value)}
-                    style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', color: '#1e293b', background: '#ffffff', fontWeight: 600, outline: 'none' }}
-                  >
-                    {TOUR_GUIDES.map(guide => (
-                      <option key={guide.id ?? 'none'} value={guide.id ?? ''}>
-                        {guide.name} {guide.fee > 0 ? `(+$${guide.fee})` : '($0)'} – {guide.role}
-                      </option>
-                    ))}
-                  </select>
-                  <div style={{ fontSize: '11px', color: '#64748b', marginTop: '6px' }}>
-                    {selectedGuide?.id ? `✓ ${selectedGuide.name} will meet you at check-in & provide daily guided excursions.` : '• Self-guided journey. Select a local guide above for curated cultural tours.'}
+                ) : (
+                  <div className="checkout-guide-section" style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '14px', border: '1px solid #e2e8f0', marginBottom: '14px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                      <label htmlFor="checkout-tour-guide-select" style={{ fontSize: '12px', fontWeight: 800, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Compass size={15} color="#a3704c" /> Certified Tour Guide (Optional)
+                      </label>
+                      {guideFee > 0 && (
+                        <span style={{ fontSize: '11px', fontWeight: 700, color: '#059669', background: '#ecfdf5', padding: '2px 8px', borderRadius: '10px' }}>
+                          +{formatPrice(guideFee)} added
+                        </span>
+                      )}
+                    </div>
+                    <select 
+                      id="checkout-tour-guide-select"
+                      value={selectedGuideId || ''} 
+                      onChange={e => handleGuideChange(e.target.value)}
+                      style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', color: '#1e293b', background: '#ffffff', fontWeight: 600, outline: 'none' }}
+                    >
+                      {TOUR_GUIDES.map(guide => (
+                        <option key={guide.id ?? 'none'} value={guide.id ?? ''}>
+                          {guide.name} {guide.fee > 0 ? `(+${formatPrice(guide.fee)})` : `(${formatPrice(0)})`} – {guide.role}
+                        </option>
+                      ))}
+                    </select>
+                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '6px' }}>
+                      {selectedGuide?.id ? `✓ ${selectedGuide.name} will meet you at check-in & provide daily guided excursions.` : '• Self-guided journey. Select a local guide above for curated cultural tours.'}
+                    </div>
                   </div>
-                </div>
+                )
               )}
 
               {/* Task 2: Coupon Box */}
@@ -595,7 +617,7 @@ export default function CheckoutModal({
                 </div>
                 {appliedCoupon ? (
                   <div className="coupon-applied-pill">
-                    <span>Code <strong>{appliedCoupon.code}</strong> Applied (-${appliedCoupon.discount})</span>
+                    <span>Code <strong>{appliedCoupon.code}</strong> Applied (-{formatPrice(appliedCoupon.discount)})</span>
                     <button 
                       type="button" 
                       onClick={handleRemoveCoupon}
@@ -620,7 +642,7 @@ export default function CheckoutModal({
                     <div style={{ marginTop: '6px', display: 'flex', gap: '6px', alignItems: 'center', fontSize: '11px', color: '#64748b', flexWrap: 'wrap' }}>
                       <span>Quick apply:</span>
                       <button type="button" onClick={() => handleApplyCoupon(null, 'TRAVEL20')} style={{ background: '#f0f9ff', border: '1px dashed #38bdf8', borderRadius: '6px', padding: '2px 8px', cursor: 'pointer', fontWeight: 700, color: '#0284c7', fontSize: '11px' }}>TRAVEL20 (20% off)</button>
-                      <button type="button" onClick={() => handleApplyCoupon(null, 'EXPLORE50')} style={{ background: '#f0fdf4', border: '1px dashed #4ade80', borderRadius: '6px', padding: '2px 8px', cursor: 'pointer', fontWeight: 700, color: '#16a34a', fontSize: '11px' }}>EXPLORE50 ($50 off)</button>
+                      <button type="button" onClick={() => handleApplyCoupon(null, 'EXPLORE50')} style={{ background: '#f0fdf4', border: '1px dashed #4ade80', borderRadius: '6px', padding: '2px 8px', cursor: 'pointer', fontWeight: 700, color: '#16a34a', fontSize: '11px' }}>EXPLORE50 ({formatPrice(50)} off)</button>
                     </div>
                   </>
                 )}
@@ -780,7 +802,7 @@ export default function CheckoutModal({
                 )}
                 <div className="bill-row">
                   <span>Taxes, GST & Logistics</span>
-                  <span style={{ color: '#059669' }}>Included ($0.00)</span>
+                  <span style={{ color: '#059669' }}>Included ({formatPrice(0)})</span>
                 </div>
                 {appliedCoupon && (
                   <div className="bill-row discount">

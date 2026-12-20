@@ -116,14 +116,15 @@
 /* Step 1: Vibe Visual Cards Grid */
 .vibe-visual-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 1rem;
 }
 
 .vibe-visual-card {
+  grid-column: span 2;
   position: relative;
   border-radius: 16px;
-  min-height: 170px;
+  min-height: 180px;
   background-size: cover;
   background-position: center;
   border: 2px solid transparent;
@@ -135,6 +136,24 @@
   flex-direction: column;
   justify-content: flex-end;
   padding: 1.25rem;
+  background-color: #1e293b;
+}
+
+.vibe-visual-card:nth-child(4),
+.vibe-visual-card:nth-child(5) {
+  grid-column: span 3;
+}
+
+@media (max-width: 960px) {
+  .vibe-visual-grid {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  }
+
+  .vibe-visual-card,
+  .vibe-visual-card:nth-child(4),
+  .vibe-visual-card:nth-child(5) {
+    grid-column: auto;
+  }
 }
 
 .vibe-visual-card:hover {
@@ -151,8 +170,9 @@
 .vibe-visual-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.2) 0%, rgba(15, 23, 42, 0.72) 55%, rgba(15, 23, 42, 0.94) 100%);
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.28) 0%, rgba(15, 23, 42, 0.78) 48%, rgba(15, 23, 42, 0.96) 100%);
   z-index: 1;
+  pointer-events: none;
 }
 
 .vibe-visual-content {
@@ -173,7 +193,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(15, 23, 42, 0.55);
   backdrop-filter: blur(4px);
   color: #ffffff;
   padding: 0.2rem 0.6rem;
@@ -192,18 +212,20 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 
-.vibe-card-title {
+.vibe-visual-card .vibe-card-title {
   font-size: 1.05rem;
   font-weight: 700;
-  color: #ffffff;
-  margin: 0 0 0.2rem;
+  color: #ffffff !important;
+  margin: 0 0 0.25rem;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
 }
 
-.vibe-card-detail {
-  font-size: 0.8rem;
-  color: rgba(255, 255, 255, 0.85);
+.vibe-visual-card .vibe-visual-content p.vibe-card-detail {
+  font-size: 0.84rem;
+  color: rgba(255, 255, 255, 0.96) !important;
   margin: 0;
-  line-height: 1.35;
+  line-height: 1.4;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
 }
 
 /* Step 2: Inputs Grid */

@@ -13,35 +13,42 @@ export default function DestinationGallery({ destinations }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const prefersReducedMotion = useReducedMotion();
 
+  const getSlideMetrics = (viewport) => {
+    const slides = viewport.querySelectorAll('.destination-slide');
+    if (slides.length >= 2) {
+      const step = slides[1].offsetLeft - slides[0].offsetLeft;
+      return { step: step > 0 ? step : viewport.clientWidth * 0.75, maxScroll: Math.max(0, viewport.scrollWidth - viewport.clientWidth) };
+    }
+    return { step: viewport.clientWidth * 0.75 || 400, maxScroll: Math.max(0, viewport.scrollWidth - viewport.clientWidth) };
+  };
+
   const handleScroll = () => {
     if (scrollRafRef.current) return;
     scrollRafRef.current = requestAnimationFrame(() => {
       scrollRafRef.current = null;
       const viewport = viewportRef.current;
       if (!viewport) return;
+      const { step, maxScroll } = getSlideMetrics(viewport);
       const scrollLeft = viewport.scrollLeft;
-      const slideWidth = viewport.clientWidth * 0.75 || 400;
-      const newIndex = Math.min(
-        destinations.length - 1,
-        Math.max(0, Math.round(scrollLeft / slideWidth))
-      );
+      const newIndex = (maxScroll > 0 && scrollLeft >= maxScroll - 4)
+        ? destinations.length - 1
+        : Math.min(destinations.length - 1, Math.max(0, Math.round(scrollLeft / step)));
       setActiveIndex(prev => (prev === newIndex ? prev : newIndex));
     });
   };
 
-  const scrollPrev = () => {
+  const scrollToIndex = (nextIndex) => {
     const viewport = viewportRef.current;
     if (!viewport) return;
-    const slideWidth = viewport.clientWidth * 0.75 || 400;
-    viewport.scrollBy({ left: -slideWidth, behavior: 'smooth' });
+    const clamped = Math.min(destinations.length - 1, Math.max(0, nextIndex));
+    const { step, maxScroll } = getSlideMetrics(viewport);
+    const targetLeft = clamped === destinations.length - 1 ? maxScroll : Math.min(maxScroll, clamped * step);
+    setActiveIndex(clamped);
+    viewport.scrollTo({ left: targetLeft, behavior: 'smooth' });
   };
 
-  const scrollNext = () => {
-    const viewport = viewportRef.current;
-    if (!viewport) return;
-    const slideWidth = viewport.clientWidth * 0.75 || 400;
-    viewport.scrollBy({ left: slideWidth, behavior: 'smooth' });
-  };
+  const scrollPrev = () => scrollToIndex(activeIndex - 1);
+  const scrollNext = () => scrollToIndex(activeIndex + 1);
 
   const handlePointerMove = (event) => {
     if (event.pointerType !== 'mouse' || prefersReducedMotion) return;

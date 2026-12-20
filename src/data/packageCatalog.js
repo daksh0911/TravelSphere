@@ -206,10 +206,10 @@ export const PACKAGE_CATALOG = {
     price: 1985,
     rating: 5.0,
     description: 'Travel through snow-dusted summits, first-class panoramic Glacier Express carriages, Matterhorn vistas, and grand Belle Époque alpine spas.',
-    imageUrl: '/package-images/4-swiss-alps.webp',
+    imageUrl: '/destination-images/swiss-alps.webp',
     images: [
-      '/package-images/4-swiss-alps.webp',
       '/destination-images/swiss-alps.webp',
+      '/package-images/4-swiss-alps.webp',
       '/hotel-images/victoria-jungfrau.jpg'
     ],
     hotel: {
@@ -272,10 +272,10 @@ export const PACKAGE_CATALOG = {
     price: 955,
     rating: 4.95,
     description: 'Walk through silent moss gardens, ancient cedar shrines, private geisha tea ceremonies, and bamboo forests in the historic heart of Japan.',
-    imageUrl: '/package-images/5-kyoto.webp',
+    imageUrl: '/destination-images/kyoto.webp',
     images: [
-      '/package-images/5-kyoto.webp',
       '/destination-images/kyoto.webp',
+      '/package-images/5-kyoto.webp',
       '/hotel-images/aman-kyoto.jpg'
     ],
     hotel: {

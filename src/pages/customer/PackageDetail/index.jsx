@@ -62,9 +62,13 @@ export default function PackageDetailPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   
-  // Booking state - Unified Multi-Entity Booking with dynamic upcoming dates
+  // Booking state - Unified Multi-Entity Booking with dynamic dates matching package duration
   const [startDate, setStartDate] = useState(() => getUpcomingPackageDate(7));
-  const [endDate, setEndDate] = useState(() => getUpcomingPackageDate(14));
+  const [endDate, setEndDate] = useState(() => {
+    const initialPkg = getPackageDetailById(id);
+    const nights = Math.max(1, Number(initialPkg?.nights) || ((Number(initialPkg?.days) || 5) - 1));
+    return getUpcomingPackageDate(7 + nights);
+  });
   const [guests, setGuests] = useState(2);
   const [selectedGuideId, setSelectedGuideId] = useState('1');
   const [selectedHotelId, setSelectedHotelId] = useState('1');
@@ -112,6 +116,8 @@ export default function PackageDetailPage() {
       const localMatch = getPackageDetailById(id);
       if (localMatch && isMounted) {
         setPkg(localMatch);
+        const nights = Math.max(1, Number(localMatch.nights) || ((Number(localMatch.days) || 5) - 1));
+        setEndDate(getUpcomingPackageDate(7 + nights));
         setErrorMsg('');
         setLoading(false);
       } else {
@@ -198,6 +204,7 @@ export default function PackageDetailPage() {
       vehicle_id: Number(selectedVehicleId) || null,
       guideId: Number(selectedGuideId) || null,
       guide_id: Number(selectedGuideId) || null,
+      guideIncluded: true,
       notes: bookingNotes,
       startDate,
       endDate,
@@ -209,11 +216,16 @@ export default function PackageDetailPage() {
       total: grandTotal,
       price: pkg?.price || 1200,
       image: pkg?.imageUrl || pkg?.image || '/package-images/1-maldives.webp',
+      guideName: selectedGuideId === '1'
+        ? (pkg?.guide?.name || 'Ibrahim Rasheed')
+        : selectedGuideId === '2' ? 'Elena Rostova'
+        : selectedGuideId === '3' ? 'Ahmed Al-Fassi'
+        : 'Kenji Sato',
       guide_name: selectedGuideId === '1' 
         ? (pkg?.guide?.name || 'Ibrahim Rasheed') 
         : selectedGuideId === '2' ? 'Elena Rostova' 
         : selectedGuideId === '3' ? 'Ahmed Al-Fassi' 
-        : 'Maria Santos',
+        : 'Kenji Sato',
       hotel_name: selectedHotelId === '1' 
         ? `${pkg?.hotel?.name || 'Gili Lankanfushi Luxury Overwater Resort'} (Included)` 
         : selectedHotelId === '2' ? `${pkg?.hotel?.name || 'Luxury Resort'} Presidential Suite Upgrade (+$150/night)` 
@@ -556,7 +568,7 @@ export default function PackageDetailPage() {
                 <small> / person</small>
               </div>
             </div>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a', background: '#dcfce7', padding: '0.2rem 0.6rem', borderRadius: '20px' }}>
+            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a', background: '#dcfce7', padding: '0.25rem 0.65rem', borderRadius: '20px', whiteSpace: 'nowrap', flexShrink: 0 }}>
               Instant Confirmation
             </span>
           </div>

@@ -19,8 +19,8 @@ const PACKAGES = [
   { id: 1, title: 'Maldives Overwater Escape', location: 'Maldives', category: 'Beach & islands', days: 5, nights: 4, price: 1045, priceLabel: '$1,045-$2,250', rating: 4.9, reviews: 1280, image: '/package-images/1-maldives.webp', tag: 'Most loved', inclusions: ['Private water villa', 'Dolphin sunset cruise', 'All meals'] },
   { id: 2, title: 'Santorini Villa & Yacht Week', location: 'Santorini, Greece', category: 'Honeymoon', days: 6, nights: 5, price: 1242, priceLabel: '$1,242-$2,312', rating: 4.8, reviews: 940, image: '/package-images/2-santorini.webp', tag: 'Limited dates', inclusions: ['Cliffside villa', 'Catamaran day', 'Wine tasting'] },
   { id: 3, title: 'Bali Wellness & Temple Trails', location: 'Bali, Indonesia', category: 'Wellness', days: 5, nights: 4, price: 636, priceLabel: '$636-$1,500', rating: 4.7, reviews: 1520, image: '/package-images/3-bali.webp', tag: 'Best value', inclusions: ['Private transfers', 'Daily spa ritual', 'Temple entries'] },
-  { id: 4, title: 'Swiss Alps Scenic Express', location: 'Interlaken, Switzerland', category: 'Adventure', days: 8, nights: 7, price: 1985, priceLabel: '$1,985-$2,285', rating: 5.0, reviews: 890, image: '/package-images/4-swiss-alps.webp', tag: 'Editors pick', inclusions: ['First-class rail', 'Alpine chalet', 'Glacier excursion'] },
-  { id: 5, title: 'Kyoto Culture & Sakura', location: 'Kyoto, Japan', category: 'Culture', days: 7, nights: 6, price: 955, priceLabel: '$955-$1,499', rating: 4.9, reviews: 1450, image: '/package-images/5-kyoto.webp', tag: 'New season', inclusions: ['Ryokan stay', 'Tea ceremony', 'Temple pass'] },
+  { id: 4, title: 'Swiss Alps Scenic Express', location: 'Interlaken, Switzerland', category: 'Adventure', days: 8, nights: 7, price: 1985, priceLabel: '$1,985-$2,285', rating: 5.0, reviews: 890, image: '/destination-images/swiss-alps.webp', tag: 'Editors pick', inclusions: ['First-class rail', 'Alpine chalet', 'Glacier excursion'] },
+  { id: 5, title: 'Kyoto Culture & Sakura', location: 'Kyoto, Japan', category: 'Culture', days: 7, nights: 6, price: 955, priceLabel: '$955-$1,499', rating: 4.9, reviews: 1450, image: '/destination-images/kyoto.webp', tag: 'New season', inclusions: ['Ryokan stay', 'Tea ceremony', 'Temple pass'] },
   { id: 6, title: 'Dubai Desert & Skyline', location: 'Dubai, UAE', category: 'Luxury', days: 4, nights: 3, price: 450, priceLabel: '$450-$690', rating: 4.9, reviews: 1100, image: '/package-images/6-dubai.webp', tag: 'Luxury icon', inclusions: ['4-star hotel', 'Desert safari', 'City and harbour tours'] },
   { id: 7, title: 'Paris VIP Art & Seine Gastronomy', location: 'Paris, France', category: 'Luxury', days: 5, nights: 4, price: 1650, priceLabel: '$1,650-$2,800', rating: 4.8, reviews: 820, image: '/package-images/7-paris.webp', tag: 'Culinary pick', inclusions: ['5-star Left Bank stay', 'Louvre VIP pass', 'Seine dinner cruise'] },
   { id: 8, title: 'Rajasthan Royal Palaces & Desert Safari', location: 'Jaipur & Udaipur, Rajasthan, India', category: 'Culture', days: 6, nights: 5, price: 1280, priceLabel: '$1,280-$2,100', rating: 4.8, reviews: 760, image: '/package-images/8-rajasthan.webp', tag: 'Heritage trail', inclusions: ['Palace heritage stay', 'Amber Fort private guide', 'Thar desert camp'] },
@@ -319,7 +319,13 @@ export default function TourPackagesPage() {
             <div className="package-image-wrap">
               <SmartImage src={pkg.image} alt={pkg.title} sizes="(max-width: 620px) 92vw, (max-width: 900px) 48vw, 31vw" />
               <span className="package-tag">{pkg.tag}</span>
-              <button className={`package-wish ${wishlist.includes(pkg.id) ? 'saved' : ''}`} onClick={() => toggleWish(pkg.id)}>
+              <button
+                type="button"
+                className={`package-wish ${wishlist.includes(pkg.id) ? 'saved' : ''}`}
+                onClick={() => toggleWish(pkg.id)}
+                aria-label={wishlist.includes(pkg.id) ? `Remove ${pkg.title} from wishlist` : `Save ${pkg.title} to wishlist`}
+                aria-pressed={wishlist.includes(pkg.id)}
+              >
                 <Heart size={18} fill={wishlist.includes(pkg.id) ? 'currentColor' : 'none'} />
               </button>
             </div>
@@ -387,25 +393,28 @@ export default function TourPackagesPage() {
           >
             <motion.section 
               className="compare-panel" 
+              role="dialog"
+              aria-modal="true"
+              aria-label="Compare tour packages"
               onClick={e => e.stopPropagation()}
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
             >
-              <button className="modal-close" onClick={() => setCompareOpen(false)}><X size={18} /></button>
+              <button type="button" className="modal-close" onClick={() => setCompareOpen(false)} aria-label="Close comparison"><X size={18} /></button>
               <span className="market-eyebrow">TRAVELSPHERE COMPARISON</span>
               <h2>Choose the route<br /><em>that feels right.</em></h2>
               <div className="compare-table">
                 {compare.map(id => PACKAGES.find(item => item.id === id)).filter(Boolean).map(pkg => (
                   <article key={pkg.id}>
-                    <SmartImage src={pkg.image} alt={pkg.title} sizes="(max-width: 620px) 85vw, 240px" />
+                    <SmartImage src={pkg.image} alt={pkg.title} height={135} sizes="(max-width: 620px) 85vw, 240px" />
                     <strong>{pkg.title}</strong>
                     <span>{pkg.location}</span>
-                    <b>{pkg.priceLabel} <small>/ person estimate</small></b>
+                    <b>{currency === 'USD' ? pkg.priceLabel : formatPrice(pkg.price)} <small>{currency} / person estimate</small></b>
                     <div><Check size={14} /> {pkg.days} days</div>
                     <div><Star size={14} /> {pkg.rating} guest rating</div>
-                    <button onClick={() => { handleOpenBooking(pkg); setCompareOpen(false); }}>View this trip <ArrowRight size={15} /></button>
+                    <button type="button" onClick={() => { handleOpenBooking(pkg); setCompareOpen(false); }}>View this trip <ArrowRight size={15} /></button>
                   </article>
                 ))}
               </div>

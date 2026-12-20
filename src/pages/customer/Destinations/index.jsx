@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowRight, CalendarDays, Globe, Heart, LayoutGrid, MapPin, Search, Sparkles, X } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -20,35 +20,18 @@ export default function DestinationsPage() {
   usePageTitle('Destinations');
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const urlQuery = searchParams.get('q') || searchParams.get('search') || '';
+  const query = searchParams.get('q') || searchParams.get('search') || '';
   const requestedRegion = searchParams.get('region');
-  const initialRegion = REGIONS.includes(requestedRegion) ? requestedRegion : 'All regions';
-  const [region, setRegion] = useState(initialRegion);
+  const region = REGIONS.includes(requestedRegion) ? requestedRegion : 'All regions';
   const [country, setCountry] = useState('All countries');
-  const [query, setQuery] = useState(urlQuery);
   const [selected, setSelected] = useState(null);
   const [viewMode, setViewMode] = useState('grid');
   const [saved, setSaved] = useState(() => { try { return JSON.parse(localStorage.getItem('ts_saved_destinations') || '[]'); } catch { return []; } });
-  
-  // Keep query and region in sync with URL searchParams on client-side navigation
-  useEffect(() => {
-    const q = searchParams.get('q') || searchParams.get('search') || '';
-    if (q !== query) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setQuery(q);
-    }
-    const reqRegion = searchParams.get('region');
-    const nextRegion = REGIONS.includes(reqRegion) ? reqRegion : 'All regions';
-    if (nextRegion !== region) {
-      setRegion(nextRegion);
-    }
-  }, [searchParams, query, region]);
 
   const handleQueryChange = (val) => {
-    setQuery(val);
     const newParams = new URLSearchParams(searchParams);
-    if (val.trim()) {
-      newParams.set('q', val.trim());
+    if (val) {
+      newParams.set('q', val);
     } else {
       newParams.delete('q');
       newParams.delete('search');
@@ -57,7 +40,6 @@ export default function DestinationsPage() {
   };
 
   const handleRegionChange = (nextRegion) => {
-    setRegion(nextRegion);
     setCountry('All countries');
     const newParams = new URLSearchParams(searchParams);
     if (nextRegion && nextRegion !== 'All regions') {
@@ -69,8 +51,6 @@ export default function DestinationsPage() {
   };
 
   const clearSearch = () => {
-    setQuery('');
-    setRegion('All regions');
     setCountry('All countries');
     const newParams = new URLSearchParams(searchParams);
     newParams.delete('q');
@@ -253,14 +233,6 @@ export default function DestinationsPage() {
           ))}
           </AnimatePresence>
         </div>
-        
-        {filtered.length === 0 && (
-          <div className="empty-explorer">
-            <MapPin size={30}/>
-            <h3>No destinations match that search</h3>
-            <p>Try a country or travel style instead.</p>
-          </div>
-        )}
       </section>
       
       <section className="planning-banner section-wrap">
@@ -269,7 +241,7 @@ export default function DestinationsPage() {
           <h2>Not sure where to start?</h2>
           <p>Tell us what you want to feel. We’ll turn it into a shortlist of places and experiences.</p>
         </div>
-        <button className="primary-action" onClick={() => { setQuery(''); setRegion('All regions'); setCountry('All countries'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+        <button className="primary-action" onClick={() => { clearSearch(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
           Build my shortlist <ArrowRight size={17}/>
         </button>
       </section>

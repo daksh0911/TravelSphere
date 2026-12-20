@@ -1194,6 +1194,25 @@
     width: 100%;
     justify-content: center;
   }
+
+  .hero-search-input-wrap input::placeholder {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 420px) {
+  .hero-meta-field {
+    padding: 7px 8px;
+  }
+
+  .hero-meta-field input[type="date"] {
+    font-size: 11.5px;
+  }
+
+  .hero-search-helper {
+    padding-right: 4px;
+    font-size: 11px;
+  }
 }
 
 /* ─── Trust Bar ──────────────────────────────────────────────────────── */

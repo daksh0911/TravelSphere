@@ -1,5 +1,5 @@
-import { useState, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useState, useMemo, useEffect } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { 
   Plane, 
   Train, 
@@ -256,15 +256,29 @@ const TRANSIT_SCHEDULES = [
   }
 ];
 
+const resolveTransitMode = (pathname, modeParam) => {
+  if (['all', 'flight', 'train', 'bus'].includes(modeParam)) return modeParam;
+  const normalized = (pathname || '').toLowerCase();
+  if (normalized.endsWith('/flights')) return 'flight';
+  if (normalized.endsWith('/trains')) return 'train';
+  if (normalized.endsWith('/buses')) return 'bus';
+  return 'all';
+};
+
 export default function TransitPage() {
   usePageTitle('Flights, Trains & Buses - Scheduled Transit');
   const { formatPrice } = useCurrency();
   
+  const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
-  const initialMode = searchParams.get('mode');
-  const [selectedMode, setSelectedMode] = useState(['all', 'flight', 'train', 'bus'].includes(initialMode) ? initialMode : 'all');
+  const [selectedMode, setSelectedMode] = useState(() => resolveTransitMode(pathname, searchParams.get('mode')));
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || searchParams.get('search') || '');
   const [selectedClass, setSelectedClass] = useState('all');
+
+  useEffect(() => {
+    const nextMode = resolveTransitMode(pathname, searchParams.get('mode'));
+    setSelectedMode((prev) => (prev === nextMode ? prev : nextMode));
+  }, [pathname, searchParams]);
   
   // Checkout modal state for direct booking
   const [checkoutItem, setCheckoutItem] = useState(null);
@@ -362,8 +376,8 @@ export default function TransitPage() {
           {/* Quick Metrics Strip */}
           <div className="transit-hero-stats">
             <div className="transit-stat-pill">
-              <strong>42+</strong>
-              <span>Countries Covered</span>
+              <strong>{combinedSchedules.length}</strong>
+              <span>Scheduled Routes</span>
             </div>
             <div className="transit-stat-pill">
               <strong>320 km/h</strong>
@@ -464,7 +478,7 @@ export default function TransitPage() {
               <p>Showing {filteredTransit.length} verified scheduled departures with live pricing and seat guarantees.</p>
             </div>
             <div className="transit-catalog-tag">
-              <ShieldCheck size={16} color="#16a34a" /> Free Cancellation up to 48 Hours
+              <ShieldCheck size={16} color="#16a34a" /> Self-Service Cancellations via Bookings
             </div>
           </div>
 

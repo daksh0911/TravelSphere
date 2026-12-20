@@ -89,11 +89,20 @@ export default function HotelsPage() {
     }
   };
 
+  useEffect(() => {
+    if (!selected) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setSelected(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selected]);
+
   const reserve = e => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget));
-    const checkIn = data.checkIn || '2026-10-06';
-    const checkOut = data.checkOut || '2026-10-07';
+    const checkIn = data.checkIn || defaultBookingDates.checkIn;
+    const checkOut = data.checkOut || defaultBookingDates.checkOut;
     const nights = Math.max(1, Math.round((new Date(checkOut) - new Date(checkIn)) / (1000 * 60 * 60 * 24))) || 1;
     const guests = Number(data.guests) || 2;
     const subtotal = selected.price * nights;
@@ -241,14 +250,21 @@ export default function HotelsPage() {
 
       {selected && createPortal(
         <div className="hotel-backdrop" onClick={() => setSelected(null)}>
-          <form className="hotel-booking" onClick={e => e.stopPropagation()} onSubmit={reserve}>
-            <button type="button" className="hotel-modal-close" onClick={() => setSelected(null)}>
+          <form
+            className="hotel-booking"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hotel-modal-title"
+            onClick={e => e.stopPropagation()}
+            onSubmit={reserve}
+          >
+            <button type="button" className="hotel-modal-close" aria-label="Close room details" onClick={() => setSelected(null)}>
               <X size={18} />
             </button>
             <SmartImage src={selected.image} alt={selected.name} sizes="(max-width: 620px) 100vw, 560px" />
             <div className="hotel-booking-body">
               <span className="hotel-eyebrow dark">{selected.type}</span>
-              <h2>{selected.name}</h2>
+              <h2 id="hotel-modal-title">{selected.name}</h2>
               <p><MapPin size={14} /> {selected.city} · <strong>{formatPrice(selected.price)} / night</strong></p>
               <label>Check-in<input name="checkIn" type="date" required min={defaultBookingDates.min} defaultValue={defaultBookingDates.checkIn} /></label>
               <label>Check-out<input name="checkOut" type="date" required min={defaultBookingDates.min} defaultValue={defaultBookingDates.checkOut} /></label>
@@ -269,7 +285,7 @@ export default function HotelsPage() {
               </div>
               <button className="hotel-reserve" type="submit">Proceed to Payment & Confirm <ArrowRight size={16} /></button>
               <small className="hotel-secure">
-                <ShieldCheck size={13} /> 256-Bit Encrypted Payment Gateway · Real Room Booking & Voucher.
+                <ShieldCheck size={13} /> Protected Demo Checkout · Instant Booking & Voucher.
               </small>
             </div>
           </form>

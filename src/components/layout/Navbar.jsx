@@ -98,7 +98,7 @@ const Navbar = () => {
     const onKey = (event) => {
       if (event.key === 'Escape') {
         setMore({ open: false, path: '' });
-        moreButtonRef.current?.focus();
+        requestAnimationFrame(() => moreButtonRef.current?.focus());
       }
     };
     document.addEventListener('pointerdown', onPointer);

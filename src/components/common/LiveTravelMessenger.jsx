@@ -121,7 +121,7 @@ function getTravelMateReply(userText) {
 
   // 5. How to cancel a booking
   if (t.includes('cancel') || t.includes('refund')) {
-    return "Cancellation Policy & Steps:\n1. Under TravelSphere's Protected Booking Guarantee, all verified packages include 100% free cancellation up to 48 hours before departure.\n2. To request cancellation, go to your 'Customer Dashboard' > 'Bookings' and select 'Manage' > 'Request Cancellation'.\n3. Refunds are automatically credited back to your original payment method within 3-5 business days.";
+    return "Cancellation Steps & Terms:\n1. Open your 'Customer Dashboard' > 'Bookings' to view eligible active trips.\n2. Select 'Cancel' on an eligible reservation to update its status immediately.\n3. Cancellation terms and refund timelines vary by stay, fare, or package — check your booking voucher or submit a Support ticket if you need help.";
   }
 
   // 6. How to make payments
@@ -379,7 +379,7 @@ export default function LiveTravelMessenger() {
                   <span className="ts-ai-subtitle">
                     {isFullScreen 
                       ? '24/7 AI Concierge · Full Screen Workspace' 
-                      : '24/7 AI Travel Concierge · Online'}
+                      : 'TravelSphere Concierge Guide · Available'}
                   </span>
                 </div>
               </div>
@@ -633,7 +633,7 @@ export default function LiveTravelMessenger() {
                     <input 
                       type="text" 
                       className="ts-ai-input-field"
-                      placeholder="Ask TravelMate about flights, hotels, trains, buses, car rentals, cancellation..." 
+                      placeholder="Ask about bookings, stays, transit, or support..." 
                       value={inputVal}
                       onChange={(e) => setInputVal(e.target.value)}
                       onKeyDown={handleKeyDown}
