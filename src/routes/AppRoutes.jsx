@@ -1,34 +1,35 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { LayoutGroup, motion } from 'framer-motion';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
 import { useAuth } from '../context/useAuth';
 import useNoIndex from '../hooks/useNoIndex';
 import { formatPageTitle } from '../hooks/usePageTitle';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 import Home from '../pages/customer/Home';
 import Vehicles from '../pages/customer/Vehicles';
 import VehicleBooking from '../pages/customer/VehicleBooking';
 
-const Destinations = lazy(() => import('../pages/customer/Destinations'));
-const DestinationDetail = lazy(() => import('../pages/customer/DestinationDetail'));
-const TourPackages = lazy(() => import('../pages/customer/TourPackages'));
-const PackageDetail = lazy(() => import('../pages/customer/PackageDetail'));
-const Hotels = lazy(() => import('../pages/customer/Hotels'));
-const About = lazy(() => import('../pages/customer/About'));
-const Contact = lazy(() => import('../pages/customer/Contact'));
-const Support = lazy(() => import('../pages/customer/Support'));
-const Legal = lazy(() => import('../pages/customer/Legal'));
-const NotFound = lazy(() => import('../pages/NotFound'));
-const CustomerDashboard = lazy(() => import('../pages/customer/Dashboard'));
-const Login = lazy(() => import('../pages/auth/Login'));
-const Register = lazy(() => import('../pages/auth/Register'));
-const AdminDashboard = lazy(() => import('../pages/admin/AdminDashboard'));
-const AgentDashboard = lazy(() => import('../pages/agent/AgentDashboard'));
-const HotelDashboard = lazy(() => import('../pages/hotel/HotelDashboard'));
-const TransportDashboard = lazy(() => import('../pages/transport/TransportDashboard'));
-const GuideDashboard = lazy(() => import('../pages/guide/GuideDashboard'));
-const ItineraryPlanner = lazy(() => import('../pages/customer/ItineraryPlanner'));
-const Transit = lazy(() => import('../pages/customer/Transit'));
+const Destinations = lazyWithRetry(() => import('../pages/customer/Destinations'));
+const DestinationDetail = lazyWithRetry(() => import('../pages/customer/DestinationDetail'));
+const TourPackages = lazyWithRetry(() => import('../pages/customer/TourPackages'));
+const PackageDetail = lazyWithRetry(() => import('../pages/customer/PackageDetail'));
+const Hotels = lazyWithRetry(() => import('../pages/customer/Hotels'));
+const About = lazyWithRetry(() => import('../pages/customer/About'));
+const Contact = lazyWithRetry(() => import('../pages/customer/Contact'));
+const Support = lazyWithRetry(() => import('../pages/customer/Support'));
+const Legal = lazyWithRetry(() => import('../pages/customer/Legal'));
+const NotFound = lazyWithRetry(() => import('../pages/NotFound'));
+const CustomerDashboard = lazyWithRetry(() => import('../pages/customer/Dashboard'));
+const Login = lazyWithRetry(() => import('../pages/auth/Login'));
+const Register = lazyWithRetry(() => import('../pages/auth/Register'));
+const AdminDashboard = lazyWithRetry(() => import('../pages/admin/AdminDashboard'));
+const AgentDashboard = lazyWithRetry(() => import('../pages/agent/AgentDashboard'));
+const HotelDashboard = lazyWithRetry(() => import('../pages/hotel/HotelDashboard'));
+const TransportDashboard = lazyWithRetry(() => import('../pages/transport/TransportDashboard'));
+const GuideDashboard = lazyWithRetry(() => import('../pages/guide/GuideDashboard'));
+const ItineraryPlanner = lazyWithRetry(() => import('../pages/customer/ItineraryPlanner'));
+const Transit = lazyWithRetry(() => import('../pages/customer/Transit'));
 
 // Protected Route Guard: checks auth status, role permissions, and marks private routes noindex
 function ProtectedRoute({ children, allowedRoles }) {
@@ -118,7 +119,10 @@ export default function AppRoutes() {
         import('../pages/customer/Destinations'),
         import('../pages/customer/TourPackages'),
         import('../pages/customer/Hotels'),
-      ]);
+      ]).catch(() => {
+        // Ignore background prefetch errors (e.g. offline or mid-deploy);
+        // lazyWithRetry will handle recovery on actual navigation.
+      });
     };
 
     if ('requestIdleCallback' in window) {

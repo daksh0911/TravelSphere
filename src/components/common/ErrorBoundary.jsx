@@ -1,4 +1,5 @@
 import { Component } from 'react';
+import { attemptChunkReload, isChunkLoadError } from '../../utils/lazyWithRetry';
 import './ErrorBoundary.css';
 
 export default class ErrorBoundary extends Component {
@@ -10,18 +11,8 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     // Hook for a real error-reporting service (Sentry, etc.) later.
-    const msg = String(error?.message || error || '');
-    const isStaleChunk = /Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk \d+ failed/i.test(msg);
-    if (isStaleChunk) {
-      try {
-        const key = 'ts_chunk_reload_once';
-        if (!sessionStorage.getItem(key)) {
-          sessionStorage.setItem(key, '1');
-          window.location.reload();
-          return;
-        }
-        sessionStorage.removeItem(key);
-      } catch { /* ignore storage errors */ }
+    if (isChunkLoadError(error) && attemptChunkReload()) {
+      return;
     }
     console.error('TravelSphere UI error:', error, info?.componentStack);
   }
