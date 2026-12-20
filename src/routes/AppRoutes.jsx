@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
+import { LayoutGroup, motion } from 'framer-motion';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
 import { useAuth } from '../context/useAuth';
@@ -139,17 +139,15 @@ export default function AppRoutes() {
 
   return (
     <LayoutGroup id="travelsphere-route-layout">
-      <AnimatePresence initial={false}>
-        <motion.div
-          key={location.pathname}
-          className="route-transition-stage"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18, ease: 'easeOut' }}
-        >
-          <Suspense fallback={<RouteLoadingBar />}>
-            <Routes location={location}>
+      <motion.div
+        key={location.pathname}
+        className="route-transition-stage"
+        initial={{ opacity: 0.92 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.16, ease: 'easeOut' }}
+      >
+        <Suspense fallback={<RouteLoadingBar />}>
+          <Routes location={location}>
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
 
@@ -247,8 +245,7 @@ export default function AppRoutes() {
             </Route>
             </Routes>
           </Suspense>
-        </motion.div>
-      </AnimatePresence>
+      </motion.div>
     </LayoutGroup>
   );
 }

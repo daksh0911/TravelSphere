@@ -192,13 +192,18 @@ try {
 
   // 7. Contact form validation, error summary, consent, focus first invalid
   await send('Page.navigate', { url: `${BASE}/#/contact` });
-  await waitFor('Boolean(document.querySelector(".contact-form"))');
-  await ev('document.querySelector(".send-msg-btn")?.click()');
-  await sleep(250);
+  const contactMounted = await waitFor('Boolean(document.querySelector("#contact-consent"))');
+  await sleep(300);
+  await ev('document.querySelector(".contact-form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))');
+  await sleep(350);
   const contactRes = await ev(`({
+    hash: location.hash,
+    title: document.title,
+    mounted: ${contactMounted},
+    forms: document.querySelectorAll('.contact-form').length,
     summary: Boolean(document.querySelector('.contact-error-summary[role="alert"]')),
     firstFocusId: document.activeElement?.id || null,
-    consentType: document.querySelector('#contact-consent')?.getAttribute('type'),
+    consentType: document.querySelector('#contact-consent')?.getAttribute('type') ?? 'MISSING',
     errText: document.querySelector('.contact-error-summary')?.textContent || ''
   })`);
   assertCheck('Contact form error summary, consent checkbox, and focus-first-invalid', contactRes.summary && contactRes.firstFocusId === 'contact-full-name' && contactRes.consentType === 'checkbox' && /Enter your full name/.test(contactRes.errText), JSON.stringify(contactRes));
