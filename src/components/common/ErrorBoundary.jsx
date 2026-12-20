@@ -3,10 +3,10 @@ import { attemptChunkReload, isChunkLoadError } from '../../utils/lazyWithRetry'
 import './ErrorBoundary.css';
 
 export default class ErrorBoundary extends Component {
-  state = { hasError: false };
+  state = { hasError: false, isStaleChunk: false };
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  static getDerivedStateFromError(error) {
+    return { hasError: true, isStaleChunk: isChunkLoadError(error) };
   }
 
   componentDidCatch(error, info) {
@@ -19,7 +19,7 @@ export default class ErrorBoundary extends Component {
 
   componentDidUpdate(prevProps) {
     if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
-      this.setState({ hasError: false });
+      this.setState({ hasError: false, isStaleChunk: false });
     }
   }
 
@@ -35,11 +35,17 @@ export default class ErrorBoundary extends Component {
 
   handleReset = () => {
     if (this.state.hasError) {
-      this.setState({ hasError: false });
+      this.setState({ hasError: false, isStaleChunk: false });
     }
   };
 
-  handleRetry = () => this.setState({ hasError: false });
+  handleRetry = () => {
+    if (this.state.isStaleChunk) {
+      window.location.reload();
+      return;
+    }
+    this.setState({ hasError: false, isStaleChunk: false });
+  };
 
   render() {
     if (!this.state.hasError) return this.props.children;

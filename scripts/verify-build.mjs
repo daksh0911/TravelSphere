@@ -13,14 +13,16 @@ const fallback = readFileSync(fallbackPath, 'utf8');
 if (entry.includes('/src/main.jsx') || entry.includes('src/main.jsx')) {
   throw new Error('Build verification failed: index.html still points to source JSX.');
 }
-if (!entry.includes('./assets/')) {
+if (!entry.includes('./assets/') && !entry.includes('/assets/')) {
   throw new Error('Build verification failed: index.html has no local production bundle.');
 }
 if (entry !== fallback) {
   throw new Error('Build verification failed: 404.html does not match index.html.');
 }
 
-const localReferences = [...entry.matchAll(/(?:src|href)="(\.\/[^"]+)"/g)].map(([, reference]) => reference);
+const localReferences = [...entry.matchAll(/(?:src|href)="((?:\.\/|\/assets\/)[^"]+)"/g)].map(([, reference]) =>
+  reference.startsWith('/') ? reference.slice(1) : reference
+);
 const missingReferences = localReferences.filter(reference => !existsSync(resolve(reference)));
 if (missingReferences.length > 0) {
   throw new Error(`Build verification failed: missing local assets: ${missingReferences.join(', ')}`);

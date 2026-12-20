@@ -36,14 +36,6 @@ const getDashboardPath = (role) => {
 };
 
 const PRELOAD_MAP = {
-  '/destinations': () => import('../../pages/customer/Destinations'),
-  '/packages': () => import('../../pages/customer/TourPackages'),
-  '/hotels': () => import('../../pages/customer/Hotels'),
-  '/transport': () => import('../../pages/customer/Transit'),
-  '/about': () => import('../../pages/customer/About'),
-  '/contact': () => import('../../pages/customer/Contact'),
-  '/itinerary-planner': () => import('../../pages/customer/ItineraryPlanner'),
-  '/support': () => import('../../pages/customer/Support'),
   '/user-dashboard': () => import('../../pages/customer/Dashboard')
 };
 

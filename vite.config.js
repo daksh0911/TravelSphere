@@ -39,8 +39,9 @@ const devFallback = () => ({
 export default defineConfig({
   root: 'src',
   publicDir: '../public',
-  base: './',
+  base: '/',
   build: {
+    chunkSizeWarningLimit: 650,
     modulePreload: {
       resolveDependencies(filename, deps) {
         return deps.filter(dep => !/html2canvas|jspdf|pdf-export|recharts|leaflet/.test(dep));

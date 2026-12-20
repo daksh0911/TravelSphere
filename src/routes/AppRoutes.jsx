@@ -9,27 +9,27 @@ import { lazyWithRetry } from '../utils/lazyWithRetry';
 import Home from '../pages/customer/Home';
 import Vehicles from '../pages/customer/Vehicles';
 import VehicleBooking from '../pages/customer/VehicleBooking';
+import Destinations from '../pages/customer/Destinations';
+import DestinationDetail from '../pages/customer/DestinationDetail';
+import TourPackages from '../pages/customer/TourPackages';
+import PackageDetail from '../pages/customer/PackageDetail';
+import Hotels from '../pages/customer/Hotels';
+import About from '../pages/customer/About';
+import Contact from '../pages/customer/Contact';
+import Support from '../pages/customer/Support';
+import Legal from '../pages/customer/Legal';
+import NotFound from '../pages/NotFound';
+import Login from '../pages/auth/Login';
+import Register from '../pages/auth/Register';
+import ItineraryPlanner from '../pages/customer/ItineraryPlanner';
+import Transit from '../pages/customer/Transit';
 
-const Destinations = lazyWithRetry(() => import('../pages/customer/Destinations'));
-const DestinationDetail = lazyWithRetry(() => import('../pages/customer/DestinationDetail'));
-const TourPackages = lazyWithRetry(() => import('../pages/customer/TourPackages'));
-const PackageDetail = lazyWithRetry(() => import('../pages/customer/PackageDetail'));
-const Hotels = lazyWithRetry(() => import('../pages/customer/Hotels'));
-const About = lazyWithRetry(() => import('../pages/customer/About'));
-const Contact = lazyWithRetry(() => import('../pages/customer/Contact'));
-const Support = lazyWithRetry(() => import('../pages/customer/Support'));
-const Legal = lazyWithRetry(() => import('../pages/customer/Legal'));
-const NotFound = lazyWithRetry(() => import('../pages/NotFound'));
 const CustomerDashboard = lazyWithRetry(() => import('../pages/customer/Dashboard'));
-const Login = lazyWithRetry(() => import('../pages/auth/Login'));
-const Register = lazyWithRetry(() => import('../pages/auth/Register'));
 const AdminDashboard = lazyWithRetry(() => import('../pages/admin/AdminDashboard'));
 const AgentDashboard = lazyWithRetry(() => import('../pages/agent/AgentDashboard'));
 const HotelDashboard = lazyWithRetry(() => import('../pages/hotel/HotelDashboard'));
 const TransportDashboard = lazyWithRetry(() => import('../pages/transport/TransportDashboard'));
 const GuideDashboard = lazyWithRetry(() => import('../pages/guide/GuideDashboard'));
-const ItineraryPlanner = lazyWithRetry(() => import('../pages/customer/ItineraryPlanner'));
-const Transit = lazyWithRetry(() => import('../pages/customer/Transit'));
 
 // Protected Route Guard: checks auth status, role permissions, and marks private routes noindex
 function ProtectedRoute({ children, allowedRoles }) {
@@ -108,38 +108,6 @@ export default function AppRoutes() {
       document.title = formatPageTitle(ROUTE_TITLES[canonicalPath]);
     }
   }, [location.pathname]);
-
-  useEffect(() => {
-    let idleId = 0;
-    let cancelled = false;
-
-    const prefetchCommonRoutes = () => {
-      if (cancelled) return;
-      void Promise.all([
-        import('../pages/customer/Destinations'),
-        import('../pages/customer/TourPackages'),
-        import('../pages/customer/Hotels'),
-      ]).catch(() => {
-        // Ignore background prefetch errors (e.g. offline or mid-deploy);
-        // lazyWithRetry will handle recovery on actual navigation.
-      });
-    };
-
-    if ('requestIdleCallback' in window) {
-      idleId = window.requestIdleCallback(prefetchCommonRoutes, { timeout: 2200 });
-    } else {
-      idleId = window.setTimeout(prefetchCommonRoutes, 1200);
-    }
-
-    return () => {
-      cancelled = true;
-      if ('cancelIdleCallback' in window) {
-        window.cancelIdleCallback(idleId);
-      } else {
-        window.clearTimeout(idleId);
-      }
-    };
-  }, []);
 
   return (
     <LayoutGroup id="travelsphere-route-layout">
