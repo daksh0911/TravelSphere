@@ -46,6 +46,11 @@ dist-ssr
 .env
 .env.*
 !.env.example
+!.env.qa.example
+
+# QA artifacts
+qa-screenshots/
+.auth/
 
 # Local databases
 scratch/

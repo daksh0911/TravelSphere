@@ -358,7 +358,7 @@ const HotelDashboard = () => {
 
   const handleRequestPayout = () => {
     setPayoutRequested(true);
-    setActionMsg(`Escrow payout request of ${formatPrice(settledRevenue)} submitted to platform financial clearing!`);
+    setActionMsg(`Held funds payout request of ${formatPrice(settledRevenue)} submitted to platform financial clearing!`);
     setTimeout(() => setActionMsg(''), 5000);
   };
 
@@ -539,7 +539,7 @@ const HotelDashboard = () => {
                         <Edit size={16} /> Update Property Details
                       </button>
                       <button type="button" className="quick-action-btn" onClick={() => setActiveTab('revenue')}>
-                        <DollarSign size={16} /> Request Escrow Settlement
+                        <DollarSign size={16} /> Request Held Funds Settlement
                       </button>
                     </div>
                   </div>
@@ -880,12 +880,12 @@ const HotelDashboard = () => {
               </div>
             )}
 
-            {/* FINANCIALS & ESCROW PAYOUTS TAB */}
+            {/* FINANCIALS & HELD FUNDS PAYOUTS TAB */}
             {activeTab === 'revenue' && (
               <div className="tab-pane">
                 <div className="pane-header-row">
                   <div>
-                    <h3>Property Revenue, ADR & Escrow Clearing</h3>
+                    <h3>Property Revenue, ADR &amp; Held Funds Clearing</h3>
                     <p>Transparent guest transaction ledger, average daily rates, and financial settlement.</p>
                   </div>
                   <button 
@@ -894,7 +894,7 @@ const HotelDashboard = () => {
                     disabled={payoutRequested}
                     style={{ opacity: payoutRequested ? 0.7 : 1 }}
                   >
-                    <DollarSign size={17} /> {payoutRequested ? 'Settlement Requested' : 'Request Escrow Payout'}
+                    <DollarSign size={17} /> {payoutRequested ? 'Settlement Requested' : 'Request Held Funds Payout'}
                   </button>
                 </div>
 
@@ -918,7 +918,7 @@ const HotelDashboard = () => {
                   <div className="kpi-card amber">
                     <div className="kpi-icon"><Clock size={24} /></div>
                     <div className="kpi-body">
-                      <span className="kpi-label">In Escrow Clearing</span>
+                      <span className="kpi-label">In Held Funds Clearing</span>
                       <h3 className="kpi-value">{formatPrice(unsettledRevenue)}</h3>
                       <span className="kpi-trend amber">Reservations not fully settled</span>
                     </div>
