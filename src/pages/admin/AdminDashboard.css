@@ -1310,7 +1310,13 @@
   }
 
   .admin-table {
-    min-width: 650px;
+    min-width: 560px;
+  }
+
+  .admin-table th,
+  .admin-table td {
+    padding: 0.72rem 0.8rem;
+    font-size: 0.8rem;
   }
 
   .pane-filter-bar {

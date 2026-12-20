@@ -176,7 +176,7 @@ const SEED_TRANSPORT_SERVICES = [
     seatsTotal: 220, 
     seatsAvailable: 220, 
     vehicleName: 'Boeing 787-9 Dreamliner Skyways', 
-    imageUrl: '/destination-images/maldives.webp',
+    imageUrl: '/destination-images/new-york.webp',
     status: 'On Schedule' 
   },
   { 
@@ -192,7 +192,7 @@ const SEED_TRANSPORT_SERVICES = [
     seatsTotal: 120, 
     seatsAvailable: 120, 
     vehicleName: 'Shinkansen N700S Bullet Train', 
-    imageUrl: '/package-images/4-swiss-alps.webp',
+    imageUrl: '/destination-images/kyoto.webp',
     status: 'On Schedule' 
   },
   { 

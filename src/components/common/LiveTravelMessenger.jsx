@@ -190,7 +190,7 @@ export default function LiveTravelMessenger() {
 
   // Derived convenience states (suppress expanded overlay on auth routes without effect-driven state updates)
   const isAuthRoute = pathname === '/login' || pathname === '/register';
-  const isStickyDetailRoute = /^\/(vehicles|packages)\/[^/]+/.test(pathname);
+  const isStickyDetailRoute = /^\/(vehicles|packages)\/[^/]+/.test(pathname) || /^\/(admin|agent|hotel|transport|guide)-dashboard/.test(pathname);
   const isOpen = !isAuthRoute && (viewMode === 'standard' || viewMode === 'maximized');
   const isFullScreen = viewMode === 'maximized';
   const isMinimized = !isAuthRoute && viewMode === 'minimized';
