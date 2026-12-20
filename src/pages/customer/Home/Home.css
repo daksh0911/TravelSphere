@@ -137,7 +137,7 @@
 }
 
 .new-eyebrow.dark {
-  color: var(--color-primary, #a3704c);
+  color: var(--color-primary, #7d5133);
 }
 
 .hero-copy h1 {
@@ -169,7 +169,7 @@
 .signal-section h2 em,
 .journey-section h2 em,
 .home-trip-cta h2 em {
-  color: var(--color-primary, #a3704c);
+  color: var(--color-primary, #7d5133);
 }
 
 .hero-lede {
@@ -197,13 +197,13 @@
 }
 
 .hero-destination-search-bar:focus-within {
-  border-color: #a3704c;
+  border-color: #7d5133;
   background: #ffffff;
   box-shadow: 0 14px 40px rgba(163, 112, 76, 0.25), 0 0 0 3px rgba(163, 112, 76, 0.2);
 }
 
 .hero-destination-search-bar .search-bar-icon {
-  color: #a3704c;
+  color: #7d5133;
   flex-shrink: 0;
   margin-right: 10px;
 }
@@ -228,7 +228,7 @@
 }
 
 .hero-destination-search-bar .search-bar-btn {
-  background: #a3704c;
+  background: #7d5133;
   color: #ffffff;
   border: none;
   border-radius: 10px;
@@ -268,7 +268,7 @@
 }
 
 .hero-primary {
-  background: var(--color-primary, #a3704c);
+  background: var(--color-primary, #7d5133);
   color: #ffffff;
   display: inline-flex;
   align-items: center;
@@ -445,7 +445,7 @@
 }
 
 .orbit-image-label svg {
-  color: var(--color-primary, #a3704c);
+  color: var(--color-primary, #7d5133);
 }
 
 .orbit-card-content {
@@ -473,7 +473,7 @@
 }
 
 .orbit-card-content h2 em {
-  color: var(--color-primary, #a3704c);
+  color: var(--color-primary, #7d5133);
   font-style: italic;
 }
 
@@ -481,7 +481,7 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: var(--color-primary, #a3704c);
+  background: var(--color-primary, #7d5133);
   color: #ffffff;
   display: grid;
   place-items: center;
@@ -511,7 +511,7 @@
 }
 
 .orbit-pill svg {
-  color: var(--color-primary, #a3704c);
+  color: var(--color-primary, #7d5133);
 }
 
 .orbit-pill strong {
@@ -574,7 +574,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: var(--color-primary, #a3704c);
+  color: var(--color-primary, #7d5133);
   font-size: 13px;
   font-weight: 700;
   text-decoration: none;
@@ -676,7 +676,7 @@
 .home-vehicle-cat {
   font-size: 11px;
   font-weight: 700;
-  color: var(--color-primary, #a3704c);
+  color: var(--color-primary, #7d5133);
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
@@ -720,7 +720,7 @@
   padding: 11px 16px;
   border-radius: 12px;
   background: rgba(163, 112, 76, 0.08);
-  color: var(--color-primary, #a3704c);
+  color: var(--color-primary, #7d5133);
   font-size: 0.88rem;
   font-weight: 700;
   text-decoration: none;
@@ -728,7 +728,7 @@
 }
 
 .home-vehicle-btn:hover {
-  background: var(--color-primary, #a3704c);
+  background: var(--color-primary, #7d5133);
   color: #ffffff;
 }
 
@@ -816,7 +816,7 @@
   height: 38px;
   border-radius: 10px;
   background: #ffffff;
-  color: var(--color-primary, #a3704c);
+  color: var(--color-primary, #7d5133);
   display: grid;
   place-items: center;
   box-shadow: 0 4px 12px rgba(163, 112, 76, 0.12);
@@ -866,7 +866,7 @@
 
 .journey-number {
   font-family: var(--font-family-heading, Georgia, serif);
-  color: var(--color-primary, #a3704c);
+  color: var(--color-primary, #7d5133);
   font-size: 24px;
   font-weight: 700;
 }
@@ -887,7 +887,7 @@
 }
 
 .journey-arrow {
-  color: var(--color-primary, #a3704c);
+  color: var(--color-primary, #7d5133);
 }
 
 /* ─── Call to Action Section ─────────────────────────────────────────── */
@@ -989,7 +989,7 @@
 }
 
 .cta-art-card svg {
-  color: var(--color-primary, #a3704c);
+  color: var(--color-primary, #7d5133);
 }
 
 .cta-art-card span {
@@ -1050,8 +1050,8 @@
 }
 
 .hero-search-tab.active {
-  background: #a3704c;
-  border-color: #a3704c;
+  background: #7d5133;
+  border-color: #7d5133;
   color: #ffffff;
 }
 
@@ -1072,7 +1072,7 @@
 }
 
 .hero-search-main-row:focus-within {
-  border-color: #a3704c;
+  border-color: #7d5133;
   box-shadow: 0 0 0 3px rgba(163, 112, 76, 0.18);
 }
 
@@ -1085,7 +1085,7 @@
 }
 
 .hero-search-input-wrap .search-bar-icon {
-  color: #a3704c;
+  color: #7d5133;
   flex-shrink: 0;
 }
 
@@ -1107,7 +1107,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #a3704c;
+  background: #7d5133;
   color: #ffffff;
   border: none;
   border-radius: 9px;
@@ -1248,7 +1248,7 @@
 }
 
 .home-trust-item svg {
-  color: var(--color-primary, #a3704c);
+  color: var(--color-primary, #7d5133);
   flex-shrink: 0;
 }
 
@@ -1279,7 +1279,7 @@
 }
 
 .home-sub-heading em {
-  color: var(--color-primary, #a3704c);
+  color: var(--color-primary, #7d5133);
   font-style: italic;
   font-weight: 400;
 }
@@ -1360,7 +1360,7 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--color-primary, #a3704c);
+  color: var(--color-primary, #7d5133);
 }
 
 .home-saved-body strong {
@@ -1382,7 +1382,7 @@
 }
 
 .home-saved-arrow {
-  color: #a3704c;
+  color: #7d5133;
   flex-shrink: 0;
 }
 
@@ -1415,8 +1415,8 @@
 }
 
 .home-mood-chip:hover {
-  background: var(--color-primary, #a3704c);
-  border-color: var(--color-primary, #a3704c);
+  background: var(--color-primary, #7d5133);
+  border-color: var(--color-primary, #7d5133);
   color: #ffffff;
   transform: translateY(-1px);
 }
@@ -1564,7 +1564,7 @@
   gap: 5px;
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--color-primary, #a3704c);
+  color: var(--color-primary, #7d5133);
   white-space: nowrap;
   transition: gap 0.2s ease, color 0.2s ease;
 }
@@ -1725,6 +1725,6 @@
 }
 
 .cta-secondary:hover {
-  border-color: var(--color-primary, #a3704c);
-  color: var(--color-primary, #a3704c);
+  border-color: var(--color-primary, #7d5133);
+  color: var(--color-primary, #7d5133);
 }

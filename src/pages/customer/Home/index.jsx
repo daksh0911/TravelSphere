@@ -172,7 +172,7 @@ export default function Home() {
         <div className="hero-background" aria-hidden="true">
           <div
             className="hero-static-bg"
-            style={{ backgroundImage: `url('/hero-lago-di-braies.jpg')` }}
+            style={{ backgroundImage: `url('/hero-lago-di-braies.webp')` }}
           />
         </div>
         <div className="hero-scrim" aria-hidden="true" />
@@ -327,8 +327,8 @@ export default function Home() {
                       <small>From</small>
                       <strong>{formatPrice(pkg.price)} <span>/person</span></strong>
                     </div>
-                    <Link to={`/packages/${pkg.id}`} className="home-card-cta">
-                      View trip <ArrowRight size={14} />
+                    <Link to={`/packages/${pkg.id}`} className="home-card-cta" aria-label={`View trip: ${pkg.title}`}>
+                      View trip <ArrowRight size={14} aria-hidden="true" />
                     </Link>
                   </div>
                 </div>
@@ -373,8 +373,8 @@ export default function Home() {
                       <small>Indicative from</small>
                       <strong>{formatPrice(hotel.price)} <span>/night</span></strong>
                     </div>
-                    <Link to={`/hotels?q=${encodeURIComponent(hotel.name)}`} className="home-card-cta">
-                      See rooms <ArrowRight size={14} />
+                    <Link to={`/hotels?q=${encodeURIComponent(hotel.name)}`} className="home-card-cta" aria-label={`See rooms: ${hotel.name}`}>
+                      See rooms <ArrowRight size={14} aria-hidden="true" />
                     </Link>
                   </div>
                 </div>
@@ -417,9 +417,9 @@ export default function Home() {
                     <span>{vehicle.luggage} Bags</span>
                   </div>
                   <p className="home-vehicle-pickup"><MapPin size={12} aria-hidden="true" /> {vehicle.pickup}</p>
-                  <Link to={`/vehicles/${vehicle.id}`} className="home-vehicle-btn">
+                  <Link to={`/vehicles/${vehicle.id}`} className="home-vehicle-btn" aria-label={`Reserve vehicle: ${vehicle.name}`}>
                     <span>Reserve vehicle</span>
-                    <ArrowRight size={14} />
+                    <ArrowRight size={14} aria-hidden="true" />
                   </Link>
                 </div>
               </article>
@@ -463,8 +463,8 @@ export default function Home() {
                         <small>Package from</small>
                         <strong>{formatPrice(pkg.price)} <span>/person</span></strong>
                       </div>
-                      <Link to={`/packages/${pkg.id}`} className="home-card-cta">
-                        View itinerary <ArrowRight size={14} />
+                      <Link to={`/packages/${pkg.id}`} className="home-card-cta" aria-label={`View itinerary: ${dest.name}`}>
+                        View itinerary <ArrowRight size={14} aria-hidden="true" />
                       </Link>
                     </div>
                   </div>

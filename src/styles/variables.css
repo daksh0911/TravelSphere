@@ -12,9 +12,9 @@
   --color-bg-card: #ffffff;
   --color-bg-dark: #292524;
 
-  /* Rich Copper & Bronze Accents */
-  --color-primary: #a3704c;
-  --color-primary-hover: #8c5d3b;
+  /* Rich Copper & Bronze Accents (WCAG AA+ >= 6.2:1 on white/cream and with #fff) */
+  --color-primary: #7d5133;
+  --color-primary-hover: #653f26;
   --color-primary-light: rgba(163, 112, 76, 0.12);
   --color-secondary: #4a5d52;
   --color-accent: #c4976c;

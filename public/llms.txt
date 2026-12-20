@@ -1,12 +1,19 @@
 # TravelSphere
 
-TravelSphere is a premium travel planning platform for curated destinations, tour packages, hotels, vehicles, and human trip support. The site focuses on thoughtful itineraries, trusted local partners, and flexible assistance before, during, and after a journey.
+> TravelSphere is a curated travel planning platform for destinations, multi-day tour packages, boutique stays, scheduled flights/trains/coaches, vehicle rentals, and AI itinerary planning.
 
-## Public sections
-- Destinations: curated destination guides and detail pages at `/destinations/:id`
-- Tour packages: multi-day journeys at `/packages`
-- Hotels: stays and reservation requests at `/hotels`
-- Vehicles: transport options at `/vehicles`
-- About, contact, FAQs, support, terms, and privacy pages
+## Public Sections
+- [Home](https://travel--sphere.vercel.app/): Featured destinations, tour packages, stays, vehicles, seasonal picks, and AI trip search.
+- [Destinations](https://travel--sphere.vercel.app/destinations): Curated guides and detail pages for 16 global destinations.
+- [Tour Packages](https://travel--sphere.vercel.app/packages): Multi-day curated journeys with hotels, guides, and itineraries.
+- [Hotels](https://travel--sphere.vercel.app/hotels): Handpicked properties with indicative nightly rates and room tiers.
+- [Flights, Trains & Buses](https://travel--sphere.vercel.app/transport): Scheduled flights, high-speed rail, and intercity coaches.
+- [Vehicles](https://travel--sphere.vercel.app/vehicles): 24 sedans, SUVs, and touring motorcycles with dedicated booking pages.
+- [AI Trip Planner](https://travel--sphere.vercel.app/itinerary-planner): Day-by-day itinerary builder with cost breakdown and PDF export.
+- [About Us](https://travel--sphere.vercel.app/about)
+- [Contact Us](https://travel--sphere.vercel.app/contact)
+- [Support & FAQs](https://travel--sphere.vercel.app/support)
+- [Terms of Service](https://travel--sphere.vercel.app/terms)
+- [Privacy Policy](https://travel--sphere.vercel.app/privacy)
 
 TravelSphere does not expose protected dashboards, account data, or private booking information to crawlers.

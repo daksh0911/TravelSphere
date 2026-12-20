@@ -121,7 +121,7 @@
   display: grid;
   grid-template-columns: 2fr 1fr 1fr 1fr;
   gap: 2rem;
-  padding-bottom: 3rem;
+  padding-bottom: 5.5rem;
   border-bottom: 1px solid var(--color-border);
 }
 

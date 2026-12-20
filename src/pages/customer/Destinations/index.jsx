@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { ArrowRight, CalendarDays, Globe, Heart, LayoutGrid, MapPin, Search, Sparkles, X } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -7,7 +7,7 @@ import './Destinations.css';
 import SmartImage from '../../../components/common/SmartImage';
 import TiltArticle from '../../../components/common/TiltArticle';
 import SaveHeart from '../../../components/common/SaveHeart';
-import InteractiveWorldMap from '../../../components/common/InteractiveWorldMap';
+const InteractiveWorldMap = lazy(() => import('../../../components/common/InteractiveWorldMap'));
 import toast from '../../../services/toast';
 import { DESTINATIONS } from '../../../data/destinations';
 
@@ -189,12 +189,14 @@ export default function DestinationsPage() {
         </div>
         
         {viewMode === 'map' && (
-          <InteractiveWorldMap
-            items={filtered}
-            type="destinations"
-            onSelect={(item) => setSelected(item)}
-            height="580px"
-          />
+          <Suspense fallback={<div style={{ height: '580px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f1f5f9', borderRadius: '16px', color: '#57534e', fontWeight: 600 }}>Loading World Map...</div>}>
+            <InteractiveWorldMap
+              items={filtered}
+              type="destinations"
+              onSelect={(item) => setSelected(item)}
+              height="580px"
+            />
+          </Suspense>
         )}
         <div className="destination-grid" style={{ display: viewMode === 'grid' ? 'grid' : 'none' }}>
           {filtered.length === 0 && (
