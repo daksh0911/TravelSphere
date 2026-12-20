@@ -615,7 +615,7 @@
 /* Desktop Sidebar (Rendered in Full-Screen Maximum Mode) */
 .ts-ai-sidebar {
   width: 330px;
-  min-width: 330px;
+  min-width: min(100%, 330px);
   background: #ffffff;
   border-right: 1px solid #e2e8f0;
   padding: 1.25rem 1.15rem;
