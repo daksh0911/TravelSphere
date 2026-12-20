@@ -143,14 +143,13 @@ try {
     ['/#/destinations', 'Destinations | TravelSphere'],
     ['/#/support', 'Support & FAQs | TravelSphere'],
     ['/#/terms', 'Terms of Service | TravelSphere'],
-    ['/#/about', 'About | TravelSphere'],
-    ['/#/contact', 'Contact | TravelSphere'],
+    ['/#/about', 'About Us | TravelSphere'],
+    ['/#/contact', 'Contact Us | TravelSphere'],
   ];
   for (const [route, expected] of titleRoutes) {
     await send('Page.navigate', { url: `${BASE}${route}` });
-    await sleep(600);
-    await waitFor('document.title.length > 0');
-    await sleep(300);
+    await waitFor('Boolean(document.querySelector("h1"))', 7000);
+    await sleep(250);
     const actual = await ev('document.title');
     const dup = /TravelSphere\s*\|\s*TravelSphere/i.test(actual);
     assertCheck(`Title ${route}`, !dup && actual.includes(expected.split(' | ')[0]) && actual.endsWith('| TravelSphere'), `got "${actual}"`);
@@ -192,7 +191,7 @@ try {
 
   // 7. Contact form validation, error summary, consent, focus first invalid
   await send('Page.navigate', { url: `${BASE}/#/contact` });
-  const contactMounted = await waitFor('Boolean(document.querySelector("#contact-consent"))');
+  const contactMounted = await waitFor('Boolean(document.querySelector("#contact-consent"))', 12000);
   await sleep(300);
   await ev('document.querySelector(".contact-form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))');
   await sleep(350);
@@ -204,16 +203,20 @@ try {
     summary: Boolean(document.querySelector('.contact-error-summary[role="alert"]')),
     firstFocusId: document.activeElement?.id || null,
     consentType: document.querySelector('#contact-consent')?.getAttribute('type') ?? 'MISSING',
-    errText: document.querySelector('.contact-error-summary')?.textContent || ''
+    errText: document.querySelector('.contact-error-summary')?.textContent || '',
+    bodySnap: document.body.innerText.replace(/\\s+/g, ' ').slice(0, 140)
   })`);
   assertCheck('Contact form error summary, consent checkbox, and focus-first-invalid', contactRes.summary && contactRes.firstFocusId === 'contact-full-name' && contactRes.consentType === 'checkbox' && /Enter your full name/.test(contactRes.errText), JSON.stringify(contactRes));
 
   // 8. Login required fields & accessible errors
   await send('Page.navigate', { url: `${BASE}/#/login` });
-  await waitFor('Boolean(document.querySelector("#login-email"))');
+  const loginMounted = await waitFor('Boolean(document.querySelector("#login-email"))', 12000);
+  await sleep(300);
   await ev('document.querySelector(".login-submit-new")?.click()');
-  await sleep(250);
+  await sleep(300);
   const loginRes = await ev(`({
+    mounted: ${loginMounted},
+    hash: location.hash,
     emailReq: document.querySelector('#login-email')?.hasAttribute('required'),
     passReq: document.querySelector('#login-password')?.hasAttribute('required'),
     emailErr: document.querySelector('#login-email-error')?.textContent?.trim(),
@@ -223,7 +226,7 @@ try {
 
   // 9. Transit pre-checkout validation blocks empty submit
   await send('Page.navigate', { url: `${BASE}/#/flights` });
-  await waitFor('Boolean(document.querySelector(".transit-book-btn"))');
+  await waitFor('Boolean(document.querySelector(".transit-book-btn"))', 12000);
   await ev('document.querySelector(".transit-book-btn")?.click()');
   await sleep(200);
   await ev('document.querySelector("[role=dialog] button[type=submit]")?.click()');

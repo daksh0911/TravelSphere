@@ -29,7 +29,7 @@ const values = [
 ];
 
 const AboutPage = () => {
-  usePageTitle('About');
+  usePageTitle('About Us');
   const [urgentLineOpen, setUrgentLineOpen] = useState(false);
 
   return (
