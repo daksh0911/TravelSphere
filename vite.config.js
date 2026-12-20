@@ -67,8 +67,8 @@ export default defineConfig({
         },
       },
     },
-    outDir: '..',
-    emptyOutDir: false,
+    outDir: '../dist',
+    emptyOutDir: true,
   },
   plugins: [react(), siteUrl(), devFallback()],
   server: {

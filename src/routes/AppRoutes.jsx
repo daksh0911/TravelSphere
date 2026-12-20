@@ -20,6 +20,7 @@ const NotFound = lazy(() => import('../pages/NotFound'));
 const CustomerDashboard = lazy(() => import('../pages/customer/Dashboard'));
 const Login = lazy(() => import('../pages/auth/Login'));
 const Register = lazy(() => import('../pages/auth/Register'));
+const PartnerApplication = lazy(() => import('../pages/auth/PartnerApplication'));
 const AdminDashboard = lazy(() => import('../pages/admin/AdminDashboard'));
 const AgentDashboard = lazy(() => import('../pages/agent/AgentDashboard'));
 const HotelDashboard = lazy(() => import('../pages/hotel/HotelDashboard'));
@@ -99,6 +100,7 @@ export default function AppRoutes() {
             <Routes location={location}>
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/partner-application" element={<PartnerApplication />} />
 
             {/* Separate protected role dashboards with slash and hyphen aliases */}
             <Route

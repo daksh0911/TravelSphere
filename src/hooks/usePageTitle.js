@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 const SITE_NAME = 'TravelSphere';
+const DEFAULT_PAGE_TITLE = 'TravelSphere - Discover your next journey';
 
 /**
  * Sets the browser tab title for the current page.
@@ -9,10 +10,6 @@ const SITE_NAME = 'TravelSphere';
  */
 export default function usePageTitle(title) {
   useEffect(() => {
-    const previous = document.title;
-    if (title) document.title = `${title} | ${SITE_NAME}`;
-    return () => {
-      document.title = previous;
-    };
+    document.title = title ? `${title} | ${SITE_NAME}` : DEFAULT_PAGE_TITLE;
   }, [title]);
 }

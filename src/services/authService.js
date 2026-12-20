@@ -1,4 +1,4 @@
-import api from './api';
+import api, { isServerAuthenticated } from './api';
 
 // Local DB key for fallback
 const LOCAL_USERS_KEY = 'travelsphere_db_users';
@@ -301,16 +301,19 @@ export const changePassword = async ({ email, currentPassword, newPassword }) =>
     throw new Error('New password must be at least 6 characters long.');
   }
 
+  const hasLiveSession = isServerAuthenticated();
   try {
-    const res = await api.post('/auth/change-password', { email: cleanEmail, currentPassword, newPassword }, { timeout: 2500 });
+    const res = await api.post('/auth/change-password', { email: cleanEmail, currentPassword, newPassword }, { timeout: 4000 });
     if (res.data?.success) {
       return res.data;
     }
   } catch (err) {
-    if (err.response?.status === 400 || err.response?.status === 401 || err.response?.status === 403) {
-      throw new Error(err.response.data?.message || 'Current password is incorrect.', { cause: err });
+    const status = err.response?.status;
+    // Propagate genuine backend rejections whenever authenticated against the server
+    if (hasLiveSession || (status && status < 500)) {
+      throw new Error(err.response?.data?.message || 'Unable to update password.', { cause: err });
     }
-    // Offline fallback below
+    // Only fall back to offline storage when running strictly in offline/demo mode
   }
 
   const currentHash = await hashSecret(currentPassword || '');

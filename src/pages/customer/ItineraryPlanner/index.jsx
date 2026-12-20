@@ -22,7 +22,7 @@ import { DESTINATIONS } from '../../../data/destinations';
 import generateItinerary from '../../../utils/aiItineraryEngine';
 import { generateBookingPDF } from '../../../utils/pdfVoucher';
 import { useAuth } from '../../../context/useAuth';
-import api from '../../../services/api';
+import api, { isServerAuthenticated } from '../../../services/api';
 import usePageTitle from '../../../hooks/usePageTitle';
 import { useCurrency } from '../../../context/useCurrency';
 import CheckoutModal from '../../../components/common/CheckoutModal/CheckoutModal';
@@ -203,25 +203,38 @@ export default function ItineraryPlanner() {
 
   const handleSaveToAccount = async () => {
     try {
-      const existing = JSON.parse(localStorage.getItem('ts_saved_itineraries') || '[]');
-      const updated = [itinerary, ...existing.filter(i => i.id !== itinerary.id)];
-      localStorage.setItem('ts_saved_itineraries', JSON.stringify(updated));
+      const plansKey = user?.email
+        ? `ts_customer_trip_plans_${String(user.email).trim().toLowerCase().replace(/[^a-z0-9]/g, '_')}`
+        : 'ts_customer_trip_plans';
+      let savedPlan = itinerary;
 
-      if (user) {
+      if (user && isServerAuthenticated()) {
         try {
-          await api.post('/trip-plans', {
+          const res = await api.post('/trip-plans', {
             userId: user.id || user.user_id,
             destinationId: 1,
             title: `${itinerary.durationDays}-Day ${itinerary.vibe} (${itinerary.destinationName})`,
-            startDate: '2026-11-10',
-            endDate: `2026-11-${10 + (Number(itinerary.durationDays) || 5)}`,
+            startDate: '2027-03-10',
+            endDate: `2027-03-${10 + (Number(itinerary.durationDays) || 5)}`,
             budget: itinerary.costs?.total || 1500,
-            itineraryData: JSON.stringify(itinerary)
+            itinerary: itinerary
           });
+          if (res.data?.plan) {
+            savedPlan = {
+              ...itinerary,
+              ...res.data.plan,
+              plan_id: res.data.plan.plan_id || res.data.plan.tplan_id || res.data.plan.id,
+              id: res.data.plan.plan_id || res.data.plan.tplan_id || res.data.plan.id
+            };
+          }
         } catch (apiErr) {
           console.warn('Trip plan backend save error (persisted locally):', apiErr);
         }
       }
+
+      const existing = JSON.parse(localStorage.getItem(plansKey) || '[]');
+      const updated = [savedPlan, ...existing.filter(i => String(i.plan_id ?? i.id) !== String(savedPlan.plan_id ?? savedPlan.id))];
+      localStorage.setItem(plansKey, JSON.stringify(updated));
 
       setSavedSuccessMsg(`Saved "${itinerary.destinationName}" itinerary to your account!`);
       setTimeout(() => setSavedSuccessMsg(''), 4000);

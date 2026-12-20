@@ -50,20 +50,7 @@ const TransportDashboard = () => {
 
   // Company Profile State (PDF Table 13)
   const [companyProfile, setCompanyProfile] = useState(() => {
-    try {
-      const stored = localStorage.getItem('ts_transport_company');
-      if (stored) return JSON.parse(stored);
-    } catch { /* ignore */ }
-    return {
-      companyName: user?.company || user?.name || 'Transport Provider',
-      licenseNumber: user?.license_number || '',
-      fleetSize: Number(user?.fleet_size) || 0,
-      vehicleTypes: '',
-      operatingRegions: '',
-      contactEmail: user?.email || '',
-      contactPhone: user?.phone || '',
-      registeredAddress: user?.address || ''
-    };
+    return dashboardService.getTransportCompanySync();
   });
   const [companyMsg, setCompanyMsg] = useState('');
 
@@ -118,12 +105,24 @@ const TransportDashboard = () => {
     };
   }, [user, navigate]);
 
-  const handleSaveCompanyProfile = (e) => {
+  useEffect(() => {
+    if (!showServiceModal) return undefined;
+    const handleModalKeyDown = (event) => {
+      if (event.key === 'Escape') setShowServiceModal(false);
+    };
+    window.addEventListener('keydown', handleModalKeyDown);
+    return () => window.removeEventListener('keydown', handleModalKeyDown);
+  }, [showServiceModal]);
+
+  const handleSaveCompanyProfile = async (e) => {
     e.preventDefault();
     try {
-      localStorage.setItem('ts_transport_company', JSON.stringify(companyProfile));
-    } catch { /* ignore */ }
-    setCompanyMsg('Transport company profile and fleet license updated successfully!');
+      await dashboardService.saveTransportCompany(companyProfile);
+      setCompanyMsg('Transport company profile and fleet license updated successfully!');
+    } catch (error) {
+      console.error('Failed to save transport company profile:', error);
+      setCompanyMsg('Unable to save company profile. Please try again.');
+    }
     setTimeout(() => setCompanyMsg(''), 3000);
   };
 
@@ -641,11 +640,11 @@ const TransportDashboard = () => {
                                   style={{ background: '#ef4444', color: '#fff', border: 'none', padding: '0.35rem 0.65rem', borderRadius: '6px', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer' }}
                                   onClick={() => handleBookingStatus(b.id, 'Cancelled')}
                                 >
-                                  Reject / Cancel
+                                  Reject
                                 </button>
                               </div>
                             ) : b.status === 'Confirmed' ? (
-                              <button className="btn-cancel-bk" onClick={() => handleBookingStatus(b.id, 'Cancelled')}>Cancel Ticket</button>
+                              <button className="btn-cancel-bk" onClick={() => handleBookingStatus(b.id, 'Cancelled')}>Cancel</button>
                             ) : (
                               <span style={{ fontSize: '0.8rem', color: '#94a3b8', fontStyle: 'italic' }}>Closed</span>
                             )}
@@ -786,9 +785,9 @@ const TransportDashboard = () => {
 
       {/* SERVICE MODAL */}
       {showServiceModal && createPortal(
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="transport-modal-card">
-            <h3>{editingService ? 'Edit Transportation Service' : 'Add New Transport Route'}</h3>
+        <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="transport-service-modal-title" onClick={() => setShowServiceModal(false)} style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="transport-modal-card" onClick={event => event.stopPropagation()}>
+            <h3 id="transport-service-modal-title">{editingService ? 'Edit Transportation Service' : 'Add New Transport Route'}</h3>
             <form onSubmit={handleSaveService}>
               {serviceFormData.serviceType === 'Train' ? (
                 <>

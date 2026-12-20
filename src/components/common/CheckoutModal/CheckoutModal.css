@@ -20,6 +20,9 @@
   border: 1px solid rgba(226, 232, 240, 0.8);
   font-family: 'Plus Jakarta Sans', sans-serif;
   animation: checkoutFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
 }
 
 @keyframes checkoutFadeIn {
@@ -86,8 +89,30 @@
 
 .checkout-body {
   padding: 22px 24px;
-  max-height: 80vh;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+}
+
+.checkout-confirm-footer {
+  flex: 0 0 auto;
+  padding: 12px 24px 18px;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  box-shadow: 0 -8px 18px rgba(15, 23, 42, 0.06);
+}
+
+.checkout-payment-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  color: #dc2626;
+  font-size: 13px;
+}
+
+.checkout-payment-error svg {
+  flex: 0 0 auto;
 }
 
 /* Item Summary Banner */

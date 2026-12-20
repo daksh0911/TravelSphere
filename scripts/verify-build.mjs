@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const entryPath = resolve('index.html');
-const fallbackPath = resolve('404.html');
+const outputDir = resolve('dist');
+const entryPath = resolve(outputDir, 'index.html');
+const fallbackPath = resolve(outputDir, '404.html');
 
 if (!existsSync(entryPath)) throw new Error('Build verification failed: index.html is missing.');
 if (!existsSync(fallbackPath)) throw new Error('Build verification failed: 404.html is missing.');
@@ -21,7 +22,7 @@ if (entry !== fallback) {
 }
 
 const localReferences = [...entry.matchAll(/(?:src|href)="(\.\/[^"]+)"/g)].map(([, reference]) => reference);
-const missingReferences = localReferences.filter(reference => !existsSync(resolve(reference)));
+const missingReferences = localReferences.filter(reference => !existsSync(resolve(outputDir, reference)));
 if (missingReferences.length > 0) {
   throw new Error(`Build verification failed: missing local assets: ${missingReferences.join(', ')}`);
 }

@@ -133,8 +133,8 @@ export default function LoginPage() {
       setForgotError('Please enter the verification reset code.');
       return;
     }
-    if (!newResetPassword || newResetPassword.length < 6) {
-      setForgotError('New password must be at least 6 characters long.');
+    if (!newResetPassword || newResetPassword.length < 8) {
+      setForgotError('New password must be at least 8 characters long.');
       return;
     }
     setForgotLoading(true);
@@ -374,8 +374,8 @@ export default function LoginPage() {
                         <input 
                           type={showResetPassword ? 'text' : 'password'} 
                           required 
-                          minLength={6}
-                          placeholder="At least 6 characters" 
+                          minLength={8}
+                          placeholder="At least 8 characters" 
                           value={newResetPassword} 
                           onChange={e => setNewResetPassword(e.target.value)} 
                           style={{ width: '100%' }}

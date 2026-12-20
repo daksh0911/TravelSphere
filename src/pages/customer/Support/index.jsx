@@ -37,18 +37,21 @@ export default function SupportPage() {
 
   const submit = async (event) => {
     event.preventDefault();
-    const payload = Object.fromEntries(new FormData(event.currentTarget));
+    const form = event.currentTarget;
+    const payload = Object.fromEntries(new FormData(form));
     const ticket = `TS-${Date.now().toString().slice(-8)}`;
     const ticketRecord = { ...payload, ticket, createdAt: new Date().toISOString(), status: 'Open' };
     const localTickets = JSON.parse(localStorage.getItem('ts_support_tickets') || '[]');
     localStorage.setItem('ts_support_tickets', JSON.stringify([ticketRecord, ...localTickets]));
+    let sentToQueue = false;
     try {
-      await api.post('/support/tickets', { email: payload.email, topic: payload.category, message: payload.message, ticket });
-    } catch {
-      // The local ticket is intentionally kept as the fallback for the static/demo environment.
+      const { data } = await api.post('/support/tickets', { email: payload.email, topic: payload.category, message: payload.message, ticket });
+      sentToQueue = Boolean(data?.success);
+    } catch (error) {
+      console.error('Support ticket submission failed:', error);
     }
-    setSent(ticket);
-    event.currentTarget.reset();
+    setSent({ ticket, sentToQueue });
+    form.reset();
   };
 
   return (
@@ -86,7 +89,7 @@ export default function SupportPage() {
           <span className="support-eyebrow dark">SEND A TICKET</span>
           <h3>Let’s sort it out.</h3>
           <p>Every message gets a ticket number so you know your request was captured, even if you are browsing without an account.</p>
-          {sent ? <div className="support-success"><CheckCircle2 size={24} /><strong>Ticket {sent} created</strong><span>We saved your request and sent it to the support queue. Keep this number for follow-up.</span><button type="button" onClick={() => setSent(null)}>Send another message</button></div> : <form onSubmit={submit}><label>Your email<input name="email" type="email" required placeholder="you@example.com" /></label><label>What can we help with?<select name="category" defaultValue={initialCategory || 'booking'}><option value="booking">A booking or itinerary</option><option value="hotel">A hotel stay</option><option value="transport">Transport or transfers</option><option value="payment">Payment or cancellation</option><option value="other">Something else</option></select></label><label>Message<textarea name="message" required rows="5" placeholder="Include your booking reference, dates, and what you need..." /></label><button type="submit">Create support ticket <ArrowRight size={16} /></button></form>}
+          {sent ? <div className="support-success"><CheckCircle2 size={24} /><strong>Ticket {sent.ticket} {sent.sentToQueue ? 'sent to support' : 'saved on this device'}</strong><span>{sent.sentToQueue ? 'Your request reached the support queue. Keep this number for follow-up.' : 'This request has not reached the support queue. Please try again when the service is available.'}</span><button type="button" onClick={() => setSent(null)}>Send another message</button></div> : <form onSubmit={submit}><label>Your email<input name="email" type="email" required placeholder="you@example.com" /></label><label>What can we help with?<select name="category" defaultValue={initialCategory || 'booking'}><option value="booking">A booking or itinerary</option><option value="hotel">A hotel stay</option><option value="transport">Transport or transfers</option><option value="payment">Payment or cancellation</option><option value="other">Something else</option></select></label><label>Message<textarea name="message" required rows="5" placeholder="Include your booking reference, dates, and what you need..." /></label><button type="submit">Create support ticket <ArrowRight size={16} /></button></form>}
           <div className="support-contact-links"><a href="mailto:support@travelsphere.com"><Mail size={16} /> Email support@travelsphere.com</a><button type="button" className="support-contact-call-btn" onClick={() => setUrgentModalOpen(true)}><Phone size={16} /> Urgent travel line (+1 800 TRAVEL)</button><span><Clock3 size={16} /> Urgent travel help is always open</span><span><ShieldCheck size={16} /> Your details stay private</span></div>
         </div>
       </section>

@@ -51,6 +51,7 @@ const ContactSection = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
+    setSubmitted(false);
     setSubmitMessage('');
     try {
       const { data } = await api.post('/contact', {
@@ -59,23 +60,25 @@ const ContactSection = () => {
         subject: formData.subject || `${formData.inquiryType || 'General'} Inquiry (${formData.phone || 'No phone'})`,
         message: formData.message
       });
-      if (data.success) {
-        setSubmitted(true);
-        setSubmitMessage('Message sent successfully! Our travel team will contact you shortly.');
-        setFormData({
-          fullName: '',
-          email: '',
-          phone: '',
-          inquiryType: '',
-          subject: '',
-          message: '',
-          agreeTerms: false
-        });
+      if (!data.success) {
+        setSubmitMessage('We could not confirm your message. Please try again.');
+        return;
       }
-    } catch {
-      // Fallback optimistic display if offline/local
+
       setSubmitted(true);
-      setSubmitMessage('Thank you! Your message has been received.');
+      setSubmitMessage('Message sent successfully! Our travel team will contact you shortly.');
+      setFormData({
+        fullName: '',
+        email: '',
+        phone: '',
+        inquiryType: '',
+        subject: '',
+        message: '',
+        agreeTerms: false
+      });
+    } catch (error) {
+      console.error('Contact form submission failed:', error);
+      setSubmitMessage('Unable to send your message right now. Please try again later.');
     } finally {
       setSubmitting(false);
       setTimeout(() => {
@@ -96,6 +99,7 @@ const ContactSection = () => {
       agreeTerms: false
     });
     setSubmitted(false);
+    setSubmitMessage('');
   };
 
   return (
@@ -345,7 +349,18 @@ const ContactSection = () => {
               </div>
 
               {submitMessage && (
-                <div style={{ marginTop: '1rem', padding: '0.75rem 1rem', borderRadius: '8px', background: '#ecfdf5', color: '#065f46', fontSize: '0.875rem', fontWeight: 600 }}>
+                <div
+                  role={submitted ? 'status' : 'alert'}
+                  style={{
+                    marginTop: '1rem',
+                    padding: '0.75rem 1rem',
+                    borderRadius: '8px',
+                    background: submitted ? '#ecfdf5' : '#fef2f2',
+                    color: submitted ? '#065f46' : '#991b1b',
+                    fontSize: '0.875rem',
+                    fontWeight: 600
+                  }}
+                >
                   {submitMessage}
                 </div>
               )}

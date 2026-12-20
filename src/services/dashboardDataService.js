@@ -1,6 +1,6 @@
-import api from './api';
-import { removeRecordById } from '../utils/recordOperations';
-import { formatCurrencyPrice, getStoredCurrency } from '../utils/currencyFormat';
+import api, { isServerAuthenticated } from './api.js';
+import { removeRecordById } from '../utils/recordOperations.js';
+import { formatCurrencyPrice, getStoredCurrency } from '../utils/currencyFormat.js';
 
 // Unified service layer for all 5 Provider & Admin + Customer Dashboards
 // Synchronized with TravelSphere's official public media catalog (packages, hotels, vehicles, destinations)
@@ -20,6 +20,14 @@ const SEED_USERS = [
   { id: 110, name: 'Tour Guide', email: 'guide@travelsphere.org', role: 'TOUR_GUIDE', phone: '+1-555-0199', status: 'ACTIVE', company: 'Independent Alpine Guide', created_at: '2026-08-01' },
   { id: 111, name: 'Yuki Tanaka', email: 'yuki@tokyoguides.jp', role: 'TOUR_GUIDE', phone: '+81-90-5551', status: 'PENDING', company: 'Tokyo Heritage Guides', created_at: '2026-09-10' }
 ];
+
+const getSeedDate = (daysFromToday) => {
+  const date = new Date();
+  date.setDate(date.getDate() + daysFromToday);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+};
 
 const SEED_AGENT_PACKAGES = [
   {
@@ -156,10 +164,10 @@ const normalizeHotelRooms = (rooms, fallbackRooms = SEED_HOTEL_ROOMS) => {
 };
 
 const SEED_HOTEL_RESERVATIONS = [
-  { id: 'RES-8801', guestName: 'Alice Walker', roomType: 'Susuki Pavilion', checkIn: '2026-10-15', checkOut: '2026-10-20', guests: 2, totalAmount: 14000, status: 'Confirmed', paymentStatus: 'Paid' },
-  { id: 'RES-8802', guestName: 'Robert Vance', roomType: 'Hotaru Pavilion', checkIn: '2026-11-01', checkOut: '2026-11-05', guests: 2, totalAmount: 9600, status: 'Confirmed', paymentStatus: 'Paid' },
-  { id: 'RES-8803', guestName: 'Sophia Reed', roomType: 'Washigamine Villa Suite', checkIn: '2026-12-24', checkOut: '2026-12-28', guests: 4, totalAmount: 15200, status: 'Confirmed', paymentStatus: 'Paid' },
-  { id: 'RES-8804', guestName: 'David Miller', roomType: 'Takagamine Luxury Ryokan Room', checkIn: '2026-11-12', checkOut: '2026-11-16', guests: 2, totalAmount: 7800, status: 'Pending', paymentStatus: 'Deposit Paid' }
+  { id: 'RES-8801', guestName: 'Alice Walker', roomType: 'Susuki Pavilion', checkIn: getSeedDate(15), checkOut: getSeedDate(20), guests: 2, totalAmount: 14000, status: 'Confirmed', paymentStatus: 'Paid' },
+  { id: 'RES-8802', guestName: 'Robert Vance', roomType: 'Hotaru Pavilion', checkIn: getSeedDate(25), checkOut: getSeedDate(29), guests: 2, totalAmount: 9600, status: 'Confirmed', paymentStatus: 'Paid' },
+  { id: 'RES-8803', guestName: 'Sophia Reed', roomType: 'Washigamine Villa Suite', checkIn: getSeedDate(5), checkOut: getSeedDate(9), guests: 4, totalAmount: 15200, status: 'Confirmed', paymentStatus: 'Paid' },
+  { id: 'RES-8804', guestName: 'David Miller', roomType: 'Takagamine Luxury Ryokan Room', checkIn: getSeedDate(35), checkOut: getSeedDate(39), guests: 2, totalAmount: 7800, status: 'Pending', paymentStatus: 'Deposit Paid' }
 ];
 
 const SEED_TRANSPORT_SERVICES = [
@@ -262,11 +270,11 @@ const SEED_TRANSPORT_SERVICES = [
 ];
 
 const SEED_TRANSPORT_BOOKINGS = [
-  { id: 'TRP-501', passengerName: 'Alice Walker', serviceTitle: 'Skyways Transatlantic Jet (Flight SK-990)', serviceType: 'Flight', travelDate: '2026-10-14', seatNumbers: 'Suite 12A, 12B', totalAmount: 1440, status: 'Confirmed', paymentStatus: 'Paid' },
-  { id: 'TRP-502', passengerName: 'Robert Vance', serviceTitle: 'Kyoto Shinkansen High-Speed Express (Nozomi 104)', serviceType: 'Train', travelDate: '2026-10-15', seatNumbers: 'Car 4 Seats 8A/8B', totalAmount: 296, status: 'Confirmed', paymentStatus: 'Paid' },
-  { id: 'TRP-503', passengerName: 'Sophia Reed', serviceTitle: 'Swiss Alpine Glacier Panorama Coach', serviceType: 'Bus', travelDate: '2026-11-01', seatNumbers: 'Front View Seats 5 & 6', totalAmount: 136, status: 'Confirmed', paymentStatus: 'Paid' },
-  { id: 'TRP-504', passengerName: 'David Miller', serviceTitle: 'Mercedes-Benz E-Class Private Chauffeur', serviceType: 'Car', travelDate: '2026-11-05', seatNumbers: 'VIP Rear Executive Suite', totalAmount: 240, status: 'Confirmed', paymentStatus: 'Paid' },
-  { id: 'TRP-505', passengerName: 'Elena Rostova', serviceTitle: 'Range Rover Velar Alpine 4x4 Expedition', serviceType: 'SUV', travelDate: '2026-11-20', seatNumbers: 'Full Cabin (Seats 1-4)', totalAmount: 360, status: 'Pending', paymentStatus: 'Deposit Paid' }
+  { id: 'TRP-501', passengerName: 'Alice Walker', serviceTitle: 'Skyways Transatlantic Jet (Flight SK-990)', serviceType: 'Flight', travelDate: getSeedDate(7), seatNumbers: 'Suite 12A, 12B', totalAmount: 1440, status: 'Confirmed', paymentStatus: 'Paid' },
+  { id: 'TRP-502', passengerName: 'Robert Vance', serviceTitle: 'Kyoto Shinkansen High-Speed Express (Nozomi 104)', serviceType: 'Train', travelDate: getSeedDate(8), seatNumbers: 'Car 4 Seats 8A/8B', totalAmount: 296, status: 'Confirmed', paymentStatus: 'Paid' },
+  { id: 'TRP-503', passengerName: 'Sophia Reed', serviceTitle: 'Swiss Alpine Glacier Panorama Coach', serviceType: 'Bus', travelDate: getSeedDate(14), seatNumbers: 'Front View Seats 5 & 6', totalAmount: 136, status: 'Confirmed', paymentStatus: 'Paid' },
+  { id: 'TRP-504', passengerName: 'David Miller', serviceTitle: 'Mercedes-Benz E-Class Private Chauffeur', serviceType: 'Car', travelDate: getSeedDate(18), seatNumbers: 'VIP Rear Executive Suite', totalAmount: 240, status: 'Confirmed', paymentStatus: 'Paid' },
+  { id: 'TRP-505', passengerName: 'Elena Rostova', serviceTitle: 'Range Rover Velar Alpine 4x4 Expedition', serviceType: 'SUV', travelDate: getSeedDate(25), seatNumbers: 'Full Cabin (Seats 1-4)', totalAmount: 360, status: 'Pending', paymentStatus: 'Deposit Paid' }
 ];
 
 const SEED_GUIDE_PROFILE = {
@@ -285,10 +293,10 @@ const SEED_GUIDE_PROFILE = {
 };
 
 const SEED_GUIDE_REQUESTS = [
-  { id: 'G-701', customerName: 'Alice Walker', phone: '+1-555-0192', tourName: 'Matterhorn & Glacier Panorama Trail', location: 'Zermatt, Switzerland', requestDate: '2026-10-18', guests: 2, totalAmount: 760, status: 'Pending', specialNotes: 'Interested in photography spots along alpine lakes.' },
-  { id: 'G-702', customerName: 'Robert Vance', phone: '+1-555-0144', tourName: 'Interlaken Old Town & Castle Heritage Walk', location: 'Interlaken, Switzerland', requestDate: '2026-10-22', guests: 4, totalAmount: 450, status: 'Accepted', specialNotes: 'Includes elderly family members, easy walking pace needed.' },
-  { id: 'G-703', customerName: 'Sophia Reed', phone: '+1-555-0188', tourName: 'Jungfraujoch Top of Europe Guided Trek', location: 'Jungfrau Region, Switzerland', requestDate: '2026-11-05', guests: 2, totalAmount: 680, status: 'Accepted', specialNotes: 'Private glacier exploration and Sphinx observatory visit.' },
-  { id: 'G-704', customerName: 'David Miller', phone: '+1-555-0104', tourName: 'Grindelwald First Cliff & Alpine Meadow Trail', location: 'Grindelwald, Switzerland', requestDate: '2026-11-12', guests: 3, totalAmount: 540, status: 'Pending', specialNotes: 'Looking for high alpine suspension bridge crossing.' }
+  { id: 'G-701', customerName: 'Alice Walker', phone: '+1-555-0192', tourName: 'Matterhorn & Glacier Panorama Trail', location: 'Zermatt, Switzerland', requestDate: getSeedDate(4), guests: 2, totalAmount: 760, status: 'Pending', specialNotes: 'Interested in photography spots along alpine lakes.' },
+  { id: 'G-702', customerName: 'Robert Vance', phone: '+1-555-0144', tourName: 'Interlaken Old Town & Castle Heritage Walk', location: 'Interlaken, Switzerland', requestDate: getSeedDate(10), guests: 4, totalAmount: 450, status: 'Accepted', specialNotes: 'Includes elderly family members, easy walking pace needed.' },
+  { id: 'G-703', customerName: 'Sophia Reed', phone: '+1-555-0188', tourName: 'Jungfraujoch Top of Europe Guided Trek', location: 'Jungfrau Region, Switzerland', requestDate: getSeedDate(18), guests: 2, totalAmount: 680, status: 'Accepted', specialNotes: 'Private glacier exploration and Sphinx observatory visit.' },
+  { id: 'G-704', customerName: 'David Miller', phone: '+1-555-0104', tourName: 'Grindelwald First Cliff & Alpine Meadow Trail', location: 'Grindelwald, Switzerland', requestDate: getSeedDate(25), guests: 3, totalAmount: 540, status: 'Pending', specialNotes: 'Looking for high alpine suspension bridge crossing.' }
 ];
 
 const SEED_COMPLAINTS = [
@@ -335,8 +343,45 @@ const SEED_CONTACT_MESSAGES = [
 ];
 
 const SEED_AGENT_INQUIRIES = [
-  { id: 'INQ-401', packageTitle: 'Kyoto Culture & Sakura Blossom Tour', customerName: 'Alice Walker', message: 'Are vegetarian Kaiseki dinners available during the Kyoto ryokan stay?', status: 'Pending', date: '2026-10-01' },
-  { id: 'INQ-402', packageTitle: 'Swiss Alps Scenic Glacier Express', customerName: 'Robert Vance', message: 'Does the First Class Swiss Rail Pass cover luggage transfers between hotels?', status: 'Replied', reply: 'Yes, full doorstep luggage courier is included in your first-class package ticket.', date: '2026-09-28' }
+  { id: 'INQ-401', packageTitle: 'Kyoto Culture & Sakura Blossom Tour', destination: 'Kyoto, Japan', customerName: 'Alice Walker', travelDates: `${getSeedDate(32)} to ${getSeedDate(38)}`, groupSize: 2, budget: 2800, message: 'Are vegetarian Kaiseki dinners available during the Kyoto ryokan stay?', status: 'Pending', date: getSeedDate(-1) },
+  { id: 'INQ-402', packageTitle: 'Swiss Alps Scenic Glacier Express', destination: 'Zermatt, Switzerland', customerName: 'Robert Vance', travelDates: `${getSeedDate(44)} to ${getSeedDate(51)}`, groupSize: 4, budget: 6400, message: 'Does the First Class Swiss Rail Pass cover luggage transfers between hotels?', status: 'Replied', reply: 'Yes, full doorstep luggage courier is included in your first-class package ticket.', date: getSeedDate(-3) }
+];
+
+const SEED_AGENT_TRIP_PLANS = [
+  {
+    id: 'AGP-301',
+    customerName: 'Maya Patel',
+    title: 'Family Week in Kyoto',
+    destination: 'Kyoto, Japan',
+    startDate: getSeedDate(28),
+    endDate: getSeedDate(34),
+    days: 7,
+    nights: 6,
+    groupSize: 4,
+    budget: 6200,
+    accommodation: 'Two connecting rooms near Gion',
+    transport: 'Airport transfer and private rail passes',
+    activities: 'Fushimi Inari early walk\nArashiyama bamboo grove\nFamily tea ceremony',
+    quotePrice: 0,
+    status: 'New Request'
+  },
+  {
+    id: 'AGP-302',
+    customerName: 'Daniel Brooks',
+    title: 'Santorini Anniversary Escape',
+    destination: 'Santorini, Greece',
+    startDate: getSeedDate(42),
+    endDate: getSeedDate(47),
+    days: 6,
+    nights: 5,
+    groupSize: 2,
+    budget: 4800,
+    accommodation: 'Caldera-view suite in Imerovigli',
+    transport: 'Private airport transfers and island car hire',
+    activities: 'Sunset catamaran cruise\nAkrotiri archaeological site\nWinery tasting in Pyrgos',
+    quotePrice: 5100,
+    status: 'Draft'
+  }
 ];
 
 const SEED_ADMIN_PROFILE = {
@@ -351,12 +396,25 @@ const SEED_ADMIN_PROFILE = {
 const SEED_TRANSPORT_COMPANY = {
   companyName: 'Apex Luxury Transports & Logistics',
   licenseNumber: 'TRP-LIC-9842',
-  fleetSize: '24 Vehicles & Aircraft',
+  fleetSize: 24,
   vehicleTypes: 'Flight, Train, Bus, Car, SUV, Bike',
-  regions: 'Switzerland, Japan, Greece, USA',
+  operatingRegions: 'Switzerland, Japan, Greece, USA',
   contactEmail: 'dispatch@apextransports.com',
   contactPhone: '+1-555-0102',
-  address: 'Bahnhofstrasse 45, 8001 Zurich, Switzerland'
+  registeredAddress: 'Bahnhofstrasse 45, 8001 Zurich, Switzerland'
+};
+
+const normalizeTransportCompanyProfile = (profile) => {
+  const storedProfile = profile && typeof profile === 'object' ? profile : {};
+  const parsedFleetSize = Number.parseInt(String(storedProfile.fleetSize ?? ''), 10);
+
+  return {
+    ...SEED_TRANSPORT_COMPANY,
+    ...storedProfile,
+    fleetSize: Number.isFinite(parsedFleetSize) ? parsedFleetSize : SEED_TRANSPORT_COMPANY.fleetSize,
+    operatingRegions: storedProfile.operatingRegions || storedProfile.regions || SEED_TRANSPORT_COMPANY.operatingRegions,
+    registeredAddress: storedProfile.registeredAddress || storedProfile.address || SEED_TRANSPORT_COMPANY.registeredAddress
+  };
 };
 
 const SEED_ADMIN_DESTINATIONS = [
@@ -546,6 +604,7 @@ export const dashboardService = {
       packages,
       complaints,
       contactMessages,
+      applications: [],
       bookings,
       destinations,
       coupons,
@@ -564,12 +623,28 @@ export const dashboardService = {
   getAdminData: async () => {
     const syncData = dashboardService.getAdminDataSync();
     try {
-      const response = await api.get('/users', { timeout: 3000 });
+      const [response, applicationResponse] = await Promise.all([
+        api.get('/users', { timeout: 3000 }),
+        api.get('/admin/provider-applications', { timeout: 3000 })
+      ]);
       if (response.data?.success && Array.isArray(response.data.users)) {
         const users = mergeAdminUsers(getStored('ts_admin_users', SEED_USERS), response.data.users);
+        const applications = Array.isArray(applicationResponse.data?.applications)
+          ? applicationResponse.data.applications.map(application => ({
+              ...application,
+              id: application.application_id,
+              applicationId: application.application_id,
+              is_partner_application: true,
+              name: application.applicant_name,
+              company: application.business_name,
+              role: application.requested_role,
+              status: String(application.status || '').toUpperCase()
+            }))
+          : [];
         return {
           ...syncData,
           users,
+          applications,
           stats: {
             ...syncData.stats,
             totalUsers: users.length
@@ -639,22 +714,34 @@ export const dashboardService = {
     return { success: true, message: `Payment reminder alert dispatched to ${customerName}!` };
   },
 
-  approveProvider: async (userId, role = 'agent') => {
+  approveProvider: async (providerOrId, role = 'agent') => {
+    if (providerOrId && typeof providerOrId === 'object' && providerOrId.is_partner_application) {
+      await api.put(`/admin/provider-applications/${providerOrId.applicationId}`, { status: 'approved' });
+      return { success: true };
+    }
+    const userId = providerOrId && typeof providerOrId === 'object' ? providerOrId.id : providerOrId;
+    const providerRole = providerOrId && typeof providerOrId === 'object' ? providerOrId.role : role;
     const users = getStored('ts_admin_users', SEED_USERS);
     const updated = users.map(u => u.id === userId ? { ...u, status: 'ACTIVE' } : u);
     setStored('ts_admin_users', updated);
     try {
-      await api.put(`/admin/providers/${role.toLowerCase()}/${userId}/approve`, { action: 'APPROVE' });
+      await api.put(`/admin/providers/${String(providerRole || 'agent').toLowerCase()}/${userId}/approve`, { action: 'APPROVE' });
     } catch { /* ignore */ }
     return { success: true };
   },
 
-  rejectProvider: async (userId, role = 'agent') => {
+  rejectProvider: async (providerOrId, role = 'agent') => {
+    if (providerOrId && typeof providerOrId === 'object' && providerOrId.is_partner_application) {
+      await api.put(`/admin/provider-applications/${providerOrId.applicationId}`, { status: 'rejected' });
+      return { success: true };
+    }
+    const userId = providerOrId && typeof providerOrId === 'object' ? providerOrId.id : providerOrId;
+    const providerRole = providerOrId && typeof providerOrId === 'object' ? providerOrId.role : role;
     const users = getStored('ts_admin_users', SEED_USERS);
     const updated = users.map(u => u.id === userId ? { ...u, status: 'REJECTED' } : u);
     setStored('ts_admin_users', updated);
     try {
-      await api.put(`/admin/providers/${role.toLowerCase()}/${userId}/reject`, { action: 'REJECT' });
+      await api.put(`/admin/providers/${String(providerRole || 'agent').toLowerCase()}/${userId}/reject`, { action: 'REJECT' });
     } catch { /* ignore */ }
     return { success: true };
   },
@@ -787,10 +874,10 @@ export const dashboardService = {
     const tripRequests = getStored('ts_trip_requests', []);
     const liveAgentBookings = tripRequests.filter(t => !t.booking_type || t.booking_type === 'package');
     const defaultBookings = [
-      { id: 'BK-9901', customerName: 'Alice Walker', packageTitle: 'Kyoto Culture & Sakura Blossom Tour', schedule: '2026-10-15 to 2026-10-22', guests: 2, amount: 1910, status: 'Confirmed' },
-      { id: 'BK-9902', customerName: 'Robert Vance', packageTitle: 'Swiss Alps Scenic Glacier Express', schedule: '2026-10-22 to 2026-10-30', guests: 2, amount: 3970, status: 'Confirmed' },
-      { id: 'BK-9903', customerName: 'Sophia Reed', packageTitle: 'Santorini Villa & Yacht Week', schedule: '2026-11-01 to 2026-11-07', guests: 2, amount: 2484, status: 'Confirmed' },
-      { id: 'BK-9904', customerName: 'David Miller', packageTitle: 'Maldives Overwater Luxury Escape', schedule: '2026-11-15 to 2026-11-20', guests: 2, amount: 2090, status: 'Confirmed' }
+      { id: 'BK-9901', customerName: 'Alice Walker', packageTitle: 'Kyoto Culture & Sakura Blossom Tour', schedule: `${getSeedDate(10)} to ${getSeedDate(17)}`, guests: 2, amount: 1910, status: 'Confirmed' },
+      { id: 'BK-9902', customerName: 'Robert Vance', packageTitle: 'Swiss Alps Scenic Glacier Express', schedule: `${getSeedDate(20)} to ${getSeedDate(28)}`, guests: 2, amount: 3970, status: 'Confirmed' },
+      { id: 'BK-9903', customerName: 'Sophia Reed', packageTitle: 'Santorini Villa & Yacht Week', schedule: `${getSeedDate(30)} to ${getSeedDate(36)}`, guests: 2, amount: 2484, status: 'Confirmed' },
+      { id: 'BK-9904', customerName: 'David Miller', packageTitle: 'Maldives Overwater Luxury Escape', schedule: `${getSeedDate(40)} to ${getSeedDate(45)}`, guests: 2, amount: 2090, status: 'Confirmed' }
     ];
 
     const bookings = [
@@ -798,7 +885,7 @@ export const dashboardService = {
         id: b.display_id || `BK-${b.booking_id || b.id}`,
         customerName: b.passengerName || 'Verified Customer',
         packageTitle: b.package_title || b.packageTitle || 'Curated Tour Package',
-        schedule: `${b.start_date || '2026-10-15'} to ${b.end_date || '2026-10-22'}`,
+        schedule: `${b.start_date || getSeedDate(10)} to ${b.end_date || getSeedDate(17)}`,
         guests: b.guests || 2,
         amount: b.total_amount || b.amount || 1200,
         status: b.status || 'Confirmed'
@@ -806,19 +893,54 @@ export const dashboardService = {
       ...defaultBookings
     ];
 
-    const tripPlans = getStored('ts_customer_trip_plans', []);
+    const customerTripPlans = getStored('ts_customer_trip_plans', []);
+    const agentTripPlans = getStored('ts_agent_trip_plans', SEED_AGENT_TRIP_PLANS);
+    const tripPlans = [...customerTripPlans, ...agentTripPlans];
     return { packages, inquiries, bookings, tripPlans };
   },
 
   getAgentData: async () => {
     const data = dashboardService.getAgentDataSync();
-    // Non-blocking background sync if backend server responds within 600ms
-    api.get('/trip-plans', { timeout: 600 }).then(res => {
-      if (res.data?.trip_plans && Array.isArray(res.data.trip_plans) && res.data.trip_plans.length > 0) {
-        setStored('ts_customer_trip_plans', res.data.trip_plans);
-      }
-    }).catch(() => {});
+    if (isServerAuthenticated()) {
+      const [inquiryResponse, planResponse] = await Promise.all([
+        api.get('/agent/inquiries'),
+        api.get('/trip-plans')
+      ]);
+      const plans = Array.isArray(planResponse.data?.plans) ? planResponse.data.plans : [];
+      return {
+        ...data,
+        inquiries: Array.isArray(inquiryResponse.data?.inquiries) ? inquiryResponse.data.inquiries : [],
+        tripPlans: plans.map(plan => {
+          let itinerary = plan.itinerary || {};
+          if (typeof itinerary === 'string') {
+            try { itinerary = JSON.parse(itinerary); } catch { itinerary = {}; }
+          }
+          return {
+            ...plan,
+            id: plan.tplan_id,
+            destination: itinerary.destinationName || '',
+            activities: itinerary.notes || '',
+            groupSize: itinerary.travelers || 1,
+            quotePrice: Number(plan.quotePrice ?? plan.quote_price) || 0,
+            quoteStatus: plan.quoteStatus || plan.quote_status || 'Draft',
+            assignedAgentId: plan.assignedAgentId ?? plan.assigned_agent_id
+          };
+        })
+      };
+    }
     return data;
+  },
+
+  saveAgentTripPlan: (plan) => {
+    const plans = getStored('ts_agent_trip_plans', SEED_AGENT_TRIP_PLANS);
+    const planId = plan.id || `AGP-${Date.now()}`;
+    const savedPlan = { ...plan, id: planId };
+    const existingIndex = plans.findIndex(existing => String(existing.id || existing.tplan_id) === String(planId));
+    const updated = existingIndex >= 0
+      ? plans.map((existing, index) => index === existingIndex ? savedPlan : existing)
+      : [savedPlan, ...plans];
+    setStored('ts_agent_trip_plans', updated);
+    return { success: true, plan: savedPlan };
   },
 
   updateAgentBookingStatus: async (bookingId, status) => {
@@ -865,10 +987,15 @@ export const dashboardService = {
   },
 
   replyInquiry: async (inquiryId, replyText) => {
-    const inquiries = getStored('ts_agent_inquiries', SEED_AGENT_INQUIRIES);
-    const updated = inquiries.map(i => i.id === inquiryId ? { ...i, status: 'Replied', reply: replyText } : i);
-    setStored('ts_agent_inquiries', updated);
-    return { success: true };
+    if (!isServerAuthenticated()) throw new Error('Inquiry replies require a connected agent account.');
+    const response = await api.put(`/agent/inquiries/${inquiryId}/reply`, { reply: replyText });
+    return response.data;
+  },
+
+  sendTripPlanQuote: async (planId, quotePrice, message = '') => {
+    if (!isServerAuthenticated()) throw new Error('Sending quotes requires a connected agent account.');
+    const response = await api.put(`/trip-plans/${planId}/quote`, { quotePrice, message });
+    return response.data?.plan;
   },
 
   // ---------------- HOTEL DASHBOARD (Task 3 & 14) ----------------
@@ -887,8 +1014,8 @@ export const dashboardService = {
         id: b.display_id || `RES-${b.booking_id || b.id}`,
         guestName: b.passengerName || 'Verified Guest',
         roomType: b.package_title || 'Deluxe Pavilion Suite',
-        checkIn: b.start_date || '2026-10-15',
-        checkOut: b.end_date || '2026-10-20',
+        checkIn: b.start_date || getSeedDate(10),
+        checkOut: b.end_date || getSeedDate(15),
         guests: b.guests || 2,
         totalAmount: b.total_amount || b.amount || 2800,
         status: b.status || 'Confirmed',
@@ -898,8 +1025,8 @@ export const dashboardService = {
         id: r.id || `RES-${Date.now()}`,
         guestName: r.guestName || 'Guest',
         roomType: r.hotel || 'Reserved Room',
-        checkIn: r.checkIn || '2026-10-06',
-        checkOut: r.checkOut || '2026-10-07',
+        checkIn: r.checkIn || getSeedDate(10),
+        checkOut: r.checkOut || getSeedDate(11),
         guests: Number(r.guests) || 2,
         totalAmount: 1200,
         status: r.status || 'Pending',
@@ -912,7 +1039,23 @@ export const dashboardService = {
   },
 
   getHotelData: async () => {
-    return dashboardService.getHotelDataSync();
+    const localData = dashboardService.getHotelDataSync();
+    if (!isServerAuthenticated()) return localData;
+    const response = await api.get('/hotel/room-types');
+    const rooms = (response.data?.roomTypes || []).map(room => ({
+      ...room,
+      id: room.id || room.room_type_id,
+      roomType: room.roomType || room.room_type,
+      pricePerNight: Number(room.pricePerNight ?? room.nightly_price),
+      capacity: `${room.guestCapacity || room.guest_capacity} Guests`,
+      totalRooms: Number(room.totalRooms || room.total_rooms),
+      status: room.is_active === 0 || room.is_active === false ? 'Booked' : 'Available'
+    }));
+    return {
+      hotelInfo: { ...localData.hotelInfo, hotelId: response.data?.hotelId || null },
+      rooms,
+      reservations: []
+    };
   },
 
   saveHotelInfo: async (info) => {
@@ -921,22 +1064,27 @@ export const dashboardService = {
   },
 
   saveHotelRoom: async (room) => {
-    const rooms = getStored('ts_hotel_rooms', SEED_HOTEL_ROOMS);
-    let updated;
-    if (room.id) {
-      updated = rooms.map(r => r.id === room.id ? { ...r, ...room } : r);
-    } else {
-      updated = [...rooms, { ...room, id: Date.now() }];
-      api.post('/hotels', { name: room.roomType, pricePerNight: room.pricePerNight, imageUrl: room.imageUrl }).catch(() => {});
+    if (!isServerAuthenticated()) throw new Error('Sign in with a connected hotel manager account to save inventory.');
+    const payload = {
+      hotelId: room.hotelId,
+      roomType: room.roomType,
+      pricePerNight: Number(room.pricePerNight),
+      guestCapacity: Number(room.guestCapacity || String(room.capacity || '').match(/\d+/)?.[0] || 2),
+      totalRooms: Number(room.totalRooms || 1),
+      status: room.status
+    };
+    const roomId = Number(room.id);
+    if (Number.isInteger(roomId) && roomId > 0 && roomId < 1e12) {
+      await api.put(`/hotel/room-types/${roomId}`, payload);
+      return { success: true, room: { ...room, ...payload } };
     }
-    setStored('ts_hotel_rooms', updated);
-    return { success: true };
+    const response = await api.post('/hotel/room-types', payload);
+    return { success: true, room: { ...room, ...payload, ...response.data.roomType } };
   },
 
   deleteHotelRoom: async (roomId) => {
-    const rooms = getStored('ts_hotel_rooms', SEED_HOTEL_ROOMS);
-    const updated = removeRecordById(rooms, roomId);
-    setStored('ts_hotel_rooms', updated);
+    if (!isServerAuthenticated()) throw new Error('Sign in with a connected hotel manager account to change inventory.');
+    await api.delete(`/hotel/room-types/${roomId}`);
     return { success: true };
   },
 
@@ -971,7 +1119,7 @@ export const dashboardService = {
         passengerName: b.passengerName || 'Verified Passenger',
         serviceTitle: b.package_title || 'Executive Fleet Chauffeur',
         serviceType: b.booking_type === 'car' ? 'Car' : (b.booking_type === 'bus' ? 'Bus' : (b.booking_type === 'train' ? 'Train' : 'Flight')),
-        travelDate: b.start_date || '2026-10-15',
+        travelDate: b.start_date || getSeedDate(10),
         seatNumbers: b.seat || `${b.guests || 1} Seat(s)`,
         totalAmount: b.total_amount || b.amount || 240,
         status: b.status || 'Confirmed',
@@ -1078,7 +1226,7 @@ export const dashboardService = {
       phone: b.phone || '+1-555-0192',
       tourName: b.package_title || 'Private Alpine Heritage Excursion',
       location: b.destination_name || 'Interlaken, Switzerland',
-      requestDate: b.start_date || b.travel_date || '2026-10-25',
+      requestDate: b.start_date || b.travel_date || getSeedDate(10),
       guests: b.guests || 2,
       totalAmount: b.total_amount || b.amount || 650,
       status: b.status === 'confirmed' || b.status === 'Confirmed' ? 'Accepted' : (b.status === 'cancelled' || b.status === 'Cancelled' ? 'Rejected' : 'Pending'),
@@ -1137,12 +1285,18 @@ export const dashboardService = {
     return { success: true };
   },
 
+  getTransportCompanySync: () => {
+    const storedProfile = getStored('ts_transport_company_profile', null);
+    const legacyProfile = getStored('ts_transport_company', null);
+    return normalizeTransportCompanyProfile(storedProfile || legacyProfile || SEED_TRANSPORT_COMPANY);
+  },
+
   getTransportCompany: async () => {
-    return getStored('ts_transport_company_profile', SEED_TRANSPORT_COMPANY);
+    return dashboardService.getTransportCompanySync();
   },
 
   saveTransportCompany: async (company) => {
-    setStored('ts_transport_company_profile', company);
+    localStorage.setItem('ts_transport_company_profile', JSON.stringify(normalizeTransportCompanyProfile(company)));
     return { success: true };
   },
 

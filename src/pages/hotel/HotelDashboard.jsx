@@ -73,6 +73,7 @@ const HotelDashboard = () => {
     roomType: '',
     pricePerNight: 300,
     capacity: '2 Adults',
+    totalRooms: 1,
     status: 'Available',
     amenities: 'King Bed, Ocean View, Private Balcony',
     imageUrl: '/hotel-images/aman-kyoto.webp'
@@ -117,6 +118,7 @@ const HotelDashboard = () => {
       setHotelFormData(res.hotelInfo || {});
     } catch (err) {
       console.error('Failed to load hotel data:', err);
+      setActionMsg(err.response?.data?.message || 'Live hotel inventory is unavailable. Check the API connection.');
     } finally {
       setLoading(false);
     }
@@ -248,6 +250,7 @@ const HotelDashboard = () => {
         roomType: room.roomType || '',
         pricePerNight: room.pricePerNight ?? '',
         capacity: room.capacity || '2 Adults',
+        totalRooms: room.totalRooms || 1,
         status: room.status || 'Available',
         amenities: room.amenities || '',
         imageUrl: room.imageUrl || '/hotel-images/aman-kyoto.webp'
@@ -257,6 +260,7 @@ const HotelDashboard = () => {
         roomType: '',
         pricePerNight: '',
         capacity: '2 Adults',
+        totalRooms: 1,
         status: 'Available',
         amenities: '',
         imageUrl: '/hotel-images/aman-kyoto.webp'
@@ -267,10 +271,12 @@ const HotelDashboard = () => {
 
   const handleSaveRoom = async (e) => {
     e.preventDefault();
+    const previousRooms = rooms;
     const roomToSave = {
       ...(editingRoom ? { ...roomFormData, id: editingRoom.id } : { ...roomFormData, id: Date.now() }),
       pricePerNight: Number(roomFormData.pricePerNight) || 0,
       capacity: roomFormData.capacity || '2 Adults',
+      totalRooms: Number(roomFormData.totalRooms) || 1,
       status: roomFormData.status || 'Available',
       imageUrl: roomFormData.imageUrl || '/hotel-images/aman-kyoto.webp'
     };
@@ -278,31 +284,46 @@ const HotelDashboard = () => {
       ? prev.map(r => String(r.id) === String(editingRoom.id) ? roomToSave : r)
       : [...prev, roomToSave]
     );
-    await dashboardService.saveHotelRoom(roomToSave);
-    setActionMsg(editingRoom ? 'Room details updated!' : 'New room added to property!');
-    setShowRoomModal(false);
+    try {
+      const saved = await dashboardService.saveHotelRoom(roomToSave);
+      setRooms(current => current.map(room => String(room.id) === String(roomToSave.id) ? saved.room : room));
+      setActionMsg(editingRoom ? 'Room details updated!' : 'New room added to property!');
+      setShowRoomModal(false);
+    } catch (error) {
+      setRooms(previousRooms);
+      setActionMsg(error.response?.data?.message || error.message || 'Could not save room inventory. Please retry when online.');
+    }
     setTimeout(() => setActionMsg(''), 3000);
-    loadHotelData();
   };
 
   const handleQuickToggleRoomStatus = async (roomId, newStatus) => {
     const targetRoom = rooms.find(r => String(r.id) === String(roomId));
     if (!targetRoom) return;
+    const previousRooms = rooms;
     const updatedRoom = { ...targetRoom, status: newStatus };
     setRooms(prev => prev.map(r => String(r.id) === String(roomId) ? updatedRoom : r));
-    await dashboardService.saveHotelRoom(updatedRoom);
-    setActionMsg(`Room status set to ${newStatus}`);
+    try {
+      await dashboardService.saveHotelRoom(updatedRoom);
+      setActionMsg(`Room status set to ${newStatus}`);
+    } catch (error) {
+      setRooms(previousRooms);
+      setActionMsg(error.response?.data?.message || error.message || 'Could not update room status.');
+    }
     setTimeout(() => setActionMsg(''), 3000);
-    loadHotelData();
   };
 
   const handleDeleteRoom = async (roomId) => {
     if (window.confirm('Remove this room from inventory?')) {
+      const previousRooms = rooms;
       setRooms(prev => removeRecordById(prev, roomId));
-      await dashboardService.deleteHotelRoom(roomId);
-      setActionMsg('Room removed.');
+      try {
+        await dashboardService.deleteHotelRoom(roomId);
+        setActionMsg('Room removed.');
+      } catch (error) {
+        setRooms(previousRooms);
+        setActionMsg(error.response?.data?.message || error.message || 'Could not remove room inventory.');
+      }
       setTimeout(() => setActionMsg(''), 3000);
-      loadHotelData();
     }
   };
 
@@ -348,7 +369,7 @@ const HotelDashboard = () => {
 
   const handleRequestPayout = () => {
     setPayoutRequested(true);
-    setActionMsg(`Escrow payout request of ${formatPrice(settledRevenue)} submitted to platform financial clearing!`);
+    setActionMsg(`Payout request of ${formatPrice(settledRevenue)} submitted to platform financial clearing!`);
     setTimeout(() => setActionMsg(''), 5000);
   };
 
@@ -529,7 +550,7 @@ const HotelDashboard = () => {
                         <Edit size={16} /> Update Property Details
                       </button>
                       <button type="button" className="quick-action-btn" onClick={() => setActiveTab('revenue')}>
-                        <DollarSign size={16} /> Request Escrow Settlement
+                        <DollarSign size={16} /> Request Payout
                       </button>
                     </div>
                   </div>
@@ -816,7 +837,7 @@ const HotelDashboard = () => {
                                     className="btn-cancel-res" 
                                     onClick={() => handleReservationStatus(res.id, 'Cancelled')}
                                   >
-                                    Reject / Cancel
+                                    Reject
                                   </button>
                                 </>
                               ) : res.status === 'Confirmed' ? (
@@ -852,12 +873,12 @@ const HotelDashboard = () => {
               </div>
             )}
 
-            {/* FINANCIALS & ESCROW PAYOUTS TAB */}
+            {/* FINANCIALS & PAYOUTS TAB */}
             {activeTab === 'revenue' && (
               <div className="tab-pane">
                 <div className="pane-header-row">
                   <div>
-                    <h3>Property Revenue, ADR & Escrow Clearing</h3>
+                    <h3>Property Revenue, ADR & Payment Clearing</h3>
                     <p>Transparent guest transaction ledger, average daily rates, and financial settlement.</p>
                   </div>
                   <button 
@@ -866,7 +887,7 @@ const HotelDashboard = () => {
                     disabled={payoutRequested}
                     style={{ opacity: payoutRequested ? 0.7 : 1 }}
                   >
-                    <DollarSign size={17} /> {payoutRequested ? 'Settlement Requested' : 'Request Escrow Payout'}
+                    <DollarSign size={17} /> {payoutRequested ? 'Settlement Requested' : 'Request Payout'}
                   </button>
                 </div>
 
@@ -890,7 +911,7 @@ const HotelDashboard = () => {
                   <div className="kpi-card amber">
                     <div className="kpi-icon"><Clock size={24} /></div>
                     <div className="kpi-body">
-                      <span className="kpi-label">In Escrow Clearing</span>
+                      <span className="kpi-label">Held Payments</span>
                       <h3 className="kpi-value">{formatPrice(unsettledRevenue)}</h3>
                       <span className="kpi-trend amber">Reservations not fully settled</span>
                     </div>
@@ -1333,6 +1354,18 @@ const HotelDashboard = () => {
                   value={roomFormData.capacity || ''} 
                   onChange={e => setRoomFormData({ ...roomFormData, capacity: e.target.value })}
                   placeholder="e.g. 2 Adults, 1 Child"
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Rooms of this type</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="10000"
+                  value={roomFormData.totalRooms || 1}
+                  onChange={e => setRoomFormData({ ...roomFormData, totalRooms: Number(e.target.value) || 1 })}
                   required
                 />
               </div>

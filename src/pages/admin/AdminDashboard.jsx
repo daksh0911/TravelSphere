@@ -74,13 +74,13 @@ const AdminDashboard = () => {
   // Destination Management state (Task 6)
   const [showDestModal, setShowDestModal] = useState(false);
   const [editingDest, setEditingDest] = useState(null);
-  const [destForm, setDestForm] = useState({ name: '', country: '', description: '', best_time_to_visit: '', image_url: '', price: 1250, is_active: true });
+  const [destForm, setDestForm] = useState({ name: '', country: '', description: '', best_time_to_visit: '', image_url: '', price: '1250', is_active: true });
 
   // Package Create/Edit state (Task 6)
   const [showPkgModal, setShowPkgModal] = useState(false);
   const [editingPkg, setEditingPkg] = useState(null);
   const [pkgFormData, setPkgFormData] = useState({
-    title: '', category: 'Culture & Heritage', location: '', days: 5, nights: 4, price: 1200, promo: '', imageUrl: '/package-images/5-kyoto.webp', description: '', is_active: true
+    title: '', category: 'Culture & Heritage', location: '', days: 5, nights: 4, price: '1200', promo: '', imageUrl: '/package-images/5-kyoto.webp', description: '', is_active: true
   });
 
   // Admin Profile & Notifications state
@@ -103,7 +103,7 @@ const AdminDashboard = () => {
   // Coupon Management state (Task 6)
   const [showCouponModal, setShowCouponModal] = useState(false);
   const [couponForm, setCouponForm] = useState({
-    code: '', discount_type: 'percentage', discount_value: 15, min_amount: 100, max_uses: 200, expires_at: '2027-12-31'
+    code: '', discount_type: 'percentage', discount_value: 15, min_amount: 100, max_uses: '200', expires_at: '2027-12-31'
   });
 
   // FAQ Management state
@@ -147,18 +147,32 @@ const AdminDashboard = () => {
     loadAdminData();
   };
 
-  const handleApproveProvider = async (userId, role = 'agent') => {
-    await dashboardService.approveProvider(userId, role);
-    setActionMsg('Service Provider account approved successfully!');
+  const handleApproveProvider = async (provider, role = 'agent') => {
+    try {
+      await dashboardService.approveProvider(provider, role);
+      if (provider?.is_partner_application) {
+        setData(previous => ({ ...previous, applications: previous.applications.filter(item => item.applicationId !== provider.applicationId) }));
+      }
+      setActionMsg(provider?.is_partner_application
+        ? 'Application approved for onboarding follow-up; no account access was granted.'
+        : 'Service Provider account approved successfully!');
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || 'Could not update this application. Please retry when the API is available.');
+    }
     setTimeout(() => setActionMsg(''), 3000);
-    loadAdminData();
   };
 
-  const handleRejectProvider = async (userId, role = 'agent') => {
-    await dashboardService.rejectProvider(userId, role);
-    setActionMsg('Service Provider account rejected and access blocked.');
+  const handleRejectProvider = async (provider, role = 'agent') => {
+    try {
+      await dashboardService.rejectProvider(provider, role);
+      if (provider?.is_partner_application) {
+        setData(previous => ({ ...previous, applications: previous.applications.filter(item => item.applicationId !== provider.applicationId) }));
+      }
+      setActionMsg(provider?.is_partner_application ? 'Partner application rejected.' : 'Service Provider account rejected and access blocked.');
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || 'Could not update this application. Please retry when the API is available.');
+    }
     setTimeout(() => setActionMsg(''), 3000);
-    loadAdminData();
   };
 
   const handleResolveComplaint = async (complaintId) => {
@@ -190,7 +204,7 @@ const AdminDashboard = () => {
   // Destination Handlers
   const handleOpenNewDestModal = () => {
     setEditingDest(null);
-    setDestForm({ name: '', country: '', description: '', best_time_to_visit: '', image_url: '/destination-images/kyoto.webp', price: 1200, is_active: true });
+    setDestForm({ name: '', country: '', description: '', best_time_to_visit: '', image_url: '/destination-images/kyoto.webp', price: '1200', is_active: true });
     setShowDestModal(true);
   };
 
@@ -202,7 +216,7 @@ const AdminDashboard = () => {
       description: dest.description || '',
       best_time_to_visit: dest.best_time_to_visit || '',
       image_url: dest.image_url || '/destination-images/kyoto.webp',
-      price: dest.price || 1200,
+      price: String(dest.price ?? 1200),
       is_active: dest.is_active !== false
     });
     setShowDestModal(true);
@@ -210,7 +224,12 @@ const AdminDashboard = () => {
 
   const handleSaveDestination = async (e) => {
     e.preventDefault();
-    await dashboardService.saveDestination(editingDest ? { ...destForm, id: editingDest.id } : destForm);
+    const price = Number(destForm.price);
+    if (!Number.isFinite(price) || price < 50 || price > 100000) {
+      setActionMsg('Starting Budget must be between $50 and $100,000.');
+      return;
+    }
+    await dashboardService.saveDestination(editingDest ? { ...destForm, id: editingDest.id, price } : { ...destForm, price });
     setActionMsg(editingDest ? 'Destination updated successfully!' : 'New Destination added to catalog!');
     setShowDestModal(false);
     setTimeout(() => setActionMsg(''), 3000);
@@ -234,14 +253,19 @@ const AdminDashboard = () => {
   const handleOpenNewPkgModal = () => {
     setEditingPkg(null);
     setPkgFormData({
-      title: '', category: 'Culture & Heritage', location: '', days: 5, nights: 4, price: 1200, promo: '', imageUrl: '/package-images/5-kyoto.webp', description: '', is_active: true
+      title: '', category: 'Culture & Heritage', location: '', days: 5, nights: 4, price: '1200', promo: '', imageUrl: '/package-images/5-kyoto.webp', description: '', is_active: true
     });
     setShowPkgModal(true);
   };
 
   const handleSavePackage = async (e) => {
     e.preventDefault();
-    await dashboardService.saveAgentPackage(editingPkg ? { ...pkgFormData, id: editingPkg.id } : pkgFormData);
+    const price = Number(pkgFormData.price);
+    if (!Number.isFinite(price) || price < 1) {
+      setActionMsg('Enter a package price of at least $1.');
+      return;
+    }
+    await dashboardService.saveAgentPackage(editingPkg ? { ...pkgFormData, id: editingPkg.id, price } : { ...pkgFormData, price });
     setActionMsg(editingPkg ? 'Tour Package updated!' : 'New Tour Package created!');
     setShowPkgModal(false);
     setTimeout(() => setActionMsg(''), 3000);
@@ -288,7 +312,12 @@ const AdminDashboard = () => {
   // Coupon Handlers
   const handleSaveCoupon = async (e) => {
     e.preventDefault();
-    await dashboardService.saveCoupon(couponForm);
+    const maxUses = Number(couponForm.max_uses);
+    if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1000000) {
+      setActionMsg('Max Uses Allowed must be a whole number between 1 and 1,000,000.');
+      return;
+    }
+    await dashboardService.saveCoupon({ ...couponForm, max_uses: maxUses });
     setActionMsg(`Coupon ${couponForm.code} created successfully!`);
     setShowCouponModal(false);
     setTimeout(() => setActionMsg(''), 3000);
@@ -397,7 +426,10 @@ const AdminDashboard = () => {
     return matchesRole && matchesQuery;
   });
 
-  const pendingProviders = data.users.filter(u => u.status === 'PENDING');
+  const pendingProviders = [
+    ...data.users.filter(u => u.status === 'PENDING'),
+    ...(data.applications || []).filter(application => application.status === 'PENDING')
+  ];
 
   const currentDate = new Date();
   const activeDestinationCountries = new Set((data.destinations || []).map(destination => destination.country).filter(Boolean)).size;
@@ -647,8 +679,8 @@ const AdminDashboard = () => {
                               <span className="pending-name">{p.name} ({p.company})</span>
                               <span className="pending-role">{p.role.replace('_', ' ')} • {p.email}</span>
                             </div>
-                            <button className="approve-action-btn" onClick={() => handleApproveProvider(p.id, p.role)}>
-                              <Check size={16} /> Approve Account
+                            <button className="approve-action-btn" onClick={() => handleApproveProvider(p, p.role)}>
+                              <Check size={16} /> {p.is_partner_application ? 'Approve Application' : 'Approve Account'}
                             </button>
                           </div>
                         ))}
@@ -782,13 +814,15 @@ const AdminDashboard = () => {
                         <p className="approval-meta">Applicant Name: <strong>{p.name}</strong></p>
                         <p className="approval-meta">Email: {p.email}</p>
                         <p className="approval-meta">Phone: {p.phone}</p>
+                        {p.license_number && <p className="approval-meta">License: {p.license_number}</p>}
+                        {p.message && <p className="approval-meta">Details: {p.message}</p>}
                         <p className="approval-meta">Registration Date: {formatDisplayDate(p.created_at)}</p>
 
                         <div className="approval-actions">
-                          <button className="btn-approve" onClick={() => handleApproveProvider(p.id, p.role)}>
-                            <Check size={18} /> Approve Account
+                          <button className="btn-approve" onClick={() => handleApproveProvider(p, p.role)}>
+                            <Check size={18} /> {p.is_partner_application ? 'Approve Application' : 'Approve Account'}
                           </button>
-                          <button className="btn-reject" onClick={() => handleRejectProvider(p.id, p.role)}>
+                          <button className="btn-reject" onClick={() => handleRejectProvider(p, p.role)}>
                             <X size={18} /> Reject
                           </button>
                         </div>
@@ -1457,10 +1491,12 @@ const AdminDashboard = () => {
                   <label>Starting Budget ($)</label>
                   <input 
                     type="number" 
-                    value={destForm.price || 1200} 
-                    onChange={e => setDestForm({ ...destForm, price: parseFloat(e.target.value) || 0 })}
+                    value={destForm.price}
+                    onChange={e => setDestForm({ ...destForm, price: e.target.value })}
                     placeholder="1200"
-                    min="1"
+                    min="50"
+                    max="100000"
+                    step="1"
                     required
                   />
                 </div>
@@ -1552,8 +1588,9 @@ const AdminDashboard = () => {
                   <input 
                     type="number" 
                     value={pkgFormData.price} 
-                    onChange={e => setPkgFormData({ ...pkgFormData, price: parseFloat(e.target.value) || 1 })}
+                    onChange={e => setPkgFormData({ ...pkgFormData, price: e.target.value })}
                     min="1"
+                    step="1"
                     required
                   />
                 </div>
@@ -1653,9 +1690,11 @@ const AdminDashboard = () => {
                   <label>Max Uses Allowed</label>
                   <input 
                     type="number" 
-                    value={couponForm.max_uses} 
-                    onChange={e => setCouponForm({ ...couponForm, max_uses: parseInt(e.target.value) || 100 })}
+                    value={couponForm.max_uses}
+                    onChange={e => setCouponForm({ ...couponForm, max_uses: e.target.value })}
                     min="1"
+                    max="1000000"
+                    step="1"
                     required
                   />
                 </div>
@@ -1738,9 +1777,12 @@ const AdminDashboard = () => {
                   onChange={e => setFaqForm({ ...faqForm, is_active: e.target.checked })}
                 />
                 <label htmlFor="faqActiveCheck" style={{ margin: 0, fontWeight: 600, color: '#334155', cursor: 'pointer', fontSize: '0.9rem' }}>
-                  Live & Visible to Public Travelers (is_active)
+                  Show this answer to travelers
                 </label>
               </div>
+              <small style={{ display: 'block', margin: '-0.75rem 0 1rem 1.75rem', color: '#64748b', fontSize: '0.8rem' }}>
+                Turn this off to keep the answer in the admin list without showing it on the public FAQ page.
+              </small>
 
               <div className="modal-actions">
                 <button type="button" className="btn-cancel" onClick={() => { setShowFaqModal(false); setEditingFaq(null); }}>Cancel</button>

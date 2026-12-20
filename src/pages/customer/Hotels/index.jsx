@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, useEffect } from 'react';
+import { lazy, Suspense, useMemo, useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRight, BedDouble, Check, Globe, Heart, LayoutGrid, MapPin, Search, ShieldCheck, Star, X } from 'lucide-react';
 import './Hotels.css';
@@ -52,14 +52,23 @@ export default function HotelsPage() {
   const [hotelList, setHotelList] = useState(HOTELS);
   const [showCheckout, setShowCheckout] = useState(false);
   const [checkoutDetails, setCheckoutDetails] = useState(null);
+  const [roomTypes, setRoomTypes] = useState([]);
+  const [roomTypesLoading, setRoomTypesLoading] = useState(false);
+  const [roomTypesError, setRoomTypesError] = useState('');
+  const [selectedRoomTypeId, setSelectedRoomTypeId] = useState('');
+  const [stayDates, setStayDates] = useState(() => ({
+    checkIn: defaultBookingDates.checkIn,
+    checkOut: defaultBookingDates.checkOut,
+    guests: 2
+  }));
+  const roomInventoryCache = useRef(new Map());
 
   // Live hotels sync (Task 14)
   useEffect(() => {
     api.get('/hotels')
       .then(res => {
         if (res.data?.hotels && res.data.hotels.length > 0) {
-          const existingIds = new Set(HOTELS.map(h => Number(h.id)));
-          const dbNew = res.data.hotels.filter(h => !existingIds.has(Number(h.hotel_id || h.id))).map(h => ({
+          const liveHotels = res.data.hotels.map(h => ({
             id: h.hotel_id || h.id,
             name: h.name,
             city: h.address || 'Curated Stay',
@@ -71,11 +80,11 @@ export default function HotelsPage() {
             image: h.image_url || '/hotel-images/aman-kyoto.jpg',
             amenities: ['Verified stay', 'High-speed Wi-Fi', 'Breakfast included'],
             badge: 'Live Listing',
-            rateStatus: 'Available for immediate booking'
+            rateStatus: 'Live room inventory',
+            source: ''
           }));
-          if (dbNew.length > 0) {
-            setHotelList([...HOTELS, ...dbNew]);
-          }
+          const liveIds = new Set(liveHotels.map(h => Number(h.id)));
+          setHotelList([...HOTELS.filter(h => !liveIds.has(Number(h.id))), ...liveHotels]);
         }
       })
       .catch(() => {});
@@ -106,21 +115,76 @@ export default function HotelsPage() {
     }
   };
 
+  useEffect(() => {
+    if (!selected) return;
+    const cacheKey = `${selected.id}:${stayDates.checkIn}:${stayDates.checkOut}:${stayDates.guests}`;
+    const cached = roomInventoryCache.current.get(cacheKey);
+    if (cached) {
+      setRoomTypes(cached);
+      setRoomTypesError('');
+      setRoomTypesLoading(false);
+      setSelectedRoomTypeId(current =>
+        cached.some(room => String(room.room_type_id) === String(current) && room.available) ? current : ''
+      );
+      return;
+    }
+
+    let active = true;
+    setRoomTypesLoading(true);
+    setRoomTypesError('');
+    api.get(`/hotels/${selected.id}/room-types`, {
+      params: { checkIn: stayDates.checkIn, checkOut: stayDates.checkOut, guests: stayDates.guests }
+    }).then(response => {
+      const availableRooms = Array.isArray(response.data?.roomTypes) ? response.data.roomTypes : [];
+      roomInventoryCache.current.set(cacheKey, availableRooms);
+      if (!active) return;
+      setRoomTypes(availableRooms);
+      setSelectedRoomTypeId(current =>
+        availableRooms.some(room => String(room.room_type_id) === String(current) && room.available)
+          ? current
+          : ''
+      );
+    }).catch(error => {
+      if (!active) return;
+      setRoomTypes([]);
+      setSelectedRoomTypeId('');
+      setRoomTypesError(error.response?.data?.message || 'Live room inventory is unavailable. Please try again when online.');
+    }).finally(() => {
+      if (active) setRoomTypesLoading(false);
+    });
+    return () => { active = false; };
+  }, [selected, stayDates.checkIn, stayDates.checkOut, stayDates.guests]);
+
+  const selectedRoomType = roomTypes.find(room =>
+    String(room.room_type_id) === String(selectedRoomTypeId)
+  );
+  const openRooms = hotel => {
+    setSelected(hotel);
+    setRoomTypes([]);
+    setSelectedRoomTypeId('');
+    setStayDates({ checkIn: defaultBookingDates.checkIn, checkOut: defaultBookingDates.checkOut, guests: 2 });
+  };
+
   const reserve = e => {
     e.preventDefault();
-    const data = Object.fromEntries(new FormData(e.currentTarget));
-    const checkIn = data.checkIn || '2026-10-06';
-    const checkOut = data.checkOut || '2026-10-07';
+    if (!selectedRoomType || !selectedRoomType.available) {
+      setRoomTypesError('Select an available room type before continuing.');
+      return;
+    }
+    const checkIn = stayDates.checkIn;
+    const checkOut = stayDates.checkOut;
     const nights = Math.max(1, Math.round((new Date(checkOut) - new Date(checkIn)) / (1000 * 60 * 60 * 24))) || 1;
-    const guests = Number(data.guests) || 2;
-    const subtotal = selected.price * nights;
+    const guests = Number(stayDates.guests) || 1;
+    const subtotal = Number(selectedRoomType.nightly_price) * nights;
 
-    // Launch Checkout Modal (Tasks 1, 2, 3)
     setCheckoutDetails({
-      title: `${selected.name} (${selected.type || 'Room'})`,
+      title: `${selected.name} — ${selectedRoomType.room_type}`,
       type: 'hotel',
       id: selected.id,
       hotelId: selected.id,
+      roomTypeId: selectedRoomType.room_type_id,
+      roomType: selectedRoomType.room_type,
+      guestCapacity: selectedRoomType.guest_capacity,
       subtotal,
       startDate: checkIn,
       endDate: checkOut,
@@ -205,7 +269,7 @@ export default function HotelsPage() {
             <InteractiveWorldMap
               items={hotels}
               type="hotels"
-              onSelect={(hotel) => setSelected(hotel)}
+              onSelect={openRooms}
               height="580px"
             />
           </Suspense>
@@ -246,8 +310,8 @@ export default function HotelsPage() {
                     <small>{currency} · estimate</small>
                   </div>
                   <div className="hotel-card-actions">
-                    <a href={hotel.source} target="_blank" rel="noreferrer">Check current rate</a>
-                    <button onClick={() => setSelected(hotel)}>View rooms <ArrowRight size={16} /></button>
+                    {hotel.source && <a href={hotel.source} target="_blank" rel="noreferrer">Check current rate</a>}
+                    <button onClick={() => openRooms(hotel)}>View rooms <ArrowRight size={16} /></button>
                   </div>
                 </div>
               </div>
@@ -266,25 +330,61 @@ export default function HotelsPage() {
             <div className="hotel-booking-body">
               <span className="hotel-eyebrow dark">{selected.type}</span>
               <h2>{selected.name}</h2>
-              <p><MapPin size={14} /> {selected.city} · <strong>{formatPrice(selected.price)} / night</strong></p>
-              <label>Check-in<input name="checkIn" type="date" required min={defaultBookingDates.min} defaultValue={defaultBookingDates.checkIn} /></label>
-              <label>Check-out<input name="checkOut" type="date" required min={defaultBookingDates.min} defaultValue={defaultBookingDates.checkOut} /></label>
-              <label>Guests
-                <select name="guests" defaultValue="2">
-                  <option>1</option>
-                  <option>2</option>
-                  <option>3</option>
-                  <option>4</option>
+              <p><MapPin size={14} /> {selected.city}</p>
+              <label>Room type
+                <select value={selectedRoomTypeId} onChange={event => {
+                  const nextRoom = roomTypes.find(room => String(room.room_type_id) === event.target.value);
+                  setSelectedRoomTypeId(event.target.value);
+                  if (nextRoom && Number(stayDates.guests) > Number(nextRoom.guest_capacity)) {
+                    setStayDates(previous => ({ ...previous, guests: Number(nextRoom.guest_capacity) }));
+                  }
+                }} required disabled={roomTypesLoading || roomTypes.length === 0}>
+                  <option value="">{roomTypesLoading ? 'Loading live inventory…' : 'Select an available room'}</option>
+                  {roomTypes.map(room => (
+                    <option key={room.room_type_id} value={room.room_type_id} disabled={!room.available}>
+                      {room.room_type} · {formatPrice(room.nightly_price)}/night · up to {room.guest_capacity} guests · {room.available_rooms} available
+                    </option>
+                  ))}
                 </select>
               </label>
+              {roomTypesError && <p role="alert" className="register-message error">{roomTypesError}</p>}
+              {!roomTypesLoading && !roomTypesError && roomTypes.length === 0 && (
+                <p role="status">No room types are listed for this hotel yet.</p>
+              )}
+              <label>Check-in<input name="checkIn" type="date" required min={defaultBookingDates.min} value={stayDates.checkIn} onChange={event => {
+                const nextCheckIn = event.target.value;
+                const nextCheckOut = new Date(`${nextCheckIn}T12:00:00`);
+                nextCheckOut.setDate(nextCheckOut.getDate() + 1);
+                setStayDates(previous => ({
+                  ...previous,
+                  checkIn: nextCheckIn,
+                  checkOut: previous.checkOut <= nextCheckIn ? nextCheckOut.toISOString().slice(0, 10) : previous.checkOut
+                }));
+              }} /></label>
+              <label>Check-out<input name="checkOut" type="date" required min={stayDates.checkIn} value={stayDates.checkOut} onChange={event => setStayDates(previous => ({ ...previous, checkOut: event.target.value }))} /></label>
+              <label>Guests
+                <select name="guests" value={stayDates.guests} onChange={event => setStayDates(previous => ({ ...previous, guests: Number(event.target.value) }))}>
+                  {Array.from({ length: Math.max(1, Math.min(30, Number(selectedRoomType?.guest_capacity || 8))) }, (_, index) => index + 1).map(guestCount => (
+                    <option key={guestCount} value={guestCount}>{guestCount}</option>
+                  ))}
+                </select>
+              </label>
+              {selectedRoomType && (
+                <div className="hotel-booking-note">
+                  <BedDouble size={17} />
+                  <span><strong>{selectedRoomType.room_type} · {formatPrice(selectedRoomType.nightly_price)} / night</strong>
+                    <small>{selectedRoomType.available_rooms} rooms available · capacity {selectedRoomType.guest_capacity} guests · total {formatPrice(Number(selectedRoomType.nightly_price) * Math.max(1, Math.round((new Date(stayDates.checkOut) - new Date(stayDates.checkIn)) / 86400000)))} for the selected stay</small>
+                  </span>
+                </div>
+              )}
               <div className="hotel-booking-note">
                 <BedDouble size={17} />
                 <span>
                   <strong>Room details</strong>
-                  <small>Room type, inclusions, taxes, and cancellation terms are shown on the live booking page.</small>
+                  <small>Price and availability update from the room inventory for these dates.</small>
                 </span>
               </div>
-              <button className="hotel-reserve" type="submit">Proceed to Payment & Confirm <ArrowRight size={16} /></button>
+              <button className="hotel-reserve" type="submit" disabled={!selectedRoomType?.available || roomTypesLoading}>Proceed to Payment & Confirm <ArrowRight size={16} /></button>
               <small className="hotel-secure">
                 <ShieldCheck size={13} /> 256-Bit Encrypted Payment Gateway · Real Room Booking & Voucher.
               </small>
@@ -300,6 +400,7 @@ export default function HotelsPage() {
         onClose={() => setShowCheckout(false)} 
         bookingDetails={checkoutDetails}
         onSuccess={(confirmed) => {
+          roomInventoryCache.current.clear();
           setToast(`Hotel booking confirmed! Reference: ${confirmed.display_id}`);
           setTimeout(() => setToast(''), 7000);
         }}
