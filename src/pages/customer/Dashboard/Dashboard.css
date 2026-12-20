@@ -1283,6 +1283,7 @@
   transition: transform 0.25s ease, box-shadow 0.25s ease;
   display: flex;
   flex-direction: column;
+  height: 100%;
   box-shadow: 0 70px 100px -80px rgba(41, 37, 36, 0.9);
 }
 
@@ -1294,12 +1295,23 @@
 .ts-adventure-img-wrap {
   position: relative;
   height: 200px;
+  flex: 0 0 200px;
+  overflow: hidden;
+  background-color: #ebe6de;
+}
+
+.ts-adventure-img-wrap a {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .ts-adventure-img-wrap img {
   width: 100%;
   height: 100%;
+  min-height: 0 !important;
   object-fit: cover;
+  display: block;
 }
 
 .ts-fav-heart-btn {
@@ -1335,7 +1347,8 @@
   padding: clamp(1.1rem, 2vw, 1.4rem);
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  flex: 1 1 auto;
+  gap: 0.75rem;
 }
 
 .ts-adventure-title {
@@ -1350,7 +1363,24 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.ts-table-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.ts-card-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 .ts-price-tag {

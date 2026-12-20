@@ -43,7 +43,8 @@ import api, { isServerAuthenticated } from '../../../services/api';
 import './Dashboard.css';
 import SmartImage from '../../../components/common/SmartImage';
 import { formatDate } from '../../../utils/dateFormat';
-import { generateBookingPDF } from '../../../utils/pdfVoucher';
+import { generateBookingPDF, preloadPdfEngine } from '../../../utils/pdfVoucher';
+import toast from '../../../services/toast';
 import { COUNTRIES, sanitizeFullName, sanitizePhoneDigits } from '../../../utils/countryPhoneConfig';
 import CheckoutModal from '../../../components/common/CheckoutModal/CheckoutModal';
 import CurrencySwitcher from '../../../components/common/CurrencySwitcher';
@@ -1219,6 +1220,46 @@ const CustomerDashboard = () => {
   const [reviewForm, setReviewForm] = useState({ rating: 5, comment: '', packageId: '' });
   const [reviewStatusMsg, setReviewStatusMsg] = useState('');
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [downloadingPdfId, setDownloadingPdfId] = useState(null);
+
+  // Preload jsPDF in the background on idle so PDF vouchers download instantly
+  useEffect(() => {
+    const start = () => preloadPdfEngine();
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(start, { timeout: 2500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(start, 800);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const handleDownloadVoucher = async (key, payload) => {
+    setDownloadingPdfId(key);
+    try {
+      await generateBookingPDF(payload);
+    } catch (err) {
+      console.error('PDF voucher generation failed:', err);
+      toast?.error?.('Could not generate PDF voucher right now. Please try again.');
+    } finally {
+      setDownloadingPdfId((prev) => (prev === key ? null : prev));
+    }
+  };
+
+  const syncReviewToAdminCatalog = (rev) => {
+    try {
+      const existing = JSON.parse(localStorage.getItem('ts_admin_reviews') || '[]');
+      const list = Array.isArray(existing) ? existing : [];
+      const adminEntry = {
+        id: rev.review_id ?? rev.id ?? nextClientId(),
+        userName: liveUser?.name || user?.name || 'Verified Traveler',
+        rating: rev.rating,
+        comment: `${rev.package_title ? `[${rev.package_title}] ` : ''}${rev.comment}`,
+        created_at: rev.created_at || new Date().toISOString().slice(0, 10)
+      };
+      const deduped = list.filter(item => String(item.id) !== String(adminEntry.id));
+      localStorage.setItem('ts_admin_reviews', JSON.stringify([adminEntry, ...deduped]));
+    } catch { /* ignore storage errors */ }
+  };
 
   // Quick feedback on dashboard overview
   const [overviewRating, setOverviewRating] = useState(5);
@@ -1982,8 +2023,9 @@ const CustomerDashboard = () => {
             const next = [newRev, ...reviews];
             setReviews(next);
             try { localStorage.setItem(reviewsKey, JSON.stringify(next)); } catch { /* ignore */ }
+            syncReviewToAdminCatalog(newRev);
             setReviewForm({ rating: 5, comment: '', packageId: '' });
-            setReviewStatusMsg('✓ Thank you! Your review has been submitted.');
+            setReviewStatusMsg('✓ Thank you! Your review has been submitted and published.');
             setIsSubmittingReview(false);
             setTimeout(() => setReviewStatusMsg(''), 4000);
             return;
@@ -2024,7 +2066,8 @@ const CustomerDashboard = () => {
       const next = [fallbackRev, ...reviews];
       setReviews(next);
       try { localStorage.setItem(reviewsKey, JSON.stringify(next)); } catch { /* ignore */ }
-      setReviewStatusMsg('✓ Review submitted successfully!');
+      syncReviewToAdminCatalog(fallbackRev);
+      setReviewStatusMsg('✓ Review submitted successfully and published!');
     }
     setReviewForm({ rating: 5, comment: '', packageId: '' });
     setIsSubmittingReview(false);
@@ -4233,8 +4276,9 @@ const CustomerDashboard = () => {
                               <button
                                 type="button"
                                 className="ts-btn-primary ts-table-action-btn"
+                                disabled={downloadingPdfId === `tbl-${b.display_id || b.booking_id}`}
                                 title="Download Official Booking Invoice & Voucher PDF"
-                                onClick={() => generateBookingPDF({
+                                onClick={() => handleDownloadVoucher(`tbl-${b.display_id || b.booking_id}`, {
                                   id: b.display_id || b.booking_id,
                                   bookingType: getBookingType(b),
                                   title: b.package_title,
@@ -4253,7 +4297,7 @@ const CustomerDashboard = () => {
                                   email: liveUser?.email
                                 })}
                               >
-                                <FileDown size={13} /> <span>Voucher PDF</span>
+                                <FileDown size={13} /> <span>{downloadingPdfId === `tbl-${b.display_id || b.booking_id}` ? 'Preparing...' : 'Voucher PDF'}</span>
                               </button>
                               {(() => {
                                 const statusLabel = getBookingStatusDisplay(b).label;
@@ -4391,7 +4435,8 @@ const CustomerDashboard = () => {
                         <button
                           type="button"
                           className="ts-btn-primary"
-                          onClick={() => generateBookingPDF({
+                          disabled={downloadingPdfId === `card-${b.display_id || b.booking_id}`}
+                          onClick={() => handleDownloadVoucher(`card-${b.display_id || b.booking_id}`, {
                             id: b.display_id || b.booking_id,
                             bookingType: getBookingType(b),
                             title: b.package_title,
@@ -4410,7 +4455,7 @@ const CustomerDashboard = () => {
                             email: liveUser?.email
                           })}
                         >
-                          <FileDown size={14} /> Voucher PDF
+                          <FileDown size={14} /> {downloadingPdfId === `card-${b.display_id || b.booking_id}` ? 'Preparing...' : 'Voucher PDF'}
                         </button>
                         {(() => {
                           const statusLabel = getBookingStatusDisplay(b).label;
@@ -5062,26 +5107,26 @@ const CustomerDashboard = () => {
 
                         <div style={{ display: 'flex', gap: '0.5rem' }}>
                           <button
+                            type="button"
                             className="ts-btn-outline"
+                            disabled={downloadingPdfId === `plan-${planId || idx}`}
                             style={{ flex: 1, padding: '0.5rem', fontSize: '0.82rem', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.35rem' }}
-                            onClick={() => {
-                              generateBookingPDF({
-                                id: planId || `PLAN-${idx + 1}`,
-                                title: title,
-                                amount: budget,
-                                status: status.toUpperCase(),
-                                startDate: startVal || '2026-11-10',
-                                endDate: endVal || '2026-11-15',
-                                guests: parsedData.travelers || 2,
-                                destination: plan.destination || parsedData.destinationName || title,
-                                hotel: parsedData.hotel?.name || 'Curated 4-Star Stay',
-                                transport: 'Executive Transit Pass',
-                                guestName: user?.name || 'Verified Traveler',
-                                email: user?.email || 'traveler@travelsphere.com'
-                              });
-                            }}
+                            onClick={() => handleDownloadVoucher(`plan-${planId || idx}`, {
+                              id: planId || `PLAN-${idx + 1}`,
+                              title: title,
+                              amount: budget,
+                              status: status.toUpperCase(),
+                              startDate: startVal || '2026-11-10',
+                              endDate: endVal || '2026-11-15',
+                              guests: parsedData.travelers || 2,
+                              destination: plan.destination || parsedData.destinationName || title,
+                              hotel: parsedData.hotel?.name || 'Curated 4-Star Stay',
+                              transport: 'Executive Transit Pass',
+                              guestName: liveUser?.name || user?.name || 'Verified Traveler',
+                              email: liveUser?.email || user?.email || 'traveler@travelsphere.com'
+                            })}
                           >
-                            <FileDown size={14} /> PDF Voucher
+                            <FileDown size={14} /> {downloadingPdfId === `plan-${planId || idx}` ? 'Preparing...' : 'PDF Voucher'}
                           </button>
                           <button
                             className="ts-btn-outline"

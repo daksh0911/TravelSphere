@@ -29,8 +29,36 @@ function formatPdfCurrency(amountInUSD, customFormatted) {
   return `${cfg.prefix}${converted.toLocaleString()}`;
 }
 
+let cachedJsPdfPromise = null;
+
+function loadJsPDF() {
+  if (!cachedJsPdfPromise) {
+    cachedJsPdfPromise = import('jspdf').then((mod) => mod.jsPDF);
+  }
+  return cachedJsPdfPromise;
+}
+
+/**
+ * Preloads jsPDF in the background so voucher downloads start instantly.
+ */
+export function preloadPdfEngine() {
+  try {
+    void loadJsPDF().catch(() => {
+      cachedJsPdfPromise = null;
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
 export async function generateBookingPDF(booking) {
-  const { jsPDF } = await import('jspdf');
+  let jsPDF;
+  try {
+    jsPDF = await loadJsPDF();
+  } catch (err) {
+    cachedJsPdfPromise = null;
+    throw err;
+  }
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
