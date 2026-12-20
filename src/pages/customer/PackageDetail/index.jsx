@@ -455,7 +455,7 @@ export default function PackageDetailPage() {
           {/* TRANSPORTATION DETAILS */}
           <div className="pkg-card-box">
             <h3 className="pkg-section-title">
-              <Car size={20} /> Transportation & Transfers
+              {/seaplane|speedboat|catamaran|yacht|train|shinkansen|glacier express/i.test(transport?.type || '') ? <Compass size={20} aria-hidden="true" /> : <Car size={20} aria-hidden="true" />} Transportation &amp; Transfers
             </h3>
             {transport ? (
               <div className="pkg-provider-card">

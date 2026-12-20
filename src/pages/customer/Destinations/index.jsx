@@ -157,7 +157,7 @@ export default function DestinationsPage() {
             </strong>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-            <div className="ts-view-mode-toggle">
+            <div className="ts-view-mode-toggle" style={{ gap: '8px' }}>
               <button
                 type="button"
                 className={`ts-toggle-option ${viewMode === 'grid' ? 'active' : ''}`}

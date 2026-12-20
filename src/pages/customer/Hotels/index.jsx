@@ -175,7 +175,11 @@ export default function HotelsPage() {
         </div>
         <div className="hotel-hero-stat">
           <strong>Indicative rates</strong>
-          <span>General {currency} ranges<br />{currency === 'USD' ? 'Indicative USD ranges' : `Live converted to ${currency}`} · {initialGuests} {initialGuests === 1 ? 'adult' : 'adults'}</span>
+          <span>
+            General {currency} ranges<br />
+            {currency === 'USD' ? 'Indicative USD ranges' : `Live converted to ${currency}`} · {initialGuests} {initialGuests === 1 ? 'adult' : 'adults'}
+            {searchParams.get('checkIn') && searchParams.get('checkOut') ? <><br />{searchParams.get('checkIn')} → {searchParams.get('checkOut')}</> : null}
+          </span>
         </div>
         </div>
       </section>
@@ -327,7 +331,7 @@ export default function HotelsPage() {
                   </div>
                   <div className="hotel-card-actions">
                     <a href={hotel.source} target="_blank" rel="noreferrer">Check current rate</a>
-                    <button onClick={() => setSelected(hotel)}>View rooms <ArrowRight size={16} /></button>
+                    <button onClick={() => { setModalRoomTier('standard'); setModalDateError(''); setSelected(hotel); }}>View rooms <ArrowRight size={16} /></button>
                   </div>
                 </div>
               </div>

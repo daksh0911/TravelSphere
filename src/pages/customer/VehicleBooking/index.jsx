@@ -896,7 +896,7 @@ function VehicleBookingInner({ id }) {
                 </div>
               </div>
               <span className="vb-duration-pill">
-                {rentalDays} {rentalDays === 1 ? 'Day' : 'Days'}
+                {returnDate && pickupDate && returnDate < pickupDate ? 'Invalid dates' : `${rentalDays} ${rentalDays === 1 ? 'Day' : 'Days'}`}
               </span>
             </div>
 
@@ -957,8 +957,9 @@ function VehicleBookingInner({ id }) {
                 type="submit"
                 form="vehicle-rental-form"
                 className="vb-submit-btn"
+                disabled={Boolean(validationErrors.pickupDate || validationErrors.returnDate)}
               >
-                Confirm & Pay {formatPrice(totalAmount)} <ArrowRight size={16} />
+                {validationErrors.pickupDate || validationErrors.returnDate ? 'Fix rental dates to continue' : <>Confirm &amp; Pay {formatPrice(totalAmount)} <ArrowRight size={16} /></>}
               </button>
             )}
 

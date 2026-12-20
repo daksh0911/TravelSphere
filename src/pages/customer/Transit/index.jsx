@@ -274,6 +274,7 @@ export default function TransitPage() {
   const [selectedMode, setSelectedMode] = useState(() => resolveTransitMode(pathname, searchParams.get('mode')));
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || searchParams.get('search') || '');
   const [selectedClass, setSelectedClass] = useState('all');
+  const [sortBy, setSortBy] = useState('recommended');
 
   useEffect(() => {
     const nextMode = resolveTransitMode(pathname, searchParams.get('mode'));
@@ -347,10 +348,12 @@ export default function TransitPage() {
     });
   }, [combinedSchedules, selectedClass, searchQuery]);
 
-  const filteredTransit = useMemo(
-    () => (selectedMode === 'all' ? filteredTransitPool : filteredTransitPool.filter(item => item.mode === selectedMode)),
-    [filteredTransitPool, selectedMode]
-  );
+  const filteredTransit = useMemo(() => {
+    const list = selectedMode === 'all' ? filteredTransitPool : filteredTransitPool.filter(item => item.mode === selectedMode);
+    if (sortBy === 'price-asc') return [...list].sort((a, b) => a.price - b.price);
+    if (sortBy === 'price-desc') return [...list].sort((a, b) => b.price - a.price);
+    return list;
+  }, [filteredTransitPool, selectedMode, sortBy]);
 
   const modeCounts = useMemo(() => ({
     all: filteredTransitPool.length,
@@ -513,6 +516,18 @@ export default function TransitPage() {
                   <option value="all">All Cabin Classes</option>
                   <option value="economy">Economy / Standard</option>
                   <option value="first">First / Panorama / Business</option>
+                </select>
+              </div>
+
+              <div className="transit-dropdown-wrap">
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  aria-label="Sort transit routes"
+                >
+                  <option value="recommended">Sort: Recommended</option>
+                  <option value="price-asc">Price: Low to High</option>
+                  <option value="price-desc">Price: High to Low</option>
                 </select>
               </div>
             </div>

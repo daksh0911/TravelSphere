@@ -319,7 +319,7 @@ export default function Home() {
                 <div className="home-editorial-body">
                   <div className="home-editorial-meta">
                     <span>{pkg.location}</span>
-                    <span className="home-rating-pill"><Star size={12} fill="currentColor" aria-hidden="true" /> {pkg.rating}</span>
+                    <span className="home-rating-pill"><Star size={12} fill="currentColor" aria-hidden="true" /> {Number(pkg.rating).toFixed(1)}</span>
                   </div>
                   <h3>{pkg.title}</h3>
                   <div className="home-editorial-footer">

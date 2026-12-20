@@ -299,6 +299,11 @@ export default function TourPackagesPage() {
             </button>
           </div>
           <span>{results.length} {results.length === 1 ? 'curated trip' : 'curated trips'}</span>
+          {guestsParam > 0 && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 10px', borderRadius: '999px', border: '1px solid rgba(125, 81, 51, 0.35)', background: '#fdf8f3', color: '#7d5133', fontSize: '0.76rem', fontWeight: 700, whiteSpace: 'nowrap' }}>
+              {guestsParam} {guestsParam === 1 ? 'traveller' : 'travellers'}
+            </span>
+          )}
           {maxPriceParam > 0 && (
             <button
               type="button"

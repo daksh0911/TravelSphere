@@ -289,7 +289,7 @@ export default function InteractiveWorldMap({ items = [], type = 'destinations',
 
         const marker = L.marker(item.coords, { icon: customIcon, interactive: true, keyboard: true, zIndexOffset: isSelected ? 600 : 100 }).addTo(map);
 
-        marker.on('click', (ev) => {
+        const selectPin = (ev) => {
           if (ev?.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
           setSelectedItem(item);
           try {
@@ -298,7 +298,24 @@ export default function InteractiveWorldMap({ items = [], type = 'destinations',
               easeLinearity: 0.25
             });
           } catch { /* ignore */ }
-        });
+        };
+        marker.on('click', selectPin);
+        const el = marker.getElement();
+        if (el) {
+          el.setAttribute('role', 'button');
+          el.setAttribute('tabindex', '0');
+          el.setAttribute('aria-label', `${markerTitle} ${priceText}`);
+          el.addEventListener('click', (domEv) => {
+            domEv.stopPropagation();
+            selectPin(null);
+          });
+          el.addEventListener('keydown', (domEv) => {
+            if (domEv.key === 'Enter' || domEv.key === ' ') {
+              domEv.preventDefault();
+              selectPin(null);
+            }
+          });
+        }
 
         markersRef.current.push(marker);
       } catch (err) {

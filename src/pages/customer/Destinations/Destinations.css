@@ -250,8 +250,12 @@
 .country-tabs {
   margin-top: -6px;
   margin-bottom: 30px;
-  padding-top: 0;
+  padding: 0 4px 8px;
   gap: 8px;
+  flex-wrap: wrap;
+  overflow: visible;
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 .country-tabs button {

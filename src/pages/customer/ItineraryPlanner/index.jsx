@@ -26,6 +26,7 @@ import { useAuth } from '../../../context/useAuth';
 import api, { isServerAuthenticated } from '../../../services/api';
 import usePageTitle from '../../../hooks/usePageTitle';
 import { useCurrency } from '../../../context/useCurrency';
+import toast from '../../../services/toast';
 import CheckoutModal from '../../../components/common/CheckoutModal/CheckoutModal';
 import './ItineraryPlanner.css';
 
@@ -259,9 +260,11 @@ export default function ItineraryPlanner() {
       localStorage.setItem(plansKey, JSON.stringify(updated));
 
       setSavedSuccessMsg(`Saved "${itinerary.destinationName}" itinerary to your account!`);
-      setTimeout(() => setSavedSuccessMsg(''), 4000);
+      toast(`Saved "${itinerary.destinationName}" itinerary to your account!`);
+      setTimeout(() => setSavedSuccessMsg(''), 5000);
     } catch {
       setSavedSuccessMsg('Itinerary saved locally on your device.');
+      toast('Itinerary saved locally on your device.');
     }
   };
 
