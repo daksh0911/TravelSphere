@@ -335,8 +335,51 @@ const SEED_CONTACT_MESSAGES = [
 ];
 
 const SEED_AGENT_INQUIRIES = [
-  { id: 'INQ-401', packageTitle: 'Kyoto Culture & Sakura Blossom Tour', customerName: 'Alice Walker', message: 'Are vegetarian Kaiseki dinners available during the Kyoto ryokan stay?', status: 'Pending', date: '2026-10-01' },
-  { id: 'INQ-402', packageTitle: 'Swiss Alps Scenic Glacier Express', customerName: 'Robert Vance', message: 'Does the First Class Swiss Rail Pass cover luggage transfers between hotels?', status: 'Replied', reply: 'Yes, full doorstep luggage courier is included in your first-class package ticket.', date: '2026-09-28' }
+  { id: 'INQ-401', packageTitle: 'Kyoto Culture & Sakura Blossom Tour', customerName: 'Alice Walker', travelDates: '2026-10-15 to 2026-10-21', guests: 2, budget: '$3,200', message: 'Are vegetarian Kaiseki dinners available during the Kyoto ryokan stay?', status: 'Pending', date: '2026-10-01' },
+  { id: 'INQ-402', packageTitle: 'Swiss Alps Scenic Glacier Express', customerName: 'Robert Vance', travelDates: '2026-11-04 to 2026-11-11', guests: 4, budget: '$6,800', message: 'Does the First Class Swiss Rail Pass cover luggage transfers between hotels?', status: 'Replied', reply: 'Yes, full doorstep luggage courier is included in your first-class package ticket.', date: '2026-09-28' },
+  { id: 'INQ-403', packageTitle: 'Maldives Overwater Luxury Escape', customerName: 'Priya Nair', travelDates: '2026-12-12 to 2026-12-17', guests: 2, budget: '$4,500', message: 'Can we upgrade to a sunset seaplane transfer and add a private beach dinner for our anniversary?', status: 'Pending', date: '2026-10-05' }
+];
+
+const SEED_CUSTOM_TRIP_PLANS = [
+  {
+    id: 'TP-301',
+    tplan_id: 'TP-301',
+    title: 'Kyoto & Hakone Autumn Retreat',
+    customerName: 'Maya Patel',
+    destination: 'Kyoto & Hakone, Japan',
+    travelDates: '2026-11-12 to 2026-11-18',
+    days: 7,
+    nights: 6,
+    guests: 2,
+    budget: 3600,
+    status: 'New Request',
+    notes: 'Prefer boutique ryokans, scenic trains, vegetarian dining, and relaxed morning pacing.',
+    itinerary: [
+      { day: 1, title: 'Arrive in Kyoto & Higashiyama evening stroll' },
+      { day: 2, title: 'Fushimi Inari early visit & Arashiyama bamboo grove' },
+      { day: 3, title: 'Private tea ceremony & Nishiki food walk' },
+      { day: 4, title: 'Bullet train to Hakone & hot spring ryokan stay' }
+    ]
+  },
+  {
+    id: 'TP-302',
+    tplan_id: 'TP-302',
+    title: 'Swiss Lakes & Alpine Rail Family Trip',
+    customerName: 'Daniel Brooks',
+    destination: 'Lucerne & Zermatt, Switzerland',
+    travelDates: '2026-12-18 to 2026-12-24',
+    days: 6,
+    nights: 5,
+    guests: 4,
+    budget: 5400,
+    status: 'Draft',
+    notes: 'Traveling with two kids (8 & 11). Looking for family-friendly panoramic trains and centrally located hotels.',
+    itinerary: [
+      { day: 1, title: 'Zurich arrival & scenic transfer to Lucerne' },
+      { day: 2, title: 'Mount Pilatus cableway & Lake Lucerne cruise' },
+      { day: 3, title: 'Scenic train to Zermatt & village walk' }
+    ]
+  }
 ];
 
 const SEED_ADMIN_PROFILE = {
@@ -790,9 +833,39 @@ export const dashboardService = {
   },
 
 // ---------------- AGENT DASHBOARD ----------------
+  restoreAgentInquiries: () => {
+    setStored('ts_agent_inquiries', SEED_AGENT_INQUIRIES);
+    return SEED_AGENT_INQUIRIES;
+  },
+
+  saveCustomTripPlan: (plan) => {
+    const existing = getStored('ts_customer_trip_plans', SEED_CUSTOM_TRIP_PLANS);
+    const id = plan.id || plan.tplan_id || `TP-${Date.now().toString().slice(-4)}`;
+    const normalized = { ...plan, id, tplan_id: id };
+    const found = existing.some(p => String(p.id || p.tplan_id) === String(id));
+    const updated = found
+      ? existing.map(p => String(p.id || p.tplan_id) === String(id) ? { ...p, ...normalized } : p)
+      : [normalized, ...existing];
+    setStored('ts_customer_trip_plans', updated);
+    return updated;
+  },
+
+  updateCustomTripPlanStatus: (planId, status) => {
+    const existing = getStored('ts_customer_trip_plans', SEED_CUSTOM_TRIP_PLANS);
+    const updated = existing.map(p => String(p.id || p.tplan_id) === String(planId) ? { ...p, status } : p);
+    setStored('ts_customer_trip_plans', updated);
+    return updated;
+  },
+
+  restoreDefaultTripPlans: () => {
+    setStored('ts_customer_trip_plans', SEED_CUSTOM_TRIP_PLANS);
+    return SEED_CUSTOM_TRIP_PLANS;
+  },
+
   getAgentDataSync: () => {
     const packages = getStored('ts_agent_packages', SEED_AGENT_PACKAGES);
     const inquiries = getStored('ts_agent_inquiries', SEED_AGENT_INQUIRIES);
+    const tripPlans = getStored('ts_customer_trip_plans', SEED_CUSTOM_TRIP_PLANS);
 
     // Live customer bookings for travel agent (Task 5)
     const tripRequests = getStored('ts_trip_requests', []);
@@ -817,7 +890,6 @@ export const dashboardService = {
       ...defaultBookings
     ];
 
-    const tripPlans = getStored('ts_customer_trip_plans', []);
     return { packages, inquiries, bookings, tripPlans };
   },
 

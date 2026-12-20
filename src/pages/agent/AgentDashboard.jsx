@@ -74,22 +74,40 @@ const AgentDashboard = () => {
   // Package Form modal state
   const [showPkgModal, setShowPkgModal] = useState(false);
   const [editingPkg, setEditingPkg] = useState(null);
+  const [pkgPriceError, setPkgPriceError] = useState('');
   const [pkgFormData, setPkgFormData] = useState({
     title: '',
     category: 'Culture & Heritage',
     location: '',
-    days: 5,
-    nights: 4,
-    price: 1200,
+    days: '5',
+    nights: '4',
+    price: '1200',
     availability: 'Available',
     maxCapacity: 15,
     promo: 'Early Bird 10% OFF',
     discountType: 'percentage',
-    discountValue: 10,
+    discountValue: '10',
     imageUrl: '',
     description: '',
     is_active: true
   });
+
+  // Custom Trip Plan Builder modal state
+  const [showPlanModal, setShowPlanModal] = useState(false);
+  const [planForm, setPlanForm] = useState({
+    title: '',
+    customerName: '',
+    destination: '',
+    travelDates: '',
+    days: '5',
+    nights: '4',
+    guests: '2',
+    budget: '2500',
+    status: 'Draft',
+    notes: '',
+    highlights: ''
+  });
+  const [planError, setPlanError] = useState('');
 
   // Agency Profile State (PDF Compliance)
   const [agencyProfile, setAgencyProfile] = useState(() => {
@@ -151,7 +169,7 @@ const AgentDashboard = () => {
 
   const handleRequestPayout = () => {
     setPayoutRequested(true);
-    setActionMsg('Commission payout request submitted to Finance (Process 5.0). Expected clearance: 24-48 hrs.');
+    setActionMsg('Commission payout request submitted. Expected bank deposit: 24–48 hours.');
     setTimeout(() => setActionMsg(''), 5000);
   };
 
@@ -188,15 +206,76 @@ const AgentDashboard = () => {
   };
 
   const handleProposeQuote = (planId) => {
-    setActionMsg(`Custom quote sent to customer for Trip Plan #${planId}!`);
+    const updated = dashboardService.updateCustomTripPlanStatus(planId, 'Sent to Traveler');
+    setTripPlans(updated);
+    setActionMsg(`Custom quote sent to traveler for Trip Plan #${planId}!`);
+    setTimeout(() => setActionMsg(''), 3000);
+  };
+
+  const handleUpdatePlanStatus = (planId, nextStatus) => {
+    const updated = dashboardService.updateCustomTripPlanStatus(planId, nextStatus);
+    setTripPlans(updated);
+    setActionMsg(`Trip Plan #${planId} marked as ${nextStatus}.`);
+    setTimeout(() => setActionMsg(''), 3000);
+  };
+
+  const handleSaveCustomPlan = (e) => {
+    e.preventDefault();
+    const budgetVal = Number(planForm.budget);
+    if (!planForm.title.trim() || !planForm.destination.trim()) {
+      setPlanError('Enter both a plan title and destination.');
+      return;
+    }
+    if (!String(planForm.budget).trim() || Number.isNaN(budgetVal) || budgetVal < 50) {
+      setPlanError('Enter a valid trip budget of at least $50.');
+      return;
+    }
+    setPlanError('');
+    const daysVal = Math.max(1, parseInt(planForm.days, 10) || 5);
+    const nightsVal = Math.max(0, parseInt(planForm.nights, 10) || Math.max(0, daysVal - 1));
+    const guestsVal = Math.max(1, parseInt(planForm.guests, 10) || 2);
+    const itineraryLines = String(planForm.highlights || '')
+      .split('\n')
+      .map(l => l.trim())
+      .filter(Boolean)
+      .map((line, i) => ({ day: i + 1, title: line }));
+    const updated = dashboardService.saveCustomTripPlan({
+      title: planForm.title.trim(),
+      customerName: planForm.customerName.trim() || 'New Traveler',
+      destination: planForm.destination.trim(),
+      travelDates: planForm.travelDates.trim() || 'Flexible dates',
+      days: daysVal,
+      nights: nightsVal,
+      guests: guestsVal,
+      budget: budgetVal,
+      status: planForm.status,
+      notes: planForm.notes.trim(),
+      itinerary: itineraryLines.length > 0 ? itineraryLines : [{ day: 1, title: `Arrival in ${planForm.destination.trim()}` }]
+    });
+    setTripPlans(updated);
+    setShowPlanModal(false);
+    setPlanForm({ title: '', customerName: '', destination: '', travelDates: '', days: '5', nights: '4', guests: '2', budget: '2500', status: 'Draft', notes: '', highlights: '' });
+    setActionMsg('Custom trip plan created and saved!');
+    setTimeout(() => setActionMsg(''), 3000);
+  };
+
+  const handleRestoreInquiries = () => {
+    setInquiries(dashboardService.restoreAgentInquiries());
+    setActionMsg('Sample customer inquiries loaded.');
+    setTimeout(() => setActionMsg(''), 3000);
+  };
+
+  const handleRestoreTripPlans = () => {
+    setTripPlans(dashboardService.restoreDefaultTripPlans());
+    setActionMsg('Sample custom trip plans loaded.');
     setTimeout(() => setActionMsg(''), 3000);
   };
 
   const handleUpdateBookingStatus = async (bookingId, newStatus) => {
-    await dashboardService.updateAgentBookingStatus(bookingId, newStatus);
+    setBookings(prev => prev.map(b => b.id === bookingId ? { ...b, status: newStatus } : b));
+    dashboardService.updateAgentBookingStatus(bookingId, newStatus);
     setActionMsg(`Booking #${bookingId} status updated to ${newStatus}`);
     setTimeout(() => setActionMsg(''), 3000);
-    loadAgentData();
   };
 
   useEffect(() => {
@@ -211,18 +290,19 @@ const AgentDashboard = () => {
 
   const handleOpenNewPkgModal = () => {
     setEditingPkg(null);
+    setPkgPriceError('');
     setPkgFormData({
       title: '',
       category: 'Culture & Heritage',
       location: '',
-      days: 5,
-      nights: 4,
-      price: 1200,
+      days: '5',
+      nights: '4',
+      price: '1200',
       availability: 'Available',
       maxCapacity: 15,
       promo: '10% OFF Early Bird',
       discountType: 'percentage',
-      discountValue: 10,
+      discountValue: '10',
       imageUrl: '/destination-images/bali.webp',
       description: '',
       is_active: true
@@ -232,21 +312,22 @@ const AgentDashboard = () => {
 
   const handleOpenEditPkgModal = (pkg) => {
     setEditingPkg(pkg);
+    setPkgPriceError('');
     const hasFixed = /\$|USD|flat discount/i.test(pkg.promo || '');
     const match = (pkg.promo || '').match(/\d+/);
-    const val = match ? parseInt(match[0]) : 10;
+    const val = match ? parseInt(match[0], 10) : 10;
     setPkgFormData({
       title: pkg.title,
       category: pkg.category,
       location: pkg.location,
-      days: pkg.days,
-      nights: pkg.nights,
-      price: pkg.price,
+      days: String(pkg.days ?? 5),
+      nights: String(pkg.nights ?? 4),
+      price: String(pkg.price ?? ''),
       availability: pkg.availability,
       maxCapacity: pkg.maxCapacity || 15,
       promo: pkg.promo || '',
       discountType: hasFixed ? 'fixed' : 'percentage',
-      discountValue: val,
+      discountValue: String(val),
       imageUrl: pkg.imageUrl,
       description: pkg.description || '',
       is_active: pkg.is_active !== false
@@ -255,22 +336,37 @@ const AgentDashboard = () => {
   };
 
   const handleTogglePkgActive = async (pkgId) => {
-    await dashboardService.togglePackageActive(pkgId);
+    setPackages(prev => prev.map(p => p.id === pkgId ? { ...p, is_active: p.is_active === false } : p));
+    dashboardService.togglePackageActive(pkgId);
     setActionMsg('Tour Package visibility updated.');
     setTimeout(() => setActionMsg(''), 2500);
-    loadAgentData();
   };
 
   const handleSavePackage = async (e) => {
     e.preventDefault();
-    const computedPromo = pkgFormData.discountValue > 0
+    const rawPrice = String(pkgFormData.price ?? '').trim();
+    const parsedPrice = Number(rawPrice);
+    if (!rawPrice || Number.isNaN(parsedPrice) || parsedPrice < 1) {
+      setPkgPriceError('Enter a valid price per guest of at least $1.');
+      return;
+    }
+    setPkgPriceError('');
+    const parsedDays = Math.max(1, parseInt(pkgFormData.days, 10) || 1);
+    const parsedNights = Math.max(0, parseInt(pkgFormData.nights, 10) || 0);
+    const parsedDiscount = Math.max(0, Number(pkgFormData.discountValue) || 0);
+
+    const computedPromo = parsedDiscount > 0
       ? (pkgFormData.discountType === 'percentage'
-          ? `${pkgFormData.discountValue}% OFF Promo`
-          : `${pkgFormData.discountValue} USD Flat Discount`)
+          ? `${parsedDiscount}% OFF Promo`
+          : `${parsedDiscount} USD Flat Discount`)
       : (pkgFormData.promo || '');
 
     const pkgToSave = {
       ...(editingPkg ? { ...pkgFormData, id: editingPkg.id } : pkgFormData),
+      days: parsedDays,
+      nights: parsedNights,
+      price: parsedPrice,
+      discountValue: parsedDiscount,
       promo: computedPromo
     };
     const res = await dashboardService.saveAgentPackage(pkgToSave);
@@ -280,7 +376,6 @@ const AgentDashboard = () => {
     setActionMsg(editingPkg ? 'Tour Package updated successfully!' : 'New Tour Package created!');
     setShowPkgModal(false);
     setTimeout(() => setActionMsg(''), 3000);
-    loadAgentData();
   };
 
   const handleDeletePackage = async (pkgId) => {
@@ -473,10 +568,11 @@ const AgentDashboard = () => {
             {/* Agent Profile Pill */}
             <div className="agent-user-profile">
               <div className="agent-avatar">
-                {agentProfile.avatarUrl ? (
-                  <SmartImage src={agentProfile.avatarUrl} alt="Agent" fallback="/guide-avatar.svg" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-                ) : null}
-                <span>{agentProfile.fullName?.charAt(0) || 'S'}</span>
+                <SmartImage
+                  src={agentProfile.avatarUrl || '/guide-avatar.svg'}
+                  alt={agentProfile.fullName || 'Agent'}
+                  fallback="/guide-avatar.svg"
+                />
               </div>
               <div className="agent-info">
                 <span className="agent-name">{agentProfile.fullName}</span>
@@ -524,10 +620,10 @@ const AgentDashboard = () => {
           <Compass size={17} /> Custom Trip Plans ({tripPlans.length})
         </button>
         <button className={`tab-btn ${activeTab === 'payments' ? 'active' : ''}`} onClick={() => setActiveTab('payments')}>
-          <CreditCard size={17} /> Payments &amp; Escrow
+          <CreditCard size={17} /> Payments &amp; Held Funds
         </button>
         <button className={`tab-btn ${activeTab === 'profile' ? 'active' : ''}`} onClick={() => setActiveTab('profile')}>
-          <Building2 size={17} /> Agency & Agent Profile
+          <Building2 size={17} /> Agency Info &amp; Profile
         </button>
       </div>
 
@@ -656,8 +752,8 @@ const AgentDashboard = () => {
                     <button type="button" className="agent-shortcut-btn" onClick={() => setActiveTab('payments')}>
                       <CreditCard size={18} className="shortcut-icon" />
                       <div>
-                        <strong>Escrow & Payouts</strong>
-                        <span>{formatPrice(escrowBalance)} eligible for review</span>
+                        <strong>Held Funds &amp; Payouts</strong>
+                        <span>{formatPrice(escrowBalance)} eligible for payout</span>
                       </div>
                       <ArrowRight size={16} className="shortcut-arrow" />
                     </button>
@@ -723,12 +819,12 @@ const AgentDashboard = () => {
                     </div>
                   </div>
 
-                  {/* Right Column: Operational Credential & Escrow Snapshot */}
+                  {/* Right Column: Agency Details & Held Funds Snapshot */}
                   <div className="agent-overview-card">
                     <div className="overview-card-header">
                       <div>
-                        <h4>Agency Credentials & Escrow</h4>
-                        <p>Official licensing and funds clearance</p>
+                        <h4>Agency Details &amp; Held Funds</h4>
+                        <p>License verification and protected payment balance</p>
                       </div>
                       <span className="status-pill status-active">Verified Partner</span>
                     </div>
@@ -743,23 +839,23 @@ const AgentDashboard = () => {
                         <span className="ops-code">{agencyProfile.license_number}</span>
                       </div>
                       <div className="ops-credential-row">
-                        <span className="ops-label">Contracted Commission:</span>
+                        <span className="ops-label">Commission Rate:</span>
                         <strong className="ops-val" style={{ color: '#059669' }}>{agencyProfile.commission_rate}% Platform Tier</strong>
                       </div>
                       <div className="ops-credential-row">
-                        <span className="ops-label">Escrow Balance:</span>
+                        <span className="ops-label">Held Funds Balance:</span>
                         <strong className="ops-val" style={{ color: '#d97706', fontSize: '1.1rem' }}>{formatPrice(escrowBalance)}</strong>
                       </div>
                     </div>
 
                     <div className="escrow-payout-cta">
-                      <p>Funds in escrow are automatically eligible for weekly disbursement to your accredited business bank account.</p>
-                      <button 
-                        type="button" 
+                      <p>Protected payments are automatically released weekly to your verified business bank account.</p>
+                      <button
+                        type="button"
                         className="btn-request-payout-banner"
                         onClick={handleRequestPayout}
                       >
-                        <DollarSign size={16} /> {payoutRequested ? 'Payout Submitted' : `Request Escrow Payout (${formatPrice(escrowBalance)})`}
+                        <DollarSign size={16} /> {payoutRequested ? 'Payout Submitted' : `Request Payout (${formatPrice(escrowBalance)})`}
                       </button>
                     </div>
 
@@ -913,15 +1009,21 @@ const AgentDashboard = () => {
                         <span className="availability-tag">{pkg.availability}</span>
                       </div>
 
-                      <div className="itinerary-days">
+                      <div className="itinerary-timeline">
                         {(pkg.itinerary || [
-                          { day: 1, title: 'Arrival & Welcome Dinner' },
-                          { day: 2, title: 'Guided Landmark Excursion' },
-                          { day: 3, title: 'Leisure Day & Culture Walk' }
+                          { day: 1, title: 'Arrival & Welcome Dinner', note: 'Airport pickup, hotel check-in, and group welcome meal.' },
+                          { day: 2, title: 'Guided Landmark Excursion', note: 'Full-day local sights with a licensed tour guide.' },
+                          { day: 3, title: 'Leisure Day & Culture Walk', note: 'Flexible exploration, cafes, and local markets.' }
                         ]).map((day, idx) => (
-                          <div key={idx} className="day-step">
-                            <span className="day-number">Day {day.day}</span>
-                            <span className="day-title">{day.title}</span>
+                          <div key={idx} className="timeline-day-row">
+                            <div className="timeline-day-badge">
+                              <span>DAY</span>
+                              <strong>{day.day || idx + 1}</strong>
+                            </div>
+                            <div className="timeline-day-content">
+                              <h5>{day.title}</h5>
+                              <p>{day.note || `Scheduled highlight stop in ${pkg.location}`}</p>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -1003,50 +1105,27 @@ const AgentDashboard = () => {
                               </span>
                             </td>
                             <td>
-                              <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                              <div className="agent-booking-actions">
                                 <button
-                                  className="btn-confirm-action"
-                                  style={{
-                                    padding: '0.4rem 0.75rem',
-                                    borderRadius: '6px',
-                                    border: 'none',
-                                    background: '#16a34a',
-                                    color: '#ffffff',
-                                    fontWeight: '600',
-                                    fontSize: '0.8rem',
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.25rem'
-                                  }}
+                                  type="button"
+                                  className="agent-act-btn confirm"
                                   onClick={() => handleUpdateBookingStatus(b.id, 'Confirmed')}
                                   disabled={b.status === 'Confirmed'}
                                   title="Confirm this package booking"
                                 >
-                                  <CheckCircle size={14} /> Confirm
+                                  <CheckCircle size={13} /> Confirm
                                 </button>
                                 <button
                                   type="button"
+                                  className="agent-act-btn remind"
                                   onClick={() => handleSendPaymentReminder(b.id, b.customerName, b.amount)}
-                                  style={{
-                                    padding: '0.4rem 0.65rem',
-                                    borderRadius: '6px',
-                                    border: '1px solid #bae6fd',
-                                    background: '#f0f9ff',
-                                    color: '#0284c7',
-                                    fontWeight: '700',
-                                    fontSize: '0.75rem',
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.2rem'
-                                  }}
-                                  title="Send automated payment reminder notification"
+                                  title="Send payment reminder"
                                 >
-                                  🔔 Remind
+                                  <Bell size={13} /> Remind
                                 </button>
                                 <button
                                   type="button"
+                                  className="agent-act-btn voucher"
                                   onClick={() => {
                                     generateBookingPDF({
                                       id: b.id,
@@ -1059,43 +1138,18 @@ const AgentDashboard = () => {
                                       guests: b.guests
                                     });
                                   }}
-                                  style={{
-                                    padding: '0.4rem 0.65rem',
-                                    borderRadius: '6px',
-                                    border: '1px solid #cbd5e1',
-                                    background: '#f8fafc',
-                                    color: '#334155',
-                                    fontWeight: '600',
-                                    fontSize: '0.75rem',
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.2rem'
-                                  }}
-                                  title="Download Tour Package PDF Voucher"
+                                  title="Download PDF Voucher"
                                 >
-                                  <FileDown size={14} /> Voucher
+                                  <FileDown size={13} /> Voucher
                                 </button>
                                 <button
-                                  className="btn-cancel-action"
-                                  style={{
-                                    padding: '0.4rem 0.75rem',
-                                    borderRadius: '6px',
-                                    border: 'none',
-                                    background: '#dc2626',
-                                    color: '#ffffff',
-                                    fontWeight: '600',
-                                    fontSize: '0.8rem',
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.25rem'
-                                  }}
+                                  type="button"
+                                  className="agent-act-btn cancel"
                                   onClick={() => handleUpdateBookingStatus(b.id, 'Cancelled')}
                                   disabled={b.status === 'Cancelled'}
                                   title="Cancel this booking"
                                 >
-                                  <Trash2 size={14} /> Cancel
+                                  <Trash2 size={13} /> Cancel
                                 </button>
                               </div>
                             </td>
@@ -1148,6 +1202,11 @@ const AgentDashboard = () => {
                   {filteredInquiries.length === 0 ? (
                     <div className="agent-empty-search" style={{ gridColumn: '1 / -1' }}>
                       <p>No customer inquiries found matching your filters.</p>
+                      {inquiries.length === 0 && (
+                        <button type="button" className="agent-act-btn voucher" style={{ marginTop: '0.75rem' }} onClick={handleRestoreInquiries}>
+                          Load Sample Inquiries
+                        </button>
+                      )}
                     </div>
                   ) : (
                     filteredInquiries.map(inq => (
@@ -1157,7 +1216,16 @@ const AgentDashboard = () => {
                           <span className={`status-pill ${String(inq.status || '').toLowerCase()}`}>{inq.status}</span>
                         </div>
                         <h4>{inq.packageTitle}</h4>
-                        <p className="inq-meta">From: <strong>{inq.customerName}</strong> • {formatDate(inq.date)}</p>
+                        <p className="inq-meta">
+                          From: <strong>{inq.customerName}</strong> • {formatDate(inq.date)}
+                          {inq.guests ? ` • ${inq.guests} Guests` : ''}
+                          {inq.budget ? ` • Budget: ${inq.budget}` : ''}
+                        </p>
+                        {inq.travelDates && (
+                          <p style={{ fontSize: '0.78rem', color: '#065f46', fontWeight: 600, margin: '-0.35rem 0 0.5rem' }}>
+                            Preferred dates: {inq.travelDates}
+                          </p>
+                        )}
                         <div className="inq-message-box">&quot;{inq.message}&quot;</div>
 
                         {inq.reply ? (
@@ -1184,101 +1252,122 @@ const AgentDashboard = () => {
               </div>
             )}
 
-            {/* TAB 6: CUSTOM TRIP PLANS TAB - DFD Fig 5 Process 4.0 */}
+            {/* TAB 6: CUSTOM TRIP PLANS */}
             {activeTab === 'tripplans' && (
               <div className="tab-pane">
                 <div className="pane-header-row">
                   <div>
-                    <h3>Customer Custom Trip Plans (DFD Process 4.0)</h3>
-                    <p>Review custom itineraries and travel plans submitted by customers. Send quotes or confirm arrangements.</p>
+                    <h3>Custom Trip Plans</h3>
+                    <p>Build custom day-by-day itineraries, review traveler requests, and send clear quotes.</p>
                   </div>
+                  <button
+                    type="button"
+                    className="btn-create-pkg"
+                    onClick={() => { setPlanError(''); setShowPlanModal(true); }}
+                  >
+                    <Plus size={18} /> Create Custom Plan
+                  </button>
                 </div>
 
                 {tripPlans.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '3rem 1rem', background: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', color: '#64748b' }}>
-                    <Compass size={40} color="#059669" style={{ marginBottom: '1rem', opacity: 0.7 }} />
+                  <div style={{ textAlign: 'center', padding: '3rem 1.5rem', background: '#ffffff', borderRadius: '14px', border: '1px dashed #cbd5e1', color: '#64748b' }}>
+                    <Compass size={40} color="#059669" style={{ marginBottom: '0.85rem', opacity: 0.75 }} />
                     <h4 style={{ color: '#0f172a', marginBottom: '0.5rem' }}>No Custom Trip Plans Yet</h4>
-                    <p>When customers generate and save custom itineraries in the Itinerary Planner, they appear here for your agency to review and quote.</p>
+                    <p style={{ maxWidth: '460px', margin: '0 auto 1.25rem' }}>
+                      Click &quot;Create Custom Plan&quot; above to draft a tailored itinerary, or load sample plans to explore the workflow.
+                    </p>
+                    <button type="button" className="agent-act-btn voucher" onClick={handleRestoreTripPlans}>
+                      Load Sample Plans
+                    </button>
                   </div>
                 ) : (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.25rem' }}>
-                    {tripPlans.map((plan) => (
-                      <div key={plan.tplan_id || plan.id} className="itinerary-card" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1.5rem', boxShadow: '0 4px 12px rgba(0,0,0,0.03)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
+                    {tripPlans.map((plan) => {
+                      const planId = plan.tplan_id || plan.id;
+                      const st = String(plan.status || 'New Request');
+                      return (
+                      <div key={planId} className="itinerary-card" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1.5rem', boxShadow: '0 4px 12px rgba(0,0,0,0.03)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '0.75rem' }}>
                           <div>
                             <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                              Plan #{plan.tplan_id || plan.id}
+                              Plan #{planId}
                             </span>
                             <h4 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>
-                              {plan.title || `Custom Trip to Destination #${plan.destination_id || 'Global'}`}
+                              {plan.title || `Custom Trip to ${plan.destination || 'Destination'}`}
                             </h4>
+                            <p style={{ margin: '0.2rem 0 0', fontSize: '0.82rem', color: '#64748b' }}>
+                              {plan.customerName || 'Traveler'} • {plan.destination || 'Custom Route'}
+                            </p>
                           </div>
-                          <span className="availability-tag" style={{ background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0' }}>
-                            {plan.status || 'Active Plan'}
+                          <span className="availability-tag" style={{ background: st === 'Approved' ? '#dcfce7' : st === 'Sent to Traveler' ? '#e0f2fe' : '#fef3c7', color: st === 'Approved' ? '#065f46' : st === 'Sent to Traveler' ? '#0369a1' : '#92400e', border: 'none', whiteSpace: 'nowrap' }}>
+                            {st}
                           </span>
                         </div>
 
-                        <div style={{ display: 'flex', gap: '1rem', fontSize: '0.85rem', color: '#64748b', marginBottom: '1rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.75rem' }}>
-                          <span><strong>{plan.days || 5}</strong> Days</span>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', fontSize: '0.82rem', color: '#475569', marginBottom: '0.85rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.75rem' }}>
+                          <span><strong>{plan.days || 5}</strong> Days / <strong>{plan.nights || 4}</strong> Nights</span>
                           <span>•</span>
-                          <span><strong>{plan.nights || 4}</strong> Nights</span>
+                          <span><strong>{plan.guests || 2}</strong> Guests</span>
                           <span>•</span>
                           <span>Budget: <strong style={{ color: '#0f172a' }}>{formatPrice(plan.budget || plan.price || 1200)}</strong></span>
                         </div>
 
-                        <div style={{ fontSize: '0.85rem', color: '#475569', marginBottom: '1.25rem', lineHeight: '1.5' }}>
-                          <p style={{ fontWeight: 600, color: '#1e293b', marginBottom: '0.35rem' }}>Itinerary Highlights:</p>
+                        {plan.notes && (
+                          <p style={{ fontSize: '0.82rem', color: '#475569', margin: '0 0 0.75rem', fontStyle: 'italic' }}>
+                            &quot;{plan.notes}&quot;
+                          </p>
+                        )}
+
+                        <div style={{ fontSize: '0.85rem', color: '#475569', marginBottom: '1.1rem', lineHeight: '1.5' }}>
+                          <p style={{ fontWeight: 600, color: '#1e293b', marginBottom: '0.35rem' }}>Day-by-Day Outline:</p>
                           <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                            {typeof plan.itinerary === 'string' ? plan.itinerary : Array.isArray(plan.itinerary) ? plan.itinerary.map((d, i) => <div key={i}>Day {i+1}: {d.title || d.activity || JSON.stringify(d)}</div>) : 'Custom tailored itinerary with accommodations, private transfers, and excursions.'}
+                            {typeof plan.itinerary === 'string'
+                              ? plan.itinerary
+                              : Array.isArray(plan.itinerary)
+                                ? plan.itinerary.map((d, i) => <div key={i}><strong>Day {d.day || i + 1}:</strong> {d.title || d.activity || ''}</div>)
+                                : 'Custom itinerary with stays, transfers, and guided highlights.'}
                           </div>
                         </div>
 
-                        <div style={{ display: 'flex', gap: '0.75rem' }}>
+                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                           <button
                             type="button"
-                            className="btn-confirm-action"
-                            style={{
-                              flex: 1,
-                              padding: '0.6rem 1rem',
-                              borderRadius: '8px',
-                              border: 'none',
-                              background: '#059669',
-                              color: '#ffffff',
-                              fontWeight: 700,
-                              fontSize: '0.85rem',
-                              cursor: 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: '0.4rem'
-                            }}
-                            onClick={() => handleProposeQuote(plan.tplan_id || plan.id)}
+                            className="agent-act-btn confirm"
+                            style={{ flex: 1, justifyContent: 'center' }}
+                            onClick={() => handleProposeQuote(planId)}
                           >
-                            <Send size={14} /> Propose Quote
+                            <Send size={13} /> Send Quote
+                          </button>
+                          <button
+                            type="button"
+                            className="agent-act-btn voucher"
+                            onClick={() => handleUpdatePlanStatus(planId, 'Approved')}
+                          >
+                            <Check size={13} /> Mark Approved
                           </button>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
             )}
 
-            {/* TAB 7: PAYMENTS & COMMISSION MANAGEMENT TAB (DFD Fig 5, Process 5.0) */}
+            {/* TAB 7: PAYMENTS & HELD FUNDS */}
             {activeTab === 'payments' && (
               <div className="tab-pane">
-                <div className="pane-header-row">
+                <div className="pane-header-row" style={{ alignItems: 'center' }}>
                   <div>
-                    <h3>Payment Management & Commission Escrow (DFD Process 5.0)</h3>
-                    <p>Track agency gross bookings, verified customer payments, automated 12.5% commissions, and financial disbursements.</p>
+                    <h3>Payments &amp; Held Funds</h3>
+                    <p>Track gross bookings, verified payments, your {agencyProfile.commission_rate}% commission, and scheduled bank payouts.</p>
                   </div>
-                  <button 
-                    type="button" 
-                    className="btn-add-package" 
+                  <button
+                    type="button"
+                    className="btn-payout-primary"
                     onClick={handleRequestPayout}
-                    style={{ background: '#059669', borderColor: '#059669' }}
                   >
-                    <DollarSign size={18} /> {payoutRequested ? 'Payout Processing...' : 'Request Commission Payout'}
+                    <DollarSign size={18} /> {payoutRequested ? 'Payout Requested' : 'Request Commission Payout'}
                   </button>
                 </div>
 
@@ -1286,12 +1375,12 @@ const AgentDashboard = () => {
                   <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
                     <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Gross Bookings Volume</span>
                     <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0f172a', marginTop: '4px' }}>{formatPrice(grossSalesVolume, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</div>
-                    <span style={{ fontSize: '0.75rem', color: '#16a34a', fontWeight: 600 }}>4 Confirmed Itineraries</span>
+                    <span style={{ fontSize: '0.75rem', color: '#16a34a', fontWeight: 600 }}>{confirmedBookingsCount} Confirmed Trips</span>
                   </div>
                   <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
                     <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Agency Commission</span>
                     <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#059669', marginTop: '4px' }}>{agencyProfile.commission_rate}%</div>
-                    <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>Fixed Platform Tier</span>
+                    <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>Standard Partner Rate</span>
                   </div>
                   <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
                     <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Total Earned</span>
@@ -1299,9 +1388,9 @@ const AgentDashboard = () => {
                     <span style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600 }}>Confirmed bookings</span>
                   </div>
                   <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
-                    <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Escrow Balance</span>
+                    <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Held Funds Balance</span>
                     <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#d97706', marginTop: '4px' }}>{formatPrice(escrowBalance)}</div>
-                    <span style={{ fontSize: '0.75rem', color: '#d97706', fontWeight: 600 }}>From pending bookings</span>
+                    <span style={{ fontSize: '0.75rem', color: '#d97706', fontWeight: 600 }}>Protected until trip confirmation</span>
                   </div>
                 </div>
 
@@ -1343,34 +1432,35 @@ const AgentDashboard = () => {
               </div>
             )}
 
-            {/* TAB 8: AGENCY & AGENT PROFILE TAB */}
+            {/* TAB 8: AGENCY INFO & PROFILE */}
             {activeTab === 'profile' && (
               <div className="tab-pane">
                 <div className="pane-header-row">
                   <div>
-                    <h3>Agency & Agent Operations Profile</h3>
-                    <p>Manage your official agency credentials, license registration, staff access, and security settings.</p>
+                    <h3>Agency Details &amp; Verification</h3>
+                    <p>Manage your agency information, license details, staff access, and account security.</p>
                   </div>
                 </div>
 
                 <div className="agent-profile-layout">
                   <form onSubmit={handleSaveAgencyProfile} className="agent-profile-combined-form">
-                    {/* SECTION 1: PERSONAL AGENT CREDENTIALS */}
+                    {/* SECTION 1: PERSONAL AGENT PROFILE */}
                     <div className="profile-section-card">
                       <div className="section-card-title">
                         <UserCheck size={20} className="section-icon" />
                         <div>
-                          <h4>Personal Agent Credentials & Staff Access</h4>
-                          <p>Individual agent identity, contact info, and portal avatar</p>
+                          <h4>Agent Profile &amp; Contact Details</h4>
+                          <p>Your name, role, contact information, and profile photo</p>
                         </div>
                       </div>
 
                       <div className="profile-avatar-row">
                         <div className="profile-avatar-preview">
-                          {agentProfile.avatarUrl ? (
-                            <SmartImage src={agentProfile.avatarUrl} alt="Preview" fallback="/guide-avatar.svg" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-                          ) : null}
-                          <span>{agentProfile.fullName?.charAt(0) || 'S'}</span>
+                          <SmartImage
+                            src={agentProfile.avatarUrl || '/guide-avatar.svg'}
+                            alt={agentProfile.fullName || 'Agent avatar'}
+                            fallback="/guide-avatar.svg"
+                          />
                         </div>
                         <div className="profile-avatar-inputs">
                           <label>Profile Avatar URL (High Res Photo)</label>
@@ -1454,13 +1544,13 @@ const AgentDashboard = () => {
                       </div>
                     </div>
 
-                    {/* SECTION 2: OFFICIAL AGENCY CREDENTIALS */}
+                    {/* SECTION 2: AGENCY DETAILS & VERIFICATION */}
                     <div className="profile-section-card">
                       <div className="section-card-title">
                         <Building2 size={20} className="section-icon" />
                         <div>
-                          <h4>Official Agency Credentials & Licensing</h4>
-                          <p>Government tourism accreditation and IATA partner registration</p>
+                          <h4>Agency Info &amp; License</h4>
+                          <p>Official business details and travel accreditation</p>
                         </div>
                       </div>
 
@@ -1608,9 +1698,12 @@ const AgentDashboard = () => {
 
       {/* PACKAGE CREATION/EDIT MODAL */}
       {showPkgModal && createPortal(
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="agent-modal-card">
-            <h3>{editingPkg ? 'Edit Tour Package' : 'Create New Tour Package'}</h3>
+        <div className="modal-overlay" data-lenis-prevent style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="agent-modal-card" data-lenis-prevent>
+            <div className="agent-modal-header">
+              <h3>{editingPkg ? 'Edit Tour Package' : 'Create New Tour Package'}</h3>
+            </div>
+            <div className="agent-modal-body" data-lenis-prevent>
             <form onSubmit={handleSavePackage}>
               <div className="form-group">
                 <label>Package Title</label>
@@ -1653,33 +1746,39 @@ const AgentDashboard = () => {
               <div className="form-row-3">
                 <div className="form-group">
                   <label>Days</label>
-                  <input 
-                    type="number" 
-                    value={pkgFormData.days} 
-                    onChange={e => setPkgFormData({ ...pkgFormData, days: parseInt(e.target.value) || 1 })}
-                    required 
+                  <input
+                    type="number"
+                    value={pkgFormData.days}
+                    onChange={e => setPkgFormData({ ...pkgFormData, days: e.target.value })}
+                    required
                     min="1"
                   />
                 </div>
                 <div className="form-group">
                   <label>Nights</label>
-                  <input 
-                    type="number" 
-                    value={pkgFormData.nights} 
-                    onChange={e => setPkgFormData({ ...pkgFormData, nights: parseInt(e.target.value) || 0 })}
-                    required 
+                  <input
+                    type="number"
+                    value={pkgFormData.nights}
+                    onChange={e => setPkgFormData({ ...pkgFormData, nights: e.target.value })}
+                    required
                     min="0"
                   />
                 </div>
                 <div className="form-group">
-                  <label>Price per Guest ($)</label>
-                  <input 
-                    type="number" 
-                    value={pkgFormData.price} 
-                    onChange={e => setPkgFormData({ ...pkgFormData, price: parseFloat(e.target.value) || 0 })}
-                    required 
+                  <label htmlFor="agent-pkg-price">Price per Guest ($)</label>
+                  <input
+                    id="agent-pkg-price"
+                    type="number"
+                    value={pkgFormData.price}
+                    onChange={e => {
+                      setPkgFormData({ ...pkgFormData, price: e.target.value });
+                      if (pkgPriceError) setPkgPriceError('');
+                    }}
+                    placeholder="e.g. 1200"
+                    required
                     min="1"
                   />
+                  {pkgPriceError && <span className="agent-form-error" role="alert">{pkgPriceError}</span>}
                 </div>
               </div>
 
@@ -1697,10 +1796,10 @@ const AgentDashboard = () => {
 
                 <div className="form-group">
                   <label>Discount Value ({pkgFormData.discountType === 'percentage' ? '%' : '$'})</label>
-                  <input 
-                    type="number" 
-                    value={pkgFormData.discountValue || 0} 
-                    onChange={e => setPkgFormData({ ...pkgFormData, discountValue: parseFloat(e.target.value) || 0 })}
+                  <input
+                    type="number"
+                    value={pkgFormData.discountValue}
+                    onChange={e => setPkgFormData({ ...pkgFormData, discountValue: e.target.value })}
                     placeholder="e.g. 15"
                     min="0"
                   />
@@ -1757,6 +1856,83 @@ const AgentDashboard = () => {
                 <button type="submit" className="btn-save">Save Package</button>
               </div>
             </form>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* CREATE CUSTOM TRIP PLAN MODAL */}
+      {showPlanModal && createPortal(
+        <div className="modal-overlay" data-lenis-prevent style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="agent-modal-card" data-lenis-prevent>
+            <div className="agent-modal-header">
+              <h3>Create Custom Trip Plan</h3>
+            </div>
+            <div className="agent-modal-body" data-lenis-prevent>
+              <form onSubmit={handleSaveCustomPlan}>
+                {planError && (
+                  <div className="agent-form-error" role="alert" style={{ marginBottom: '0.75rem', padding: '0.5rem 0.75rem', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px' }}>
+                    {planError}
+                  </div>
+                )}
+                <div className="form-group">
+                  <label>Plan Title</label>
+                  <input type="text" value={planForm.title} onChange={e => setPlanForm({ ...planForm, title: e.target.value })} placeholder="e.g. Amalfi Coast Honeymoon" required />
+                </div>
+                <div className="form-row-2">
+                  <div className="form-group">
+                    <label>Traveler Name</label>
+                    <input type="text" value={planForm.customerName} onChange={e => setPlanForm({ ...planForm, customerName: e.target.value })} placeholder="e.g. Maya Patel" />
+                  </div>
+                  <div className="form-group">
+                    <label>Destination</label>
+                    <input type="text" value={planForm.destination} onChange={e => setPlanForm({ ...planForm, destination: e.target.value })} placeholder="e.g. Sorrento & Capri, Italy" required />
+                  </div>
+                </div>
+                <div className="form-row-3">
+                  <div className="form-group">
+                    <label>Days</label>
+                    <input type="number" min="1" value={planForm.days} onChange={e => setPlanForm({ ...planForm, days: e.target.value })} />
+                  </div>
+                  <div className="form-group">
+                    <label>Nights</label>
+                    <input type="number" min="0" value={planForm.nights} onChange={e => setPlanForm({ ...planForm, nights: e.target.value })} />
+                  </div>
+                  <div className="form-group">
+                    <label>Guests</label>
+                    <input type="number" min="1" value={planForm.guests} onChange={e => setPlanForm({ ...planForm, guests: e.target.value })} />
+                  </div>
+                </div>
+                <div className="form-row-2">
+                  <div className="form-group">
+                    <label>Budget ($)</label>
+                    <input type="number" min="50" value={planForm.budget} onChange={e => setPlanForm({ ...planForm, budget: e.target.value })} placeholder="2500" required />
+                  </div>
+                  <div className="form-group">
+                    <label>Status</label>
+                    <select value={planForm.status} onChange={e => setPlanForm({ ...planForm, status: e.target.value })}>
+                      <option value="New Request">New Request</option>
+                      <option value="Draft">Draft</option>
+                      <option value="Sent to Traveler">Sent to Traveler</option>
+                      <option value="Approved">Approved</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label>Day-by-Day Outline (one day per line)</label>
+                  <textarea rows="3" value={planForm.highlights} onChange={e => setPlanForm({ ...planForm, highlights: e.target.value })} placeholder="Arrival & coastal transfer&#10;Private boat tour to Capri&#10;Cooking class & sunset dinner" style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
+                </div>
+                <div className="form-group">
+                  <label>Traveler Notes / Preferences</label>
+                  <textarea rows="2" value={planForm.notes} onChange={e => setPlanForm({ ...planForm, notes: e.target.value })} placeholder="Dietary needs, room preferences, pace..." style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
+                </div>
+                <div className="modal-actions">
+                  <button type="button" className="btn-cancel" onClick={() => setShowPlanModal(false)}>Cancel</button>
+                  <button type="submit" className="btn-save">Save Custom Plan</button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>,
         document.body
