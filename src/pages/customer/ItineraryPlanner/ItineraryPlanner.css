@@ -233,6 +233,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 1.25rem;
+  align-items: start;
 }
 
 .wizard-field-group {
@@ -281,6 +282,13 @@
   border-color: #a3704c;
   background: #ffffff;
   box-shadow: 0 0 0 3px rgba(163, 112, 76, 0.15);
+}
+
+.wizard-field-hint {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: #64748b;
+  margin-top: 0.1rem;
 }
 
 /* Step 3: Party Cards Grid */

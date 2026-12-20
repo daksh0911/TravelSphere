@@ -30,6 +30,24 @@ import toast from '../../../services/toast';
 import CheckoutModal from '../../../components/common/CheckoutModal/CheckoutModal';
 import './ItineraryPlanner.css';
 
+const DEPARTURE_CITY_OPTIONS = [
+  'Mumbai, India',
+  'Delhi, India',
+  'Bengaluru, India',
+  'Ahmedabad, India',
+  'Hyderabad, India',
+  'Kolkata, India',
+  'Chennai, India',
+  'London, UK',
+  'New York, USA',
+  'Dubai, UAE',
+  'Singapore',
+  'Tokyo, Japan',
+  'Paris, France',
+  'Toronto, Canada',
+  'Sydney, Australia',
+];
+
 const VIBE_OPTIONS = [
   {
     id: 'Wellness & Slow Living',
@@ -147,7 +165,7 @@ export default function ItineraryPlanner() {
 
   // Wizard state
   const [selectedDestId, setSelectedDestId] = useState(initialDestId);
-  const [originCity, setOriginCity] = useState('New York, JFK');
+  const [originCity, setOriginCity] = useState('New York, USA');
   const [durationDays, setDurationDays] = useState(initialDays);
   const [vibe, setVibe] = useState(initialVibe);
   const [budgetTier, setBudgetTier] = useState(initialBudget);
@@ -168,7 +186,7 @@ export default function ItineraryPlanner() {
     return generateItinerary({
       destinationId: initialDestId,
       destinationName: destObj.country ? `${destObj.name}, ${destObj.country}` : destObj.name,
-      origin: 'New York, JFK',
+      origin: 'New York, USA',
       durationDays: initialDays,
       vibe: initialVibe,
       budgetTier: initialBudget,
@@ -403,8 +421,9 @@ export default function ItineraryPlanner() {
             <div className="wizard-grid-inputs">
               {/* Destination */}
               <div className="wizard-field-group">
-                <label><MapPin size={14} /> Destination</label>
+                <label htmlFor="planner-destination"><MapPin size={14} /> Destination</label>
                 <select
+                  id="planner-destination"
                   className="wizard-select"
                   value={selectedDestId}
                   onChange={(e) => setSelectedDestId(e.target.value)}
@@ -417,23 +436,36 @@ export default function ItineraryPlanner() {
                 </select>
               </div>
 
-              {/* Origin Hub */}
+              {/* Leaving From */}
               <div className="wizard-field-group">
-                <label><Globe size={14} /> Departure Hub</label>
+                <label htmlFor="planner-origin-city"><Globe size={14} /> Leaving from (Your city)</label>
                 <input
+                  id="planner-origin-city"
                   type="text"
+                  list="departure-city-options"
+                  autoComplete="off"
                   className="wizard-input"
                   value={originCity}
                   onChange={(e) => setOriginCity(e.target.value)}
-                  placeholder="e.g. New York, London, Delhi"
+                  placeholder="Type or choose a city (e.g. Mumbai)"
+                  aria-describedby="planner-origin-help"
                   required
                 />
+                <datalist id="departure-city-options">
+                  {DEPARTURE_CITY_OPTIONS.map((city) => (
+                    <option key={city} value={city} />
+                  ))}
+                </datalist>
+                <span id="planner-origin-help" className="wizard-field-hint">
+                  Enter any city name or pick one from the dropdown. No airport code needed.
+                </span>
               </div>
 
               {/* Duration */}
               <div className="wizard-field-group">
-                <label><Calendar size={14} /> Duration</label>
+                <label htmlFor="planner-duration"><Calendar size={14} /> Duration</label>
                 <select
+                  id="planner-duration"
                   className="wizard-select"
                   value={durationDays}
                   onChange={(e) => setDurationDays(Number(e.target.value))}
