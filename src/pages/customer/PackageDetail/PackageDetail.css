@@ -306,24 +306,27 @@
   top: 96px;
   max-height: calc(100vh - 116px);
   overflow-y: auto;
+  scrollbar-gutter: stable;
   background: #ffffff;
   border-radius: 20px;
   border: 1px solid rgba(226, 232, 240, 0.9);
-  padding: 1.75rem;
+  padding: 1.5rem;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
 }
 
 .pkg-sticky-price-wrap {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
   border-bottom: 1px solid #f1f5f9;
   padding-bottom: 1rem;
   margin-bottom: 1.25rem;
 }
 
 .pkg-sticky-price {
-  font-size: 1.85rem;
+  font-size: 1.6rem;
   font-weight: 800;
   color: #1e293b;
   white-space: nowrap;

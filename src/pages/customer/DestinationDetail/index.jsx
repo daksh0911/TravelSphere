@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import SmartImage from '../../../components/common/SmartImage';
 import { DESTINATIONS, DESTINATIONS_BY_ID } from '../../../data/destinations';
-import { PACKAGE_CATALOG } from '../../../data/packageCatalog';
+import { getPackageDetailById, PACKAGE_CATALOG } from '../../../data/packageCatalog';
 import { HOTELS } from '../../../data/hotelsCatalog';
 import { useCurrency } from '../../../context/useCurrency';
 import usePageTitle from '../../../hooks/usePageTitle';
@@ -65,7 +65,7 @@ export default function DestinationDetailPage() {
   }
 
   // Match exact curated package & stay for this destination (never fall back to Maldives on unrelated pages)
-  const matchedPackage = PACKAGE_CATALOG[DESTINATION_PACKAGE_ID[destination.id]] || PACKAGE_CATALOG[1];
+  const matchedPackage = getPackageDetailById(DESTINATION_PACKAGE_ID[destination.id]) || PACKAGE_CATALOG[1];
   const matchedHotel = HOTELS.find(h => h.id === DESTINATION_HOTEL_ID[destination.id]) || HOTELS[0];
 
   const startingPrice = matchedPackage?.price || 1045;
