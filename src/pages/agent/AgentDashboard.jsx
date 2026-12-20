@@ -53,8 +53,28 @@ const AgentDashboard = () => {
   const [inquiries, setInquiries] = useState(initialAgentData.inquiries || []);
   const [bookings, setBookings] = useState(initialAgentData.bookings || []);
   const [tripPlans, setTripPlans] = useState(initialAgentData.tripPlans || []);
+  const [showTripPlanModal, setShowTripPlanModal] = useState(false);
+  const [editingTripPlan, setEditingTripPlan] = useState(null);
+  const [expandedTripPlanId, setExpandedTripPlanId] = useState(null);
+  const [tripPlanForm, setTripPlanForm] = useState({
+    customerName: '',
+    title: '',
+    destination: '',
+    startDate: '',
+    endDate: '',
+    days: '5',
+    groupSize: '2',
+    budget: '',
+    accommodation: '',
+    transport: '',
+    activities: '',
+    quotePrice: '',
+    status: 'Draft'
+  });
   const [loading, setLoading] = useState(false);
   const [actionMsg, setActionMsg] = useState('');
+  const [replyingInquiryId, setReplyingInquiryId] = useState(null);
+  const [sendingQuoteId, setSendingQuoteId] = useState(null);
   const [selectedBranch, setSelectedBranch] = useState('New York Global Flagship');
 
   // Notifications State
@@ -147,7 +167,7 @@ const AgentDashboard = () => {
   });
   const [passwordData, setPasswordData] = useState({ newPassword: '', confirmPassword: '' });
 
-  // Payment Management & Escrow Ledger (PDF DFD Fig 5, Process 5.0)
+  // Held payments and commission payout tracking
   const [payoutRequested, setPayoutRequested] = useState(false);
   const handleSaveAgencyProfile = (e) => {
     e.preventDefault();
@@ -163,7 +183,7 @@ const AgentDashboard = () => {
       localStorage.setItem('ts_agent_personal_profile', JSON.stringify(agentProfile));
     } catch { /* ignore */ }
     setPasswordData({ newPassword: '', confirmPassword: '' });
-    setActionMsg('Agency & Personal Agent credentials updated successfully!');
+    setActionMsg('Agency and personal profile details updated successfully!');
     setTimeout(() => setActionMsg(''), 4000);
   };
 
@@ -200,15 +220,136 @@ const AgentDashboard = () => {
       ]);
     } catch (err) {
       console.error('Failed to load agent data:', err);
+      setInquiries([]);
+      setTripPlans([]);
+      setActionMsg(err.response?.data?.message || 'Live agent inquiries and trip plans are unavailable. Check the API connection.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleProposeQuote = (planId) => {
-    const updated = dashboardService.updateCustomTripPlanStatus(planId, 'Sent to Traveler');
-    setTripPlans(updated);
-    setActionMsg(`Custom quote sent to traveler for Trip Plan #${planId}!`);
+  const handleOpenTripPlanModal = (plan = null) => {
+    setEditingTripPlan(plan);
+    if (!plan) {
+      setTripPlanForm({
+        customerName: '',
+        title: '',
+        destination: '',
+        startDate: '',
+        endDate: '',
+        days: '5',
+        groupSize: '2',
+        budget: '',
+        accommodation: '',
+        transport: '',
+        activities: '',
+        quotePrice: '',
+        status: 'Draft'
+      });
+    } else {
+      const activities = Array.isArray(plan.activities)
+        ? plan.activities.join('\n')
+        : plan.activities || (typeof plan.itinerary === 'string'
+          ? plan.itinerary
+          : Array.isArray(plan.itinerary)
+            ? plan.itinerary.map((day, index) => `Day ${index + 1}: ${day.title || day.activity || ''}`).join('\n')
+            : '');
+      const statuses = ['New Request', 'Draft', 'Sent to Traveler', 'Approved'];
+      setTripPlanForm({
+        customerName: plan.customerName || plan.customer_name || '',
+        title: plan.title || '',
+        destination: plan.destination || plan.destinationName || '',
+        startDate: plan.startDate || plan.start_date || '',
+        endDate: plan.endDate || plan.end_date || '',
+        days: String(plan.days || 5),
+        groupSize: String(plan.groupSize || plan.travelers || 2),
+        budget: String(plan.budget ?? ''),
+        accommodation: plan.accommodation || plan.stay || '',
+        transport: plan.transport || '',
+        activities,
+        quotePrice: String(plan.quotePrice ?? ''),
+        status: statuses.includes(plan.status) ? plan.status : 'New Request'
+      });
+    }
+    setShowTripPlanModal(true);
+  };
+
+  const handleSaveTripPlan = (event) => {
+    event.preventDefault();
+    const days = Number(tripPlanForm.days);
+    const groupSize = Number(tripPlanForm.groupSize);
+    const budget = Number(tripPlanForm.budget);
+    const quotePrice = tripPlanForm.quotePrice === '' ? 0 : Number(tripPlanForm.quotePrice);
+    if (!tripPlanForm.title.trim() || !tripPlanForm.destination.trim()) {
+      setActionMsg('Add a plan title and destination before saving.');
+      return;
+    }
+    if (!Number.isInteger(days) || days < 1 || !Number.isInteger(groupSize) || groupSize < 1 ||
+        !Number.isFinite(budget) || budget < 0 || !Number.isFinite(quotePrice) || quotePrice < 0) {
+      setActionMsg('Check the trip length, group size, budget, and quote price.');
+      return;
+    }
+
+    const plan = {
+      ...(editingTripPlan || {}),
+      ...(editingTripPlan?.tplan_id ? { tplan_id: editingTripPlan.tplan_id } : {}),
+      customerName: tripPlanForm.customerName.trim(),
+      title: tripPlanForm.title.trim(),
+      destination: tripPlanForm.destination.trim(),
+      startDate: tripPlanForm.startDate,
+      endDate: tripPlanForm.endDate,
+      days,
+      nights: Math.max(0, days - 1),
+      groupSize,
+      budget,
+      accommodation: tripPlanForm.accommodation.trim(),
+      transport: tripPlanForm.transport.trim(),
+      activities: tripPlanForm.activities.trim(),
+      itinerary: tripPlanForm.activities.trim(),
+      quotePrice,
+      status: tripPlanForm.status
+    };
+    const result = dashboardService.saveAgentTripPlan(plan);
+    setTripPlans(previous => {
+      const existingId = editingTripPlan?.tplan_id || editingTripPlan?.id;
+      return existingId
+        ? previous.map(item => String(item.tplan_id || item.id) === String(existingId) ? result.plan : item)
+        : [result.plan, ...previous];
+    });
+    setShowTripPlanModal(false);
+    setActionMsg('Custom trip plan saved.');
+    setTimeout(() => setActionMsg(''), 3000);
+  };
+
+  const handleSendTripPlanQuote = async (plan) => {
+    if (!(Number(plan.quotePrice) > 0)) {
+      setActionMsg('Add a quote price before sending this plan to the traveler.');
+      setTimeout(() => setActionMsg(''), 3000);
+      return;
+    }
+    const planId = Number(plan.tplan_id || plan.id);
+    if (!Number.isInteger(planId) || planId < 1 || planId >= 1e12) {
+      setActionMsg('Only a traveler trip plan saved on the server can receive a quote.');
+      setTimeout(() => setActionMsg(''), 3000);
+      return;
+    }
+    const previousPlans = tripPlans;
+    setSendingQuoteId(planId);
+    setTripPlans(previous => previous.map(item => String(item.tplan_id || item.id) === String(planId)
+      ? { ...item, quoteStatus: 'Sent to Traveler' }
+      : item));
+    try {
+      const savedPlan = await dashboardService.sendTripPlanQuote(planId, Number(plan.quotePrice));
+      setTripPlans(previous => previous.map(item =>
+        String(item.tplan_id || item.id) === String(planId) ? { ...item, ...savedPlan } : item
+      ));
+      setActionMsg('Quote sent to the traveler.');
+    } catch (error) {
+      setTripPlans(previousPlans);
+      setActionMsg(error.response?.data?.message || error.message || 'Quote was not sent. Check the API connection and retry.');
+    } finally {
+      setSendingQuoteId(null);
+    }
     setTimeout(() => setActionMsg(''), 3000);
   };
 
@@ -391,13 +532,21 @@ const AgentDashboard = () => {
   const handleSendReply = async (inquiryId) => {
     if (!replyText.trim()) return;
     const currentReply = replyText.trim();
+    const previousInquiries = inquiries;
+    setReplyingInquiryId(inquiryId);
     setInquiries(prev => prev.map(inq => inq.id === inquiryId ? { ...inq, status: 'Replied', reply: currentReply } : inq));
-    await dashboardService.replyInquiry(inquiryId, currentReply);
-    setActionMsg('Response sent to customer inquiry.');
-    setSelectedInquiry(null);
-    setReplyText('');
+    try {
+      await dashboardService.replyInquiry(inquiryId, currentReply);
+      setActionMsg('Reply sent to the traveler.');
+      setSelectedInquiry(null);
+      setReplyText('');
+    } catch (error) {
+      setInquiries(previousInquiries);
+      setActionMsg(error.response?.data?.message || error.message || 'Reply was not saved. Check the API connection and retry.');
+    } finally {
+      setReplyingInquiryId(null);
+    }
     setTimeout(() => setActionMsg(''), 3000);
-    loadAgentData();
   };
 
   // Automated Payment Reminder
@@ -465,7 +614,7 @@ const AgentDashboard = () => {
   const earnedCommission = bookings
     .filter(b => String(b.status || '').toLowerCase() === 'confirmed')
     .reduce((sum, b) => sum + (Number(b.amount) || 0) * commissionRate / 100, 0);
-  const escrowBalance = bookings
+  const heldPaymentsBalance = bookings
     .filter(b => String(b.status || '').toLowerCase() === 'pending')
     .reduce((sum, b) => sum + (Number(b.amount) || 0) * commissionRate / 100, 0);
   const agentTransactions = useMemo(() => bookings.map(booking => ({
@@ -753,7 +902,7 @@ const AgentDashboard = () => {
                       <CreditCard size={18} className="shortcut-icon" />
                       <div>
                         <strong>Held Funds &amp; Payouts</strong>
-                        <span>{formatPrice(escrowBalance)} eligible for payout</span>
+                        <span>{formatPrice(heldPaymentsBalance)} eligible for payout</span>
                       </div>
                       <ArrowRight size={16} className="shortcut-arrow" />
                     </button>
@@ -844,7 +993,7 @@ const AgentDashboard = () => {
                       </div>
                       <div className="ops-credential-row">
                         <span className="ops-label">Held Funds Balance:</span>
-                        <strong className="ops-val" style={{ color: '#d97706', fontSize: '1.1rem' }}>{formatPrice(escrowBalance)}</strong>
+                        <strong className="ops-val" style={{ color: '#d97706', fontSize: '1.1rem' }}>{formatPrice(heldPaymentsBalance)}</strong>
                       </div>
                     </div>
 
@@ -855,7 +1004,7 @@ const AgentDashboard = () => {
                         className="btn-request-payout-banner"
                         onClick={handleRequestPayout}
                       >
-                        <DollarSign size={16} /> {payoutRequested ? 'Payout Submitted' : `Request Payout (${formatPrice(escrowBalance)})`}
+                        <DollarSign size={16} /> {payoutRequested ? 'Payout Submitted' : `Request Payout (${formatPrice(heldPaymentsBalance)})`}
                       </button>
                     </div>
 
@@ -1240,8 +1389,8 @@ const AgentDashboard = () => {
                               value={selectedInquiry === inq.id ? replyText : ''}
                               onChange={e => { setSelectedInquiry(inq.id); setReplyText(e.target.value); }}
                             />
-                            <button className="btn-send-reply" onClick={() => handleSendReply(inq.id)}>
-                              <Send size={16} /> Send Reply
+                            <button className="btn-send-reply" disabled={replyingInquiryId === inq.id} onClick={() => handleSendReply(inq.id)}>
+                              <Send size={16} /> {replyingInquiryId === inq.id ? 'Sending…' : 'Send Reply'}
                             </button>
                           </div>
                         )}
@@ -1327,16 +1476,23 @@ const AgentDashboard = () => {
                                 ? plan.itinerary.map((d, i) => <div key={i}><strong>Day {d.day || i + 1}:</strong> {d.title || d.activity || ''}</div>)
                                 : 'Custom itinerary with stays, transfers, and guided highlights.'}
                           </div>
+                          {expandedTripPlanId === String(plan.tplan_id || plan.id) && (
+                            <div style={{ marginTop: '0.75rem', display: 'grid', gap: '0.35rem' }}>
+                              <p><strong>Stay:</strong> {plan.accommodation || 'To be arranged'}</p>
+                              <p><strong>Transport:</strong> {plan.transport || 'To be arranged'}</p>
+                              <p><strong>Activities:</strong> {plan.activities || 'To be planned with the traveler'}</p>
+                            </div>
+                          )}
                         </div>
 
                         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                           <button
                             type="button"
-                            className="agent-act-btn confirm"
-                            style={{ flex: 1, justifyContent: 'center' }}
-                            onClick={() => handleProposeQuote(planId)}
+                            className="btn-cancel"
+                            onClick={() => setExpandedTripPlanId(current => current === String(plan.tplan_id || plan.id) ? null : String(plan.tplan_id || plan.id))}
+                            aria-expanded={expandedTripPlanId === String(plan.tplan_id || plan.id)}
                           >
-                            <Send size={13} /> Send Quote
+                            View
                           </button>
                           <button
                             type="button"
@@ -1345,6 +1501,23 @@ const AgentDashboard = () => {
                           >
                             <Check size={13} /> Mark Approved
                           </button>
+                          <button type="button" className="btn-edit-package" onClick={() => handleOpenTripPlanModal(plan)}>
+                            <Edit size={14} /> Edit
+                          </button>
+                          {(plan.quoteStatus || plan.quote_status) === 'Sent to Traveler' ? (
+                            <span className="btn-confirm-action" aria-live="polite">Awaiting traveler response</span>
+                          ) : ['Approved', 'Declined'].includes(plan.quoteStatus || plan.quote_status) ? (
+                            <span className="btn-confirm-action">{plan.quoteStatus || plan.quote_status}</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn-confirm-action"
+                              disabled={!(Number(plan.quotePrice) > 0) || sendingQuoteId === Number(plan.tplan_id || plan.id)}
+                              onClick={() => handleSendTripPlanQuote(plan)}
+                            >
+                              <Send size={14} /> {sendingQuoteId === Number(plan.tplan_id || plan.id) ? 'Sending…' : 'Send Quote'}
+                            </button>
+                          )}
                         </div>
                       </div>
                       );
@@ -1389,7 +1562,7 @@ const AgentDashboard = () => {
                   </div>
                   <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
                     <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Held Funds Balance</span>
-                    <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#d97706', marginTop: '4px' }}>{formatPrice(escrowBalance)}</div>
+                    <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#d97706', marginTop: '4px' }}>{formatPrice(heldPaymentsBalance)}</div>
                     <span style={{ fontSize: '0.75rem', color: '#d97706', fontWeight: 600 }}>Protected until trip confirmation</span>
                   </div>
                 </div>
@@ -1777,6 +1950,7 @@ const AgentDashboard = () => {
                     placeholder="e.g. 1200"
                     required
                     min="1"
+                    step="1"
                   />
                   {pkgPriceError && <span className="agent-form-error" role="alert">{pkgPriceError}</span>}
                 </div>
@@ -1933,6 +2107,174 @@ const AgentDashboard = () => {
                 </div>
               </form>
             </div>
+          </div>
+        </div>,
+        document.body
+      )}
+      {showTripPlanModal && createPortal(
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="agent-trip-plan-title"
+          onClick={() => setShowTripPlanModal(false)}
+        >
+          <div className="agent-modal-card" onClick={event => event.stopPropagation()}>
+            <h3 id="agent-trip-plan-title">{editingTripPlan ? 'Edit Custom Trip Plan' : 'Create Custom Trip Plan'}</h3>
+            <form onSubmit={handleSaveTripPlan}>
+              <div className="form-group">
+                <label htmlFor="trip-plan-customer">Traveler name</label>
+                <input
+                  id="trip-plan-customer"
+                  type="text"
+                  value={tripPlanForm.customerName}
+                  onChange={event => setTripPlanForm({ ...tripPlanForm, customerName: event.target.value })}
+                  placeholder="Traveler name"
+                />
+              </div>
+              <div className="form-row-2">
+                <div className="form-group">
+                  <label htmlFor="trip-plan-title">Plan title</label>
+                  <input
+                    id="trip-plan-title"
+                    type="text"
+                    value={tripPlanForm.title}
+                    onChange={event => setTripPlanForm({ ...tripPlanForm, title: event.target.value })}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="trip-plan-destination">Destination</label>
+                  <input
+                    id="trip-plan-destination"
+                    type="text"
+                    value={tripPlanForm.destination}
+                    onChange={event => setTripPlanForm({ ...tripPlanForm, destination: event.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="form-row-2">
+                <div className="form-group">
+                  <label htmlFor="trip-plan-start-date">Start date</label>
+                  <input
+                    id="trip-plan-start-date"
+                    type="date"
+                    value={tripPlanForm.startDate}
+                    onChange={event => setTripPlanForm({ ...tripPlanForm, startDate: event.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="trip-plan-end-date">End date</label>
+                  <input
+                    id="trip-plan-end-date"
+                    type="date"
+                    value={tripPlanForm.endDate}
+                    onChange={event => setTripPlanForm({ ...tripPlanForm, endDate: event.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="form-row-3">
+                <div className="form-group">
+                  <label htmlFor="trip-plan-days">Days</label>
+                  <input
+                    id="trip-plan-days"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={tripPlanForm.days}
+                    onChange={event => setTripPlanForm({ ...tripPlanForm, days: event.target.value })}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="trip-plan-group">Travelers</label>
+                  <input
+                    id="trip-plan-group"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={tripPlanForm.groupSize}
+                    onChange={event => setTripPlanForm({ ...tripPlanForm, groupSize: event.target.value })}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="trip-plan-budget">Budget ($)</label>
+                  <input
+                    id="trip-plan-budget"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={tripPlanForm.budget}
+                    onChange={event => setTripPlanForm({ ...tripPlanForm, budget: event.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="form-group">
+                <label htmlFor="trip-plan-stay">Accommodation</label>
+                <input
+                  id="trip-plan-stay"
+                  type="text"
+                  value={tripPlanForm.accommodation}
+                  onChange={event => setTripPlanForm({ ...tripPlanForm, accommodation: event.target.value })}
+                  placeholder="Hotel, room type, and stay details"
+                />
+              </div>
+              <div className="form-group">
+                <label htmlFor="trip-plan-transport">Transport</label>
+                <input
+                  id="trip-plan-transport"
+                  type="text"
+                  value={tripPlanForm.transport}
+                  onChange={event => setTripPlanForm({ ...tripPlanForm, transport: event.target.value })}
+                  placeholder="Transfers, rail passes, or car hire"
+                />
+              </div>
+              <div className="form-group">
+                <label htmlFor="trip-plan-activities">Activities and day-by-day highlights</label>
+                <textarea
+                  id="trip-plan-activities"
+                  rows="4"
+                  value={tripPlanForm.activities}
+                  onChange={event => setTripPlanForm({ ...tripPlanForm, activities: event.target.value })}
+                  placeholder="Add one activity or itinerary highlight per line"
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '0.75rem 0.95rem', border: '1px solid #d1d5db', borderRadius: '10px', font: 'inherit', resize: 'vertical' }}
+                />
+              </div>
+              <div className="form-row-2">
+                <div className="form-group">
+                  <label htmlFor="trip-plan-quote">Traveler quote ($)</label>
+                  <input
+                    id="trip-plan-quote"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={tripPlanForm.quotePrice}
+                    onChange={event => setTripPlanForm({ ...tripPlanForm, quotePrice: event.target.value })}
+                    placeholder="Set before sending a quote"
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="trip-plan-status">Plan stage</label>
+                  <select
+                    id="trip-plan-status"
+                    value={tripPlanForm.status}
+                    onChange={event => setTripPlanForm({ ...tripPlanForm, status: event.target.value })}
+                  >
+                    <option>New Request</option>
+                    <option>Draft</option>
+                    <option>Sent to Traveler</option>
+                    <option>Approved</option>
+                  </select>
+                </div>
+              </div>
+              <div className="modal-actions">
+                <button type="button" className="btn-cancel" onClick={() => setShowTripPlanModal(false)}>Cancel</button>
+                <button type="submit" className="btn-save">Save Plan</button>
+              </div>
+            </form>
           </div>
         </div>,
         document.body

@@ -21,6 +21,7 @@ import Legal from '../pages/customer/Legal';
 import NotFound from '../pages/NotFound';
 import Login from '../pages/auth/Login';
 import Register from '../pages/auth/Register';
+import PartnerApplication from '../pages/auth/PartnerApplication';
 import ItineraryPlanner from '../pages/customer/ItineraryPlanner';
 import Transit from '../pages/customer/Transit';
 
@@ -122,6 +123,7 @@ export default function AppRoutes() {
           <Routes location={location}>
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/partner-application" element={<PartnerApplication />} />
 
             {/* Canonical protected role dashboards; legacy aliases redirect cleanly to avoid auth drift */}
             <Route

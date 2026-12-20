@@ -922,6 +922,9 @@ const loadDashboardState = async ({
       id: p.plan_id || p.tplan_id || p.id,
       startDate: p.startDate || p.start_date,
       endDate: p.endDate || p.end_date,
+      quotePrice: Number(p.quotePrice ?? p.quote_price) || 0,
+      quoteStatus: p.quoteStatus || p.quote_status || 'Draft',
+      quoteMessage: p.quoteMessage || p.quote_message || '',
       destination: p.destination || p.itinerary?.destinationName || '',
       itinerary_data: p.itinerary_data || p.itinerary
     }));
@@ -1194,6 +1197,14 @@ const CustomerDashboard = () => {
       }
     ];
   });
+
+  const [agentInquiries, setAgentInquiries] = useState([]);
+  const [availableAgents, setAvailableAgents] = useState([]);
+  const [agentInquiryForm, setAgentInquiryForm] = useState({ agentId: '', subject: '', message: '' });
+  const [agentInquiryLoading, setAgentInquiryLoading] = useState(false);
+  const [agentInquiryMessage, setAgentInquiryMessage] = useState('');
+  const [agentInquiryError, setAgentInquiryError] = useState('');
+  const [quoteUpdatingPlanId, setQuoteUpdatingPlanId] = useState(null);
 
   const [showAddPlanModal, setShowAddPlanModal] = useState(false);
   const [planForm, setPlanForm] = useState(() => ({
@@ -1636,6 +1647,44 @@ const CustomerDashboard = () => {
     setTimeout(() => setBookingMsg(''), 4000);
   };
 
+  const handleCreateAgentInquiry = async (event) => {
+    event.preventDefault();
+    setAgentInquiryLoading(true);
+    setAgentInquiryError('');
+    setAgentInquiryMessage('');
+    try {
+      const response = await api.post('/customer/inquiries', agentInquiryForm);
+      setAgentInquiries(previous => [response.data.inquiry, ...previous]);
+      setAgentInquiryForm(previous => ({ ...previous, subject: '', message: '' }));
+      setAgentInquiryMessage('Inquiry delivered to the selected travel agent.');
+    } catch (error) {
+      setAgentInquiryError(error.response?.data?.message || 'Inquiry was not sent. Check your API connection and retry.');
+    } finally {
+      setAgentInquiryLoading(false);
+    }
+  };
+
+  const handleQuoteResponse = async (plan, status) => {
+    const planId = plan.plan_id || plan.tplan_id || plan.id;
+    const previousPlans = savedTripPlans;
+    setQuoteUpdatingPlanId(planId);
+    setSavedTripPlans(previous => previous.map(item =>
+      String(item.plan_id || item.tplan_id || item.id) === String(planId)
+        ? { ...item, quoteStatus: status }
+        : item
+    ));
+    try {
+      await api.put(`/trip-plans/${planId}/quote-status`, { status });
+      setBookingMsg(`Quote ${status.toLowerCase()}.`);
+    } catch (error) {
+      setSavedTripPlans(previousPlans);
+      setBookingMsg(error.response?.data?.message || 'Your response was not saved. Check the API connection and retry.');
+    } finally {
+      setQuoteUpdatingPlanId(null);
+    }
+    setTimeout(() => setBookingMsg(''), 3500);
+  };
+
   const handleDeleteTripPlan = async (planId) => {
     if (planId == null) return;
     if (isServerAuthenticated()) {
@@ -1741,6 +1790,21 @@ const CustomerDashboard = () => {
       setProfileData
     });
   }, [user, navigate, formatPrice, isDemoUser]);
+
+  useEffect(() => {
+    if (!user || !isServerAuthenticated()) return undefined;
+    let active = true;
+    Promise.all([api.get('/customer/inquiries'), api.get('/agents')])
+      .then(([inquiryResponse, agentResponse]) => {
+        if (!active) return;
+        setAgentInquiries(Array.isArray(inquiryResponse.data?.inquiries) ? inquiryResponse.data.inquiries : []);
+        setAvailableAgents(Array.isArray(agentResponse.data?.agents) ? agentResponse.data.agents : []);
+      })
+      .catch(error => {
+        if (active) setAgentInquiryError(error.response?.data?.message || 'Agent inbox is unavailable. Check your API connection.');
+      });
+    return () => { active = false; };
+  }, [user]);
 
   const liveUser = dbUser || user;
   const unreadNotifCount = notifications.filter(n => !n.is_read).length;
@@ -1979,6 +2043,11 @@ const CustomerDashboard = () => {
             rating: reviewForm.rating,
             comment: reviewForm.comment.trim()
           });
+          if (!data.success) {
+            setReviewStatusMsg(data.message || 'Unable to confirm the review update. Please try again.');
+            setIsSubmittingReview(false);
+            return;
+          }
           if (data.success) {
             const updated = reviews.map(r => (r.review_id ?? r.id) === targetRevId ? {
               ...r,
@@ -2009,6 +2078,11 @@ const CustomerDashboard = () => {
             rating: reviewForm.rating,
             comment: reviewForm.comment.trim()
           });
+          if (!data.success) {
+            setReviewStatusMsg(data.message || 'Unable to confirm the review submission. Please try again.');
+            setIsSubmittingReview(false);
+            return;
+          }
           if (data.success) {
             const newRev = {
               review_id: data.reviewId || nextClientId(),
@@ -2033,8 +2107,8 @@ const CustomerDashboard = () => {
         }
       }
     } catch (err) {
-      if (isServerAuthenticated() && err.response?.status && err.response.status < 500) {
-        setReviewStatusMsg(err.response.data?.message || 'Unable to save review.');
+      if (isServerAuthenticated()) {
+        setReviewStatusMsg(err.response?.data?.message || 'Unable to save your review. Please try again when the service is available.');
         setIsSubmittingReview(false);
         return;
       }
@@ -2053,7 +2127,7 @@ const CustomerDashboard = () => {
       setReviews(updated);
       try { localStorage.setItem(reviewsKey, JSON.stringify(updated)); } catch { /* ignore */ }
       setEditingReview(null);
-      setReviewStatusMsg('✓ Review updated successfully!');
+      setReviewStatusMsg('Review updated on this device only; it will not update Admin Reviews unless the server is available.');
     } else {
       const chosenPkg = chosenBooked
         || allPackages.find(p => String(p.package_id || p.id) === String(reviewForm.packageId))
@@ -5055,6 +5129,60 @@ const CustomerDashboard = () => {
                 </div>
               </div>
 
+              {isServerAuthenticated() && (
+                <section style={{ marginBottom: '1.5rem', padding: '1.25rem', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '14px' }}>
+                  <h3 style={{ margin: '0 0 0.75rem', color: '#0f172a' }}>Ask a Travel Agent</h3>
+                  <form onSubmit={handleCreateAgentInquiry} style={{ display: 'grid', gap: '0.65rem', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
+                    <select
+                      aria-label="Travel agent"
+                      value={agentInquiryForm.agentId}
+                      onChange={event => setAgentInquiryForm(previous => ({ ...previous, agentId: event.target.value }))}
+                      required
+                      disabled={availableAgents.length === 0 || agentInquiryLoading}
+                    >
+                      <option value="">Select a travel agent</option>
+                      {availableAgents.map(agent => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+                    </select>
+                    <input
+                      aria-label="Inquiry subject"
+                      value={agentInquiryForm.subject}
+                      onChange={event => setAgentInquiryForm(previous => ({ ...previous, subject: event.target.value }))}
+                      placeholder="Subject"
+                      minLength={3}
+                      maxLength={200}
+                      required
+                      disabled={agentInquiryLoading}
+                    />
+                    <input
+                      aria-label="Inquiry message"
+                      value={agentInquiryForm.message}
+                      onChange={event => setAgentInquiryForm(previous => ({ ...previous, message: event.target.value }))}
+                      placeholder="How can the agent help?"
+                      minLength={5}
+                      maxLength={4000}
+                      required
+                      disabled={agentInquiryLoading}
+                    />
+                    <button className="ts-btn-primary" type="submit" disabled={agentInquiryLoading || availableAgents.length === 0}>
+                      {agentInquiryLoading ? 'Sending…' : 'Send inquiry'}
+                    </button>
+                  </form>
+                  {agentInquiryError && <p role="alert" style={{ color: '#b91c1c' }}>{agentInquiryError}</p>}
+                  {agentInquiryMessage && <p role="status" style={{ color: '#047857' }}>{agentInquiryMessage}</p>}
+                  {agentInquiries.length > 0 && (
+                    <div style={{ display: 'grid', gap: '0.6rem', marginTop: '1rem' }}>
+                      {agentInquiries.map(inquiry => (
+                        <article key={inquiry.id} style={{ padding: '0.8rem', background: '#f8fafc', borderRadius: '10px' }}>
+                          <strong>{inquiry.subject}</strong> · {inquiry.status} · Agent: {inquiry.agentName}
+                          <p style={{ margin: '0.35rem 0' }}>{inquiry.message}</p>
+                          {inquiry.reply && <p style={{ margin: 0, color: '#047857' }}><strong>Agent reply:</strong> {inquiry.reply}</p>}
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
               {savedTripPlans.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '3.5rem 1.5rem', background: '#fff', borderRadius: '16px', border: '1px dashed #cbd5e1' }}>
                   <Compass size={48} color="#94a3b8" style={{ marginBottom: '1rem' }} />
@@ -5103,6 +5231,23 @@ const CustomerDashboard = () => {
                             <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 600 }}>Budget Estimate</span>
                             <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#a3704c' }}>{formatPrice(budget)}</span>
                           </div>
+                          {Number(plan.quotePrice) > 0 && (
+                            <div style={{ marginBottom: '1rem', padding: '0.85rem', border: '1px solid #bbf7d0', background: '#f0fdf4', borderRadius: '10px' }}>
+                              <strong>Agent quote: {formatPrice(plan.quotePrice)}</strong>
+                              <p style={{ margin: '0.35rem 0', color: '#475569' }}>{plan.quoteMessage || 'Your travel agent sent a custom quote.'}</p>
+                              <span>Quote status: {plan.quoteStatus}</span>
+                              {plan.quoteStatus === 'Sent to Traveler' && (
+                                <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.65rem' }}>
+                                  <button type="button" className="ts-btn-primary" disabled={quoteUpdatingPlanId === planId} onClick={() => handleQuoteResponse(plan, 'Approved')}>
+                                    {quoteUpdatingPlanId === planId ? 'Saving…' : 'Approve quote'}
+                                  </button>
+                                  <button type="button" className="ts-btn-outline" disabled={quoteUpdatingPlanId === planId} onClick={() => handleQuoteResponse(plan, 'Declined')}>
+                                    Decline
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
 
                         <div style={{ display: 'flex', gap: '0.5rem' }}>

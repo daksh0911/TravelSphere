@@ -100,6 +100,9 @@ python manage.py runserver  # Starts Django API on http://localhost:8000
 node server/server.js       # Starts Express API on http://localhost:5000
 ```
 
+### Vercel API database connection
+The Vercel API needs a reachable MySQL database. Set `MYSQL_URL` (or `DATABASE_URL`) in the Vercel project's Environment Variables for the Production environment; do not use `localhost` for a Vercel deployment or commit database credentials. Verify the deployment at `/api/health` and confirm its `database` value is `connected`. If it reports `offline`, real account login and persistent API operations are unavailable.
+
 ### 4. Database Setup (MySQL WampServer)
 1. Open WampServer and start MySQL service.
 2. Open phpMyAdmin or MySQL CLI (`mysql -u root -p`).

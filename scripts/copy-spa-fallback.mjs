@@ -1,7 +1,11 @@
-import { copyFileSync, existsSync, mkdirSync, cpSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-if (!existsSync('index.html')) {
-  throw new Error('Production root index.html was not created by Vite.');
+const distEntry = resolve('dist', 'index.html');
+const distFallback = resolve('dist', '404.html');
+
+if (!existsSync(distEntry)) {
+  throw new Error('Production dist/index.html was not created by Vite.');
 }
 
 // Keep root-level public references root-absolute so nested clean URLs (e.g. /destinations/kyoto)
@@ -13,19 +17,12 @@ const rootPublicFiles = [
   'manifest.json',
   'hero-lago-di-braies.jpg',
 ];
-let entryHtml = readFileSync('index.html', 'utf8');
+let entryHtml = readFileSync(distEntry, 'utf8');
 for (const file of rootPublicFiles) {
   entryHtml = entryHtml.replaceAll(`"./${file}"`, `"/${file}"`);
 }
-writeFileSync('index.html', entryHtml);
+writeFileSync(distEntry, entryHtml);
 
-copyFileSync('index.html', '404.html');
-console.log('Created 404.html for static hosting SPA fallback.');
-
-// Ensure dist/ exists and contains complete copy for Vercel
-if (!existsSync('dist')) mkdirSync('dist', { recursive: true });
-if (existsSync('index.html')) copyFileSync('index.html', 'dist/index.html');
-if (existsSync('404.html')) copyFileSync('404.html', 'dist/404.html');
-if (existsSync('assets')) cpSync('assets', 'dist/assets', { recursive: true });
-if (existsSync('public')) cpSync('public', 'dist', { recursive: true });
-console.log('Synchronized dist/ directory for Vercel production hosting.');
+copyFileSync(distEntry, distFallback);
+console.log('Created dist/404.html for static hosting SPA fallback.');
+console.log('Verified dist/ directory for Vercel production hosting.');

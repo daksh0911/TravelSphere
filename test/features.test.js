@@ -10,6 +10,7 @@ import {
   normalizeApiVehicle
 } from '../src/data/vehicleCatalog.js';
 import { convertUsdAmount, formatCurrencyPrice } from '../src/utils/currencyFormat.js';
+import dashboardService from '../src/services/dashboardDataService.js';
 
 describe('AI Dynamic Itinerary Generator (Gemini 2026 Engine)', () => {
   test('generates valid customized itinerary for Kyoto with budget tier', () => {
@@ -164,6 +165,81 @@ describe('Hotel Manager Dashboard & Hospitality Operations', () => {
 
     const pendingCount = mockReservations.filter(r => r.status === 'Pending').length;
     assert.equal(pendingCount, 1);
+  });
+
+  describe('Provider Dashboard Seed Data', () => {
+    const createMemoryStorage = (entries = []) => {
+      const values = new Map(entries);
+      return {
+        get length() {
+          return values.size;
+        },
+        getItem(key) {
+          return values.has(key) ? values.get(key) : null;
+        },
+        setItem(key, value) {
+          values.set(String(key), String(value));
+        },
+        key(index) {
+          return [...values.keys()][index] || null;
+        }
+      };
+    };
+
+    test('keeps demo bookings and tour requests in the future', () => {
+      const previousStorage = globalThis.localStorage;
+      globalThis.localStorage = createMemoryStorage();
+      try {
+        const today = new Date();
+        const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+        const agentDates = dashboardService.getAgentDataSync().bookings.flatMap(booking => booking.schedule.split(' to '));
+        const hotelDates = dashboardService.getHotelDataSync().reservations.map(reservation => reservation.checkIn);
+        const transportDates = dashboardService.getTransportDataSync().bookings.map(booking => booking.travelDate);
+        const guideDates = dashboardService.getGuideDataSync().requests.map(request => request.requestDate);
+
+        for (const date of [...agentDates, ...hotelDates, ...transportDates, ...guideDates]) {
+          assert.ok(date >= todayIso, `expected ${date} to be today or later`);
+        }
+      } finally {
+        if (previousStorage === undefined) delete globalThis.localStorage;
+        else globalThis.localStorage = previousStorage;
+      }
+    });
+
+    test('loads and saves transport company profiles using the shared profile key', async () => {
+      const previousStorage = globalThis.localStorage;
+      const storage = createMemoryStorage([
+        ['ts_transport_company', JSON.stringify({
+          companyName: 'Legacy Carrier',
+          licenseNumber: 'OLD-LIC-1',
+          fleetSize: '5 Vehicles',
+          vehicleTypes: 'Car, Bus',
+          regions: 'Japan',
+          contactEmail: 'ops@example.com',
+          contactPhone: '+81 1234',
+          address: 'Kyoto'
+        })]
+      ]);
+      globalThis.localStorage = storage;
+      try {
+        const profile = dashboardService.getTransportCompanySync();
+        assert.equal(profile.companyName, 'Legacy Carrier');
+        assert.equal(profile.fleetSize, 5);
+        assert.equal(profile.operatingRegions, 'Japan');
+        assert.equal(profile.registeredAddress, 'Kyoto');
+
+        const updatedProfile = { ...profile, companyName: 'Updated Carrier' };
+        await dashboardService.saveTransportCompany(updatedProfile);
+        assert.equal(
+          JSON.parse(storage.getItem('ts_transport_company_profile')).companyName,
+          'Updated Carrier'
+        );
+        assert.equal(dashboardService.getTransportCompanySync().companyName, 'Updated Carrier');
+      } finally {
+        if (previousStorage === undefined) delete globalThis.localStorage;
+        else globalThis.localStorage = previousStorage;
+      }
+    });
   });
 
   test('validates hotel manager profile credentials structure', () => {

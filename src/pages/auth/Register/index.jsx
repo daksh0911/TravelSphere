@@ -226,7 +226,8 @@ export default function RegisterPage() {
               </div>
               <div className="traveler-staff-notice">
                 <span>Staff or partner?</span>
-                <Link to="/login">Sign in with your dashboard credentials &rarr;</Link>
+                <Link to="/partner-application">Apply to become a partner</Link>
+                <Link to="/login">Already have staff credentials? Sign in &rarr;</Link>
               </div>
             </div>
 

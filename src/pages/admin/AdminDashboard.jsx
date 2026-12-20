@@ -92,7 +92,7 @@ const AdminDashboard = () => {
   const [showPkgModal, setShowPkgModal] = useState(false);
   const [editingPkg, setEditingPkg] = useState(null);
   const [pkgFormData, setPkgFormData] = useState({
-    title: '', category: 'Culture & Heritage', location: '', days: 5, nights: 4, price: 1200, promo: '', imageUrl: '/package-images/5-kyoto.webp', description: '', is_active: true
+    title: '', category: 'Culture & Heritage', location: '', days: 5, nights: 4, price: '1200', promo: '', imageUrl: '/package-images/5-kyoto.webp', description: '', is_active: true
   });
 
   // Admin Profile & Notifications state
@@ -165,26 +165,56 @@ const AdminDashboard = () => {
     setTimeout(() => setActionMsg(''), 3000);
   };
 
-  const handleApproveProvider = async (userId, role = 'agent') => {
-    setBusyUserIds(prev => ({ ...prev, [userId]: true }));
+  const handleApproveProvider = async (providerOrId, role = 'agent') => {
+    const isObj = providerOrId && typeof providerOrId === 'object';
+    const targetId = isObj ? (providerOrId.applicationId || providerOrId.id) : providerOrId;
+    setBusyUserIds(prev => ({ ...prev, [targetId]: true }));
+    if (isObj && providerOrId.is_partner_application) {
+      try {
+        await dashboardService.approveProvider(providerOrId, role);
+        setData(previous => ({ ...previous, applications: (previous.applications || []).filter(item => item.applicationId !== providerOrId.applicationId) }));
+        setActionMsg('Application approved for onboarding follow-up; no account access was granted.');
+      } catch (error) {
+        setActionMsg(error.response?.data?.message || 'Could not update this application. Please retry when the API is available.');
+      } finally {
+        setBusyUserIds(prev => ({ ...prev, [targetId]: false }));
+      }
+      setTimeout(() => setActionMsg(''), 3000);
+      return;
+    }
     setData(prev => ({
       ...prev,
-      users: (prev.users || []).map(u => String(u.id) === String(userId) ? { ...u, status: 'ACTIVE', is_active: true } : u)
+      users: (prev.users || []).map(u => String(u.id) === String(targetId) ? { ...u, status: 'ACTIVE', is_active: true } : u)
     }));
-    await dashboardService.approveProvider(userId, role);
-    setBusyUserIds(prev => ({ ...prev, [userId]: false }));
+    await dashboardService.approveProvider(targetId, role);
+    setBusyUserIds(prev => ({ ...prev, [targetId]: false }));
     setActionMsg('Service Provider account approved successfully!');
     setTimeout(() => setActionMsg(''), 3000);
   };
 
-  const handleRejectProvider = async (userId, role = 'agent') => {
-    setBusyUserIds(prev => ({ ...prev, [userId]: true }));
+  const handleRejectProvider = async (providerOrId, role = 'agent') => {
+    const isObj = providerOrId && typeof providerOrId === 'object';
+    const targetId = isObj ? (providerOrId.applicationId || providerOrId.id) : providerOrId;
+    setBusyUserIds(prev => ({ ...prev, [targetId]: true }));
+    if (isObj && providerOrId.is_partner_application) {
+      try {
+        await dashboardService.rejectProvider(providerOrId, role);
+        setData(previous => ({ ...previous, applications: (previous.applications || []).filter(item => item.applicationId !== providerOrId.applicationId) }));
+        setActionMsg('Partner application rejected.');
+      } catch (error) {
+        setActionMsg(error.response?.data?.message || 'Could not update this application. Please retry when the API is available.');
+      } finally {
+        setBusyUserIds(prev => ({ ...prev, [targetId]: false }));
+      }
+      setTimeout(() => setActionMsg(''), 3000);
+      return;
+    }
     setData(prev => ({
       ...prev,
-      users: (prev.users || []).map(u => String(u.id) === String(userId) ? { ...u, status: 'REJECTED', is_active: false } : u)
+      users: (prev.users || []).map(u => String(u.id) === String(targetId) ? { ...u, status: 'REJECTED', is_active: false } : u)
     }));
-    await dashboardService.rejectProvider(userId, role);
-    setBusyUserIds(prev => ({ ...prev, [userId]: false }));
+    await dashboardService.rejectProvider(targetId, role);
+    setBusyUserIds(prev => ({ ...prev, [targetId]: false }));
     setActionMsg('Service Provider account rejected and access blocked.');
     setTimeout(() => setActionMsg(''), 3000);
   };
@@ -281,14 +311,19 @@ const AdminDashboard = () => {
   const handleOpenNewPkgModal = () => {
     setEditingPkg(null);
     setPkgFormData({
-      title: '', category: 'Culture & Heritage', location: '', days: 5, nights: 4, price: 1200, promo: '', imageUrl: '/package-images/5-kyoto.webp', description: '', is_active: true
+      title: '', category: 'Culture & Heritage', location: '', days: 5, nights: 4, price: '1200', promo: '', imageUrl: '/package-images/5-kyoto.webp', description: '', is_active: true
     });
     setShowPkgModal(true);
   };
 
   const handleSavePackage = async (e) => {
     e.preventDefault();
-    await dashboardService.saveAgentPackage(editingPkg ? { ...pkgFormData, id: editingPkg.id } : pkgFormData);
+    const price = Number(pkgFormData.price);
+    if (!Number.isFinite(price) || price < 1) {
+      setActionMsg('Enter a package price of at least $1.');
+      return;
+    }
+    await dashboardService.saveAgentPackage(editingPkg ? { ...pkgFormData, id: editingPkg.id, price } : { ...pkgFormData, price });
     setActionMsg(editingPkg ? 'Tour Package updated!' : 'New Tour Package created!');
     setShowPkgModal(false);
     setTimeout(() => setActionMsg(''), 3000);
@@ -504,7 +539,10 @@ const AdminDashboard = () => {
     return matchesRole && matchesQuery;
   });
 
-  const pendingProviders = data.users.filter(u => u.status === 'PENDING');
+  const pendingProviders = [
+    ...data.users.filter(u => u.status === 'PENDING'),
+    ...(data.applications || []).filter(application => application.status === 'PENDING')
+  ];
 
   const currentDate = new Date();
   const activeDestinationCountries = new Set((data.destinations || []).map(destination => destination.country).filter(Boolean)).size;
@@ -757,10 +795,10 @@ const AdminDashboard = () => {
                             </div>
                             <button
                               className="approve-action-btn"
-                              disabled={Boolean(busyUserIds[p.id])}
-                              onClick={() => handleApproveProvider(p.id, p.role)}
+                              disabled={Boolean(busyUserIds[p.applicationId || p.id])}
+                              onClick={() => handleApproveProvider(p, p.role)}
                             >
-                              <Check size={16} /> {busyUserIds[p.id] ? 'Approving...' : 'Approve Account'}
+                              <Check size={16} /> {busyUserIds[p.applicationId || p.id] ? 'Approving...' : p.is_partner_application ? 'Approve Application' : 'Approve Account'}
                             </button>
                           </div>
                         ))}
@@ -897,22 +935,24 @@ const AdminDashboard = () => {
                         <p className="approval-meta">Applicant Name: <strong>{p.name}</strong></p>
                         <p className="approval-meta">Email: {p.email}</p>
                         <p className="approval-meta">Phone: {p.phone}</p>
+                        {p.license_number && <p className="approval-meta">License: {p.license_number}</p>}
+                        {p.message && <p className="approval-meta">Details: {p.message}</p>}
                         <p className="approval-meta">Registration Date: {formatDisplayDate(p.created_at)}</p>
 
                         <div className="approval-actions">
                           <button
                             className="btn-approve"
-                            disabled={Boolean(busyUserIds[p.id])}
-                            onClick={() => handleApproveProvider(p.id, p.role)}
+                            disabled={Boolean(busyUserIds[p.applicationId || p.id])}
+                            onClick={() => handleApproveProvider(p, p.role)}
                           >
-                            <Check size={18} /> {busyUserIds[p.id] ? 'Approving...' : 'Approve Account'}
+                            <Check size={18} /> {busyUserIds[p.applicationId || p.id] ? 'Approving...' : p.is_partner_application ? 'Approve Application' : 'Approve Account'}
                           </button>
                           <button
                             className="btn-reject"
-                            disabled={Boolean(busyUserIds[p.id])}
-                            onClick={() => handleRejectProvider(p.id, p.role)}
+                            disabled={Boolean(busyUserIds[p.applicationId || p.id])}
+                            onClick={() => handleRejectProvider(p, p.role)}
                           >
-                            <X size={18} /> {busyUserIds[p.id] ? 'Updating...' : 'Reject'}
+                            <X size={18} /> {busyUserIds[p.applicationId || p.id] ? 'Updating...' : 'Reject'}
                           </button>
                         </div>
                       </div>
@@ -1866,8 +1906,9 @@ const AdminDashboard = () => {
                   <input 
                     type="number" 
                     value={pkgFormData.price} 
-                    onChange={e => setPkgFormData({ ...pkgFormData, price: parseFloat(e.target.value) || 1 })}
+                    onChange={e => setPkgFormData({ ...pkgFormData, price: e.target.value })}
                     min="1"
+                    step="1"
                     required
                   />
                 </div>
@@ -2069,6 +2110,9 @@ const AdminDashboard = () => {
                   When checked, travelers can see this answer on the Support &amp; FAQs page. Uncheck to keep it as a hidden draft.
                 </span>
               </div>
+              <small style={{ display: 'block', margin: '-0.75rem 0 1rem 1.75rem', color: '#64748b', fontSize: '0.8rem' }}>
+                Turn this off to keep the answer in the admin list without showing it on the public FAQ page.
+              </small>
 
               <div className="modal-actions">
                 <button type="button" className="btn-cancel" onClick={() => { setShowFaqModal(false); setEditingFaq(null); }}>Cancel</button>

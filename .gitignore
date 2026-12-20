@@ -52,6 +52,10 @@ dist-ssr
 qa-screenshots/
 .auth/
 
+# Local QA artifacts
+qa-screenshots/
+.auth/
+
 # Local databases
 scratch/
 *.db

@@ -1,6 +1,5 @@
-import { Suspense, useMemo, useState, useEffect } from 'react';
+import { Suspense, useMemo, useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useSearchParams } from 'react-router-dom';
 import { ArrowRight, BedDouble, Check, Globe, Heart, LayoutGrid, MapPin, Search, ShieldCheck, Star, X } from 'lucide-react';
 import './Hotels.css';
 import '../../../styles/showcase-skin.css';
@@ -11,7 +10,26 @@ import usePageTitle from '../../../hooks/usePageTitle';
 import { useCurrency } from '../../../context/useCurrency';
 import api from '../../../services/api';
 import CheckoutModal from '../../../components/common/CheckoutModal/CheckoutModal';
-import { HOTELS } from '../../../data/hotelsCatalog';
+
+const HOTELS = [
+  { id: 1, name: 'Aman Kyoto', city: 'Kyoto, Japan', type: '5-star hotel', rating: 4.8, reviews: 68, price: 2800, priceLabel: '$2,800-$5,700', image: '/hotel-images/aman-kyoto.webp', amenities: ['Forest setting', 'Japanese design', 'Garden views'], badge: 'Property reference', rateStatus: 'Indicative range; confirm dates', source: 'https://www.trip.com/hotels/detail?hotelid=58048525' },
+  { id: 2, name: 'Canaves Oia Suites - Small Luxury Hotels of the World', city: 'Oia, Santorini, Greece', type: '5-star hotel', rating: 4.8, reviews: 40, price: 750, priceLabel: '$750-$2,200', image: '/hotel-images/canaves-oia.webp', amenities: ['Caldera setting', 'Cycladic architecture', 'Aegean views'], badge: 'Property reference', rateStatus: 'Indicative range; confirm dates', source: 'https://www.trip.com/hotels/detail?hotelid=2562953' },
+  { id: 10, name: 'Al Maha, a Luxury Collection Desert Resort & Spa', city: 'Dubai Desert Conservation Reserve, Dubai, United Arab Emirates', type: 'Luxury desert resort and spa', rating: 4.9, reviews: 185, price: 1200, priceLabel: '$1,200-$3,500', image: '/hotel-images/al-maha.webp', amenities: ['Desert reserve setting', 'Al Maha Spa', 'Desert excursions'], badge: 'Property reference', rateStatus: 'Indicative range; confirm dates', source: 'https://www.marriott.com/en-us/hotels/dxbam-al-maha-a-luxury-collection-desert-resort-and-spa-dubai/overview/' },
+  { id: 3, name: 'Jumeirah Emirates Towers Dubai', city: 'Dubai, United Arab Emirates', type: '5-star hotel', rating: 4.6, reviews: 167, price: 160, priceLabel: '$160-$400', image: '/hotel-images/jumeirah-emirates-towers.webp', amenities: ['City-centre location', 'Skyline setting', 'Hotel dining'], badge: 'Property reference', rateStatus: 'Indicative range; confirm dates', source: 'https://www.trip.com/hotels/detail?hotelid=2197742' },
+  { id: 4, name: 'Victoria Jungfrau Grand Hotel and Spa Interlaken', city: 'Interlaken, Switzerland', type: '5-star hotel', rating: 4.4, reviews: 108, price: 1470, priceLabel: '$1,470-$3,500', image: '/hotel-images/victoria-jungfrau.webp', amenities: ['5,500 m² spa', 'Alpine setting', 'Dining venues'], badge: 'Property reference', rateStatus: 'Indicative range; confirm dates', source: 'https://www.trip.com/hotels/detail?hotelid=2194517' },
+  { id: 5, name: 'Capella Ubud, Bali', city: 'Keliki Village, near Ubud, Bali, Indonesia', type: '5-star tented camp', rating: 4.7, reviews: 47, price: 1000, priceLabel: '$1,000-$2,500', image: '/hotel-images/capella-ubud.webp', amenities: ['Rainforest setting', 'Private pools', 'Tented accommodation'], badge: 'Property reference', rateStatus: 'Indicative range; confirm dates', source: 'https://www.trip.com/hotels/detail?hotelid=21877118' },
+  { id: 6, name: 'Hotel Lutetia Paris', city: '45 Boulevard Raspail, Saint-Germain-des-Prés, Paris, France', type: '5-star luxury palace hotel', rating: 4.7, reviews: 82, price: 1650, priceLabel: '$1,650-$3,200', image: '/hotel-images/lutetia-paris.webp', amenities: ['Saint-Germain location', 'Akasha Holistic Spa', 'Brasserie Lutetia'], badge: 'Property reference', rateStatus: 'Indicative range; confirm dates', source: 'https://www.hotellutetia.com/' },
+  { id: 11, name: 'Rambagh Palace, Jaipur', city: 'Jaipur, Rajasthan, India', type: '5-star heritage palace hotel', rating: null, reviews: 0, price: 500, priceLabel: '$500-$2,500', image: '/hotel-images/rambagh-palace.webp', amenities: ['Mughal gardens', 'J Wellness Circle', 'Palace heritage'], badge: 'Property reference', rateStatus: 'Indicative range; confirm dates', source: 'https://www.tajhotels.com/en-in/hotels/rambagh-palace-jaipur' },
+  { id: 12, name: 'Patina Maldives, Fari Islands', city: 'Fari Islands, Maldives', type: 'Luxury island resort', rating: 4.8, reviews: 96, price: 950, priceLabel: '$950-$2,800', image: '/hotel-images/maldives-stay.webp', amenities: ['Private island', 'Ocean villas', 'Marine excursions'], badge: 'Destination stay', rateStatus: 'Indicative range; confirm dates', source: 'https://www.patinahotels.com/maldives/' },
+  { id: 13, name: 'Hotel de la Ville Rome', city: 'Spanish Steps, Rome, Italy', type: '5-star city hotel', rating: 4.7, reviews: 74, price: 780, priceLabel: '$780-$1,900', image: '/hotel-images/rome-stay.webp', amenities: ['Historic centre', 'Rooftop dining', 'Walkable landmarks'], badge: 'Destination stay', rateStatus: 'Indicative range; confirm dates', source: 'https://www.roccofortehotels.com/hotels-and-resorts/hotel-de-la-ville/' },
+  { id: 14, name: 'Marriott Mena House, Cairo', city: 'Giza, Cairo, Egypt', type: 'Historic 5-star hotel', rating: 4.6, reviews: 105, price: 320, priceLabel: '$320-$1,100', image: '/hotel-images/cairo-stay.webp', amenities: ['Pyramid views', 'Garden setting', 'Nile excursions'], badge: 'Destination stay', rateStatus: 'Indicative range; confirm dates', source: 'https://www.marriott.com/en-us/hotels/caimc-marriott-mena-house-cairo/' },
+  { id: 15, name: 'Park Hyatt Sydney', city: 'The Rocks, Sydney, Australia', type: '5-star harbour hotel', rating: 4.8, reviews: 118, price: 650, priceLabel: '$650-$1,700', image: '/hotel-images/sydney-stay.webp', amenities: ['Opera House views', 'Harbour pool', 'The Rocks location'], badge: 'Destination stay', rateStatus: 'Indicative range; confirm dates', source: 'https://www.hyatt.com/park-hyatt/en-US/sydph-park-hyatt-sydney' },
+  { id: 16, name: 'Mount Nelson, A Belmond Hotel', city: 'Gardens, Cape Town, South Africa', type: 'Historic luxury hotel', rating: 4.7, reviews: 88, price: 420, priceLabel: '$420-$1,300', image: '/hotel-images/capetown-stay.webp', amenities: ['Table Mountain setting', 'Colonial gardens', 'Spa and dining'], badge: 'Destination stay', rateStatus: 'Indicative range; confirm dates', source: 'https://www.belmond.com/hotels/africa/south-africa/belmond-mount-nelson-hotel/' },
+  { id: 17, name: 'The Beekman, A Thompson Hotel', city: 'Lower Manhattan, New York, United States', type: 'Historic luxury hotel', rating: 4.6, reviews: 90, price: 520, priceLabel: '$520-$1,600', image: '/hotel-images/new-york-stay.webp', amenities: ['Landmark atrium', 'Downtown location', 'Arts and dining'], badge: 'Destination stay', rateStatus: 'Indicative range; confirm dates', source: 'https://www.hyatt.com/thompson-hotels/en-US/nycth-the-beekman' },
+  { id: 18, name: 'Fairmont Banff Springs', city: 'Banff, Alberta, Canada', type: 'Mountain resort hotel', rating: 4.6, reviews: 132, price: 410, priceLabel: '$410-$1,450', image: '/hotel-images/banff-stay.webp', amenities: ['Mountain views', 'Spa and pools', 'National park access'], badge: 'Destination stay', rateStatus: 'Indicative range; confirm dates', source: 'https://www.fairmont.com/banff-springs/' },
+  { id: 19, name: 'Anantara Siam Bangkok Hotel', city: 'Ratchaprasong, Bangkok, Thailand', type: '5-star city resort', rating: 4.7, reviews: 92, price: 180, priceLabel: '$180-$620', image: '/hotel-images/bangkok-stay.webp', amenities: ['Central location', 'Thai design', 'Garden courtyard'], badge: 'Destination stay', rateStatus: 'Indicative range; confirm dates', source: 'https://www.anantara.com/en/siam-bangkok' },
+  { id: 20, name: 'Pulitzer Amsterdam', city: 'Prinsengracht, Amsterdam, Netherlands', type: 'Canal-side boutique hotel', rating: 4.6, reviews: 78, price: 290, priceLabel: '$290-$850', image: '/hotel-images/amsterdam-stay.webp', amenities: ['Canal houses', 'Central location', 'Courtyard gardens'], badge: 'Destination stay', rateStatus: 'Indicative range; confirm dates', source: 'https://www.pulitzeramsterdam.com/' },
+];
 
 const getLocalDateOffset = (days = 0) => {
   const d = new Date();
@@ -19,51 +37,39 @@ const getLocalDateOffset = (days = 0) => {
   return d.toLocaleDateString('en-CA');
 };
 
-const addDaysToIso = (isoStr, days = 1) => {
-  const base = isoStr ? new Date(`${isoStr}T00:00:00`) : new Date();
-  if (Number.isNaN(base.getTime())) return getLocalDateOffset(days);
-  base.setDate(base.getDate() + days);
-  return base.toLocaleDateString('en-CA');
-};
-
-const ROOM_TIERS = [
-  { id: 'standard', label: 'Standard / Garden Room', surcharge: 0 },
-  { id: 'deluxe', label: 'Deluxe View Room', surcharge: 45 },
-  { id: 'suite', label: 'Signature Luxury Suite', surcharge: 140 },
-];
-
 export default function HotelsPage() {
   usePageTitle('Hotels');
   const { formatPrice, currency } = useCurrency();
-  const [searchParams] = useSearchParams();
-  const initialGuests = Math.min(8, Math.max(1, Number(searchParams.get('guests')) || 2));
   const [defaultBookingDates] = useState(() => ({
     min: getLocalDateOffset(0),
-    checkIn: searchParams.get('checkIn') || getLocalDateOffset(1),
-    checkOut: searchParams.get('checkOut') || getLocalDateOffset(2),
+    checkIn: getLocalDateOffset(1),
+    checkOut: getLocalDateOffset(2),
   }));
-  const [modalCheckIn, setModalCheckIn] = useState(defaultBookingDates.checkIn);
-  const [modalCheckOut, setModalCheckOut] = useState(defaultBookingDates.checkOut);
-  const [modalGuests, setModalGuests] = useState(initialGuests);
-  const [modalRoomTier, setModalRoomTier] = useState('standard');
-  const [modalDateError, setModalDateError] = useState('');
-  const [sortBy, setSortBy] = useState('recommended');
   const [viewMode, setViewMode] = useState('grid');
-  const [query, setQuery] = useState(() => searchParams.get('q') || searchParams.get('search') || '');
+  const [query, setQuery] = useState('');
   const [maxPrice, setMaxPrice] = useState(5000);
   const [rating, setRating] = useState('Any rating');
   const [selected, setSelected] = useState(null);
   const [hotelList, setHotelList] = useState(HOTELS);
   const [showCheckout, setShowCheckout] = useState(false);
   const [checkoutDetails, setCheckoutDetails] = useState(null);
+  const [roomTypes, setRoomTypes] = useState([]);
+  const [roomTypesLoading, setRoomTypesLoading] = useState(false);
+  const [roomTypesError, setRoomTypesError] = useState('');
+  const [selectedRoomTypeId, setSelectedRoomTypeId] = useState('');
+  const [stayDates, setStayDates] = useState(() => ({
+    checkIn: defaultBookingDates.checkIn,
+    checkOut: defaultBookingDates.checkOut,
+    guests: 2
+  }));
+  const roomInventoryCache = useRef(new Map());
 
   // Live hotels sync (Task 14)
   useEffect(() => {
     api.get('/hotels')
       .then(res => {
         if (res.data?.hotels && res.data.hotels.length > 0) {
-          const existingIds = new Set(HOTELS.map(h => Number(h.id)));
-          const dbNew = res.data.hotels.filter(h => !existingIds.has(Number(h.hotel_id || h.id))).map(h => ({
+          const liveHotels = res.data.hotels.map(h => ({
             id: h.hotel_id || h.id,
             name: h.name,
             city: h.address || 'Curated Stay',
@@ -75,11 +81,11 @@ export default function HotelsPage() {
             image: h.image_url || '/hotel-images/aman-kyoto.jpg',
             amenities: ['Verified stay', 'High-speed Wi-Fi', 'Breakfast included'],
             badge: 'Live Listing',
-            rateStatus: 'Available for immediate booking'
+            rateStatus: 'Live room inventory',
+            source: ''
           }));
-          if (dbNew.length > 0) {
-            setHotelList([...HOTELS, ...dbNew]);
-          }
+          const liveIds = new Set(liveHotels.map(h => Number(h.id)));
+          setHotelList([...HOTELS.filter(h => !liveIds.has(Number(h.id))), ...liveHotels]);
         }
       })
       .catch(() => {});
@@ -94,65 +100,92 @@ export default function HotelsPage() {
   });
   const [toast, setToast] = useState('');
 
-  const hotels = useMemo(() => {
-    const filtered = hotelList.filter(h =>
-      `${h.name} ${h.city}`.toLowerCase().includes(query.trim().toLowerCase()) &&
-      h.price <= maxPrice &&
-      (rating === 'Any rating' || h.rating >= Number(rating))
-    );
-    return [...filtered].sort((a, b) => sortBy === 'price' ? a.price - b.price : sortBy === 'rating' ? (b.rating || 0) - (a.rating || 0) : 0);
-  }, [hotelList, query, maxPrice, rating, sortBy]);
+  const hotels = useMemo(() => hotelList.filter(h =>
+    `${h.name} ${h.city}`.toLowerCase().includes(query.toLowerCase()) &&
+    h.price <= maxPrice &&
+    (rating === 'Any rating' || h.rating >= Number(rating))
+  ), [hotelList, query, maxPrice, rating]);
 
   const toggleSave = id => {
-    const targetHotel = hotelList.find(h => h.id === id);
-    const wasSaved = saved.includes(id);
-    const next = wasSaved ? saved.filter(x => x !== id) : [...saved, id];
+    const next = saved.includes(id) ? saved.filter(x => x !== id) : [...saved, id];
     setSaved(next);
     try {
       localStorage.setItem('ts_saved_hotels', JSON.stringify(next));
     } catch {
       /* ignore */
     }
-    if (targetHotel) {
-      setToast(wasSaved ? `Removed ${targetHotel.name} from saved stays.` : `Saved ${targetHotel.name}.`);
-      setTimeout(() => setToast(''), 3500);
-    }
   };
 
   useEffect(() => {
-    if (!selected) return undefined;
-    const onKey = (e) => {
-      if (e.key === 'Escape') setSelected(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [selected]);
+    if (!selected) return;
+    const cacheKey = `${selected.id}:${stayDates.checkIn}:${stayDates.checkOut}:${stayDates.guests}`;
+    const cached = roomInventoryCache.current.get(cacheKey);
+    if (cached) {
+      setRoomTypes(cached);
+      setRoomTypesError('');
+      setRoomTypesLoading(false);
+      setSelectedRoomTypeId(current =>
+        cached.some(room => String(room.room_type_id) === String(current) && room.available) ? current : ''
+      );
+      return;
+    }
+
+    let active = true;
+    setRoomTypesLoading(true);
+    setRoomTypesError('');
+    api.get(`/hotels/${selected.id}/room-types`, {
+      params: { checkIn: stayDates.checkIn, checkOut: stayDates.checkOut, guests: stayDates.guests }
+    }).then(response => {
+      const availableRooms = Array.isArray(response.data?.roomTypes) ? response.data.roomTypes : [];
+      roomInventoryCache.current.set(cacheKey, availableRooms);
+      if (!active) return;
+      setRoomTypes(availableRooms);
+      setSelectedRoomTypeId(current =>
+        availableRooms.some(room => String(room.room_type_id) === String(current) && room.available)
+          ? current
+          : ''
+      );
+    }).catch(error => {
+      if (!active) return;
+      setRoomTypes([]);
+      setSelectedRoomTypeId('');
+      setRoomTypesError(error.response?.data?.message || 'Live room inventory is unavailable. Please try again when online.');
+    }).finally(() => {
+      if (active) setRoomTypesLoading(false);
+    });
+    return () => { active = false; };
+  }, [selected, stayDates.checkIn, stayDates.checkOut, stayDates.guests]);
+
+  const selectedRoomType = roomTypes.find(room =>
+    String(room.room_type_id) === String(selectedRoomTypeId)
+  );
+  const openRooms = hotel => {
+    setSelected(hotel);
+    setRoomTypes([]);
+    setSelectedRoomTypeId('');
+    setStayDates({ checkIn: defaultBookingDates.checkIn, checkOut: defaultBookingDates.checkOut, guests: 2 });
+  };
 
   const reserve = e => {
     e.preventDefault();
-    const data = Object.fromEntries(new FormData(e.currentTarget));
-    const checkIn = data.checkIn || defaultBookingDates.checkIn;
-    const checkOut = data.checkOut || defaultBookingDates.checkOut;
-    if (!checkIn || checkIn < defaultBookingDates.min) {
-      setModalDateError('Choose a check-in date that is today or later.');
+    if (!selectedRoomType || !selectedRoomType.available) {
+      setRoomTypesError('Select an available room type before continuing.');
       return;
     }
-    if (!checkOut || checkOut <= checkIn) {
-      setModalDateError('Check-out date must be at least 1 night after check-in.');
-      return;
-    }
-    setModalDateError('');
-    const nights = Math.max(1, Math.round((new Date(`${checkOut}T00:00:00`) - new Date(`${checkIn}T00:00:00`)) / (1000 * 60 * 60 * 24)));
-    const guests = Number(data.guests) || 2;
-    const tier = ROOM_TIERS.find(t => t.id === modalRoomTier) || ROOM_TIERS[0];
-    const subtotal = (selected.price + tier.surcharge) * nights;
+    const checkIn = stayDates.checkIn;
+    const checkOut = stayDates.checkOut;
+    const nights = Math.max(1, Math.round((new Date(checkOut) - new Date(checkIn)) / (1000 * 60 * 60 * 24))) || 1;
+    const guests = Number(stayDates.guests) || 1;
+    const subtotal = Number(selectedRoomType.nightly_price) * nights;
 
-    // Launch Checkout Modal (Tasks 1, 2, 3)
     setCheckoutDetails({
-      title: `${selected.name} (${tier.label})`,
+      title: `${selected.name} — ${selectedRoomType.room_type}`,
       type: 'hotel',
       id: selected.id,
       hotelId: selected.id,
+      roomTypeId: selectedRoomType.room_type_id,
+      roomType: selectedRoomType.room_type,
+      guestCapacity: selectedRoomType.guest_capacity,
       subtotal,
       startDate: checkIn,
       endDate: checkOut,
@@ -176,77 +209,30 @@ export default function HotelsPage() {
         </div>
         <div className="hotel-hero-stat">
           <strong>Indicative rates</strong>
-          <span>
-            General {currency} ranges<br />
-            {currency === 'USD' ? 'Indicative USD ranges' : `Live converted to ${currency}`} · {initialGuests} {initialGuests === 1 ? 'adult' : 'adults'}
-            {searchParams.get('checkIn') && searchParams.get('checkOut') ? <><br />{searchParams.get('checkIn')} → {searchParams.get('checkOut')}</> : null}
-          </span>
+          <span>General {currency} ranges<br />{currency === 'USD' ? 'Indicative USD ranges' : `Live converted to ${currency}`} · 2 adults</span>
         </div>
         </div>
       </section>
 
       <section className="hotel-search-panel">
         <div className="hotel-search-input">
-          <Search size={18} aria-hidden="true" />
-          <label htmlFor="hotel-search-input" className="visually-hidden">Search hotels</label>
-          <input
-            id="hotel-search-input"
-            type="search"
-            aria-label="Search hotels"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder="Search city, hotel, or experience"
-          />
+          <Search size={18} />
+          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search city, hotel, or experience" />
         </div>
-        <label htmlFor="hotel-price-range">
+        <label>
           Price / night
-          <input
-            id="hotel-price-range"
-            type="range"
-            min="80"
-            max="5000"
-            aria-label="Maximum price per night"
-            value={maxPrice}
-            onChange={e => setMaxPrice(Number(e.target.value))}
-          />
+          <input type="range" min="80" max="5000" value={maxPrice} onChange={e => setMaxPrice(Number(e.target.value))} />
           <strong>{formatPrice(maxPrice)}</strong>
         </label>
-        <label htmlFor="hotel-rating-select">
+        <label>
           Rating
-          <select
-            id="hotel-rating-select"
-            aria-label="Minimum hotel rating"
-            value={rating}
-            onChange={e => setRating(e.target.value)}
-          >
+          <select value={rating} onChange={e => setRating(e.target.value)}>
             <option>Any rating</option>
             <option value="4.8">4.8+</option>
             <option value="4.5">4.5+</option>
             <option value="4">4.0+</option>
           </select>
         </label>
-        <label htmlFor="hotel-sort-select">
-          Sort
-          <select
-            id="hotel-sort-select"
-            aria-label="Sort hotels"
-            value={sortBy}
-            onChange={e => setSortBy(e.target.value)}
-          >
-            <option value="recommended">Recommended</option>
-            <option value="price">Price: low to high</option>
-            <option value="rating">Highest rated</option>
-          </select>
-        </label>
-        {(query || rating !== 'Any rating' || maxPrice < 5000) && (
-          <button
-            type="button"
-            onClick={() => { setQuery(''); setRating('Any rating'); setMaxPrice(5000); }}
-            style={{ border: '1px solid #d6d3d1', background: '#fff', color: '#a3704c', borderRadius: '999px', padding: '7px 14px', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
-          >
-            Clear search
-          </button>
-        )}
       </section>
 
       {toast && <div className="hotel-toast"><Check size={18} />{toast}</div>}
@@ -256,7 +242,7 @@ export default function HotelsPage() {
           <div className="hotel-count-badge">
             <span className="hotel-eyebrow dark">CURATED STAYS</span>
             <strong style={{ display: 'block', fontSize: '1.2rem', fontWeight: 800, color: 'var(--color-text-dark)', marginTop: '2px' }}>
-              {hotels.length} {hotels.length === 1 ? 'Luxury Property' : 'Luxury Properties'}
+              {hotels.length} Luxury Properties
             </strong>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
@@ -284,7 +270,7 @@ export default function HotelsPage() {
             <InteractiveWorldMap
               items={hotels}
               type="hotels"
-              onSelect={(hotel) => setSelected(hotel)}
+              onSelect={openRooms}
               height="580px"
             />
           </Suspense>
@@ -296,14 +282,8 @@ export default function HotelsPage() {
               <div className="hotel-card-image">
                 <SmartImage src={hotel.image} alt={hotel.name} sizes="(max-width: 620px) 92vw, (max-width: 900px) 48vw, 31vw" />
                 <span>{hotel.badge}</span>
-                <button
-                  type="button"
-                  className={saved.includes(hotel.id) ? 'saved' : ''}
-                  onClick={() => toggleSave(hotel.id)}
-                  aria-pressed={saved.includes(hotel.id)}
-                  aria-label={saved.includes(hotel.id) ? `Remove ${hotel.name} from saved stays` : `Save ${hotel.name}`}
-                >
-                  <Heart size={17} fill={saved.includes(hotel.id) ? 'currentColor' : 'none'} aria-hidden="true" />
+                <button className={saved.includes(hotel.id) ? 'saved' : ''} onClick={() => toggleSave(hotel.id)}>
+                  <Heart size={17} fill={saved.includes(hotel.id) ? 'currentColor' : 'none'} />
                 </button>
               </div>
               <div className="hotel-card-body">
@@ -331,8 +311,8 @@ export default function HotelsPage() {
                     <small>{currency} · estimate</small>
                   </div>
                   <div className="hotel-card-actions">
-                    <a href={hotel.source} target="_blank" rel="noreferrer">Check current rate</a>
-                    <button onClick={() => { setModalRoomTier('standard'); setModalDateError(''); setSelected(hotel); }}>View rooms <ArrowRight size={16} /></button>
+                    {hotel.source && <a href={hotel.source} target="_blank" rel="noreferrer">Check current rate</a>}
+                    <button onClick={() => openRooms(hotel)}>View rooms <ArrowRight size={16} /></button>
                   </div>
                 </div>
               </div>
@@ -343,106 +323,71 @@ export default function HotelsPage() {
 
       {selected && createPortal(
         <div className="hotel-backdrop" onClick={() => setSelected(null)}>
-          <form
-            className="hotel-booking"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="hotel-modal-title"
-            onClick={e => e.stopPropagation()}
-            onSubmit={reserve}
-          >
-            <button type="button" className="hotel-modal-close" aria-label="Close room details" onClick={() => setSelected(null)}>
+          <form className="hotel-booking" onClick={e => e.stopPropagation()} onSubmit={reserve}>
+            <button type="button" className="hotel-modal-close" onClick={() => setSelected(null)}>
               <X size={18} />
             </button>
             <SmartImage src={selected.image} alt={selected.name} sizes="(max-width: 620px) 100vw, 560px" />
             <div className="hotel-booking-body">
               <span className="hotel-eyebrow dark">{selected.type}</span>
-              <h2 id="hotel-modal-title">{selected.name}</h2>
-              <p><MapPin size={14} /> {selected.city} · <strong>{formatPrice(selected.price)} / night</strong></p>
-              <label htmlFor="hotel-modal-checkin">Check-in
-                <input
-                  id="hotel-modal-checkin"
-                  name="checkIn"
-                  type="date"
-                  required
-                  min={defaultBookingDates.min}
-                  value={modalCheckIn}
-                  onChange={e => {
-                    const next = e.target.value;
-                    setModalCheckIn(next);
-                    setModalDateError('');
-                    if (next && modalCheckOut <= next) {
-                      setModalCheckOut(addDaysToIso(next, 1));
-                    }
-                  }}
-                />
-              </label>
-              <label htmlFor="hotel-modal-checkout">Check-out
-                <input
-                  id="hotel-modal-checkout"
-                  name="checkOut"
-                  type="date"
-                  required
-                  min={addDaysToIso(modalCheckIn || defaultBookingDates.min, 1)}
-                  value={modalCheckOut}
-                  onChange={e => {
-                    setModalCheckOut(e.target.value);
-                    setModalDateError('');
-                  }}
-                />
-              </label>
-              <label htmlFor="hotel-modal-room">Room Type
-                <select
-                  id="hotel-modal-room"
-                  name="roomTier"
-                  value={modalRoomTier}
-                  onChange={e => setModalRoomTier(e.target.value)}
-                >
-                  {ROOM_TIERS.map(tier => (
-                    <option key={tier.id} value={tier.id}>
-                      {tier.label}{tier.surcharge > 0 ? ` (+${formatPrice(tier.surcharge)} / night)` : ' (Included)'}
+              <h2>{selected.name}</h2>
+              <p><MapPin size={14} /> {selected.city}</p>
+              <label>Room type
+                <select value={selectedRoomTypeId} onChange={event => {
+                  const nextRoom = roomTypes.find(room => String(room.room_type_id) === event.target.value);
+                  setSelectedRoomTypeId(event.target.value);
+                  if (nextRoom && Number(stayDates.guests) > Number(nextRoom.guest_capacity)) {
+                    setStayDates(previous => ({ ...previous, guests: Number(nextRoom.guest_capacity) }));
+                  }
+                }} required disabled={roomTypesLoading || roomTypes.length === 0}>
+                  <option value="">{roomTypesLoading ? 'Loading live inventory…' : 'Select an available room'}</option>
+                  {roomTypes.map(room => (
+                    <option key={room.room_type_id} value={room.room_type_id} disabled={!room.available}>
+                      {room.room_type} · {formatPrice(room.nightly_price)}/night · up to {room.guest_capacity} guests · {room.available_rooms} available
                     </option>
                   ))}
                 </select>
               </label>
-              {modalDateError && (
-                <div role="alert" style={{ color: '#b91c1c', fontSize: '0.82rem', fontWeight: 600 }}>
-                  {modalDateError}
-                </div>
+              {roomTypesError && <p role="alert" className="register-message error">{roomTypesError}</p>}
+              {!roomTypesLoading && !roomTypesError && roomTypes.length === 0 && (
+                <p role="status">No room types are listed for this hotel yet.</p>
               )}
-              <label htmlFor="hotel-modal-guests">Guests
-                <select
-                  id="hotel-modal-guests"
-                  name="guests"
-                  value={modalGuests}
-                  onChange={e => setModalGuests(Number(e.target.value))}
-                >
-                  <option value="1">1</option>
-                  <option value="2">2</option>
-                  <option value="3">3</option>
-                  <option value="4">4</option>
-                  <option value="5">5</option>
-                  <option value="6">6</option>
-                  <option value="7">7</option>
-                  <option value="8">8</option>
+              <label>Check-in<input name="checkIn" type="date" required min={defaultBookingDates.min} value={stayDates.checkIn} onChange={event => {
+                const nextCheckIn = event.target.value;
+                const nextCheckOut = new Date(`${nextCheckIn}T12:00:00`);
+                nextCheckOut.setDate(nextCheckOut.getDate() + 1);
+                setStayDates(previous => ({
+                  ...previous,
+                  checkIn: nextCheckIn,
+                  checkOut: previous.checkOut <= nextCheckIn ? nextCheckOut.toISOString().slice(0, 10) : previous.checkOut
+                }));
+              }} /></label>
+              <label>Check-out<input name="checkOut" type="date" required min={stayDates.checkIn} value={stayDates.checkOut} onChange={event => setStayDates(previous => ({ ...previous, checkOut: event.target.value }))} /></label>
+              <label>Guests
+                <select name="guests" value={stayDates.guests} onChange={event => setStayDates(previous => ({ ...previous, guests: Number(event.target.value) }))}>
+                  {Array.from({ length: Math.max(1, Math.min(30, Number(selectedRoomType?.guest_capacity || 8))) }, (_, index) => index + 1).map(guestCount => (
+                    <option key={guestCount} value={guestCount}>{guestCount}</option>
+                  ))}
                 </select>
               </label>
-              {(() => {
-                const nights = Math.max(1, Math.round((new Date(`${modalCheckOut}T00:00:00`) - new Date(`${modalCheckIn}T00:00:00`)) / (1000 * 60 * 60 * 24)) || 1);
-                const tier = ROOM_TIERS.find(t => t.id === modalRoomTier) || ROOM_TIERS[0];
-                return (
-                  <div className="hotel-booking-note">
-                    <BedDouble size={17} />
-                    <span>
-                      <strong>Estimated stay total: {formatPrice((selected.price + tier.surcharge) * nights)} ({nights} {nights === 1 ? 'night' : 'nights'} · {tier.label})</strong>
-                      <small>{selected.amenities.join(' · ')} · Taxes included in demo quote.</small>
-                    </span>
-                  </div>
-                );
-              })()}
-              <button className="hotel-reserve" type="submit">Proceed to Payment & Confirm <ArrowRight size={16} /></button>
+              {selectedRoomType && (
+                <div className="hotel-booking-note">
+                  <BedDouble size={17} />
+                  <span><strong>{selectedRoomType.room_type} · {formatPrice(selectedRoomType.nightly_price)} / night</strong>
+                    <small>{selectedRoomType.available_rooms} rooms available · capacity {selectedRoomType.guest_capacity} guests · total {formatPrice(Number(selectedRoomType.nightly_price) * Math.max(1, Math.round((new Date(stayDates.checkOut) - new Date(stayDates.checkIn)) / 86400000)))} for the selected stay</small>
+                  </span>
+                </div>
+              )}
+              <div className="hotel-booking-note">
+                <BedDouble size={17} />
+                <span>
+                  <strong>Room details</strong>
+                  <small>Price and availability update from the room inventory for these dates.</small>
+                </span>
+              </div>
+              <button className="hotel-reserve" type="submit" disabled={!selectedRoomType?.available || roomTypesLoading}>Proceed to Payment & Confirm <ArrowRight size={16} /></button>
               <small className="hotel-secure">
-                <ShieldCheck size={13} /> Protected Demo Checkout · Instant Booking & Voucher.
+                <ShieldCheck size={13} /> 256-Bit Encrypted Payment Gateway · Real Room Booking & Voucher.
               </small>
             </div>
           </form>
@@ -456,6 +401,7 @@ export default function HotelsPage() {
         onClose={() => setShowCheckout(false)} 
         bookingDetails={checkoutDetails}
         onSuccess={(confirmed) => {
+          roomInventoryCache.current.clear();
           setToast(`Hotel booking confirmed! Reference: ${confirmed.display_id}`);
           setTimeout(() => setToast(''), 7000);
         }}

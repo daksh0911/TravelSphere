@@ -768,7 +768,7 @@
   color: #065f46;
 }
 
-.escrow-payout-cta {
+.held-payments-payout-cta {
   background: #f0fdf4;
   border: 1px solid #bbf7d0;
   border-radius: 14px;
@@ -776,7 +776,7 @@
   margin-bottom: 1.25rem;
 }
 
-.escrow-payout-cta p {
+.held-payments-payout-cta p {
   margin: 0 0 0.75rem;
   font-size: 0.8rem;
   color: #166534;
