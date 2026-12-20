@@ -240,5 +240,7 @@ try {
   if (failed.length > 0) process.exit(1);
 } finally {
   proc.kill();
-  fs.rmSync(PROFILE_DIR, { recursive: true, force: true });
+  try {
+    fs.rmSync(PROFILE_DIR, { recursive: true, force: true });
+  } catch { /* ignore Windows file-lock delay */ }
 }
