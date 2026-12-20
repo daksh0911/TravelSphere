@@ -18,6 +18,7 @@ export default function SmartImage({ src, alt, className = '', priority = false,
 
   const handleError = (event) => {
     onError?.(event);
+    setIsLoaded(true);
     if (requestedSrc !== FALLBACK_IMAGE) setFailedSrc(requestedSrc);
   };
 

@@ -404,11 +404,11 @@ export default function TourPackagesPage() {
               </ul>
               <div className="package-card-footer">
                 <div><small>Typical estimate</small><strong>{currency === "USD" ? pkg.priceLabel : `${formatPrice(pkg.price)}`}</strong><small>{currency} / person</small></div>
-                <div style={{ display: 'flex', gap: '0.4rem' }}>
+                <div className="package-footer-actions">
                   <Link to={`/packages/${pkg.id}`} className="package-book" style={{ textDecoration: 'none' }}>
                     Details <ArrowRight size={14} />
                   </Link>
-                  <button className="package-book" onClick={() => handleOpenBooking(pkg)} style={{ background: '#1e293b' }}>
+                  <button type="button" className="package-book package-book-solid" onClick={() => handleOpenBooking(pkg)}>
                     Book
                   </button>
                 </div>

@@ -235,6 +235,7 @@ export default function VehiclesPage() {
                       <SmartImage
                         src={vehicle.image}
                         alt={`${vehicle.name} ${vehicle.category} rental`}
+                        priority={group === 'Cars & Sedans'}
                         sizes="(max-width: 620px) 92vw, (max-width: 900px) 48vw, 31vw"
                       />
                       <span>{vehicle.tag}</span>

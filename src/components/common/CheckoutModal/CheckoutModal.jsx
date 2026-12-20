@@ -819,21 +819,23 @@ export default function CheckoutModal({
                 </div>
               </div>
 
-              {payError && (
-                <div style={{ color: '#dc2626', fontSize: '13px', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <AlertCircle size={15} /> {payError}
-                </div>
-              )}
+              {/* Sticky Confirm Footer — always visible without scrolling modal bottom */}
+              <div className="checkout-sticky-footer">
+                {payError && (
+                  <div style={{ color: '#dc2626', fontSize: '13px', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <AlertCircle size={15} /> {payError}
+                  </div>
+                )}
 
-              {/* Submit Button */}
-              <button 
-                type="button" 
-                className="btn-pay-now" 
-                onClick={handlePayAndConfirm}
-                disabled={processing}
-              >
-                {processing ? 'Processing Payment...' : `Pay ${formatPrice(finalPayable)} & Confirm Booking`}
-              </button>
+                <button 
+                  type="button" 
+                  className="btn-pay-now" 
+                  onClick={handlePayAndConfirm}
+                  disabled={processing}
+                >
+                  {processing ? 'Processing Payment...' : `Pay ${formatPrice(finalPayable)} & Confirm Booking`}
+                </button>
+              </div>
             </>
           )}
         </div>

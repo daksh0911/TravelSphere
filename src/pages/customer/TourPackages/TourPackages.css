@@ -366,12 +366,20 @@
 
 .package-card-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: end;
-  gap: 12px;
+  gap: 10px 12px;
   border-top: 1px solid rgba(0, 0, 0, 0.08);
   padding-top: 13px;
   margin-top: auto;
+}
+
+.package-footer-actions {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 .package-card-footer small,
@@ -398,25 +406,40 @@
 /* ── Book Button ──────────────────────────────────────────────── */
 .package-book,
 .primary-book {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 5px;
   border: 1.5px solid var(--color-primary);
   border-radius: 8px;
   background: transparent;
   color: var(--color-primary);
-  padding: 10px 12px;
-  font-size: 10px;
+  padding: 9px 12px;
+  font-size: 12px;
   font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
 }
 
 .package-book:hover,
 .primary-book:hover {
   background: var(--color-primary);
-  color: var(--color-bg-main);
+  color: #ffffff;
   box-shadow: var(--shadow-md);
+}
+
+.package-book-solid {
+  background: #1e293b;
+  border-color: #1e293b;
+  color: #ffffff;
+}
+
+.package-book-solid:hover {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
 }
 
 /* ── Compare Checkbox ─────────────────────────────────────────── */
