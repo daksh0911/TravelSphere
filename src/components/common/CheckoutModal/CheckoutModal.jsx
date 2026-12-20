@@ -274,6 +274,7 @@ export default function CheckoutModal({
       userId,
       packageId: bookingDetails.type === 'package' ? (bookingDetails.packageId || bookingDetails.id) : null,
       hotelId: bookingDetails.type === 'hotel' ? (bookingDetails.hotelId || bookingDetails.id) : null,
+      roomTypeId: bookingDetails.type === 'hotel' ? (bookingDetails.roomTypeId ?? null) : null,
       vehicleId: ['vehicle', 'car', 'bike', 'motorcycle', 'suv', 'flight', 'bus', 'train'].includes(bookingDetails.type) ? (bookingDetails.vehicleId || bookingDetails.serviceId || bookingDetails.id || null) : null,
       guideId: resolvedGuideId,
       guide_id: resolvedGuideId,
