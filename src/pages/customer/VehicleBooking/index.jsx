@@ -835,7 +835,7 @@ function VehicleBookingInner({ id }) {
                       />
                       <label htmlFor="vb-cov-full">
                         <strong>Zero-Excess Full Shield</strong>
-                        <span>0 deductible covering tires, glass, mirrors & Priority Tow.</span>
+                        <span>$0 deductible covering tires, glass, mirrors &amp; Priority Tow.</span>
                         <em>+{formatPrice(18)} / day</em>
                       </label>
                     </div>

@@ -453,7 +453,7 @@ export default function Home() {
                   </div>
                   <div className="home-editorial-body">
                     <div className="home-editorial-meta">
-                      <span>{dest.country}</span>
+                      <span>{dest.name === dest.country ? dest.region : dest.country}</span>
                       <span>{pkg.days} Days</span>
                     </div>
                     <h3>{dest.name}</h3>
@@ -513,7 +513,7 @@ export default function Home() {
             </div>
           ) : (
             <div className="home-reviews-empty">
-              <p>Verified traveler reviews load automatically when the live review database is connected. Completed trips can be reviewed directly inside your Customer Dashboard.</p>
+              <p>Traveler reviews appear here as completed trips are rated. Browse curated journeys or manage trip reviews from your dashboard.</p>
               <Link to="/packages" className="signal-link">Explore curated trips <ArrowRight size={15} /></Link>
             </div>
           )}

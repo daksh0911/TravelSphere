@@ -201,8 +201,16 @@ export default function PackageDetailPage() {
     }
     setBookingValidationError('');
 
-    const vehicleCost = selectedVehicleId === '1' ? 65 * 3 : selectedVehicleId === '2' ? 95 * 3 : selectedVehicleId === '3' ? 130 * 3 : 0;
-    const hotelUpgrade = selectedHotelId === '2' ? 150 * 3 : selectedHotelId === '3' ? 80 * 3 : 0;
+    const parsedStart = new Date(startDate);
+    const parsedEnd = new Date(endDate);
+    const computedNights = (!Number.isNaN(parsedStart.getTime()) && !Number.isNaN(parsedEnd.getTime()))
+      ? Math.max(1, Math.round((parsedEnd - parsedStart) / (1000 * 60 * 60 * 24)))
+      : Math.max(1, Number(pkg?.nights) || 4);
+    const isIslandOrRail = /seaplane|speedboat|catamaran|yacht|train|shinkansen|glacier express/i.test(pkg?.transportation?.type || '');
+    const vehicleCost = isIslandOrRail
+      ? 0
+      : selectedVehicleId === '1' ? 65 * computedNights : selectedVehicleId === '2' ? 95 * computedNights : selectedVehicleId === '3' ? 130 * computedNights : 0;
+    const hotelUpgrade = selectedHotelId === '2' ? 150 * computedNights : selectedHotelId === '3' ? 80 * computedNights : 0;
     const baseTotal = (pkg?.price || 1200) * guests;
     const grandTotal = baseTotal + vehicleCost + hotelUpgrade;
 
@@ -447,23 +455,27 @@ export default function PackageDetailPage() {
           {/* TRANSPORTATION DETAILS */}
           <div className="pkg-card-box">
             <h3 className="pkg-section-title">
-              <Car size={20} /> Ground Transportation & Transfers
+              <Car size={20} /> Transportation & Transfers
             </h3>
             {transport ? (
               <div className="pkg-provider-card">
                 <SmartImage 
-                  src={transport.imageUrl || '/vehicle-images/mercedes-e-class.webp'} 
+                  src={/seaplane|speedboat|catamaran|yacht|train|rail/i.test(transport.type || '') ? (pkg?.imageUrl || '/destination-images/maldives.webp') : (transport.imageUrl || '/vehicle-images/mercedes-e-class.webp')} 
                   alt={transport.type}
                   className="pkg-provider-thumb"
                 />
                 <div className="pkg-provider-body">
                   <h4>{transport.type}</h4>
                   <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#a3704c', marginBottom: '0.35rem' }}>
-                    Vehicle: {transport.model} ({transport.capacity})
+                    {(/seaplane|speedboat|catamaran|yacht|train|rail/i.test(transport.type || '') ? 'Service: ' : 'Vehicle: ')}{transport.model} ({transport.capacity})
                   </div>
                   <p>{transport.details}</p>
                   <div style={{ fontSize: '0.78rem', color: '#16a34a', fontWeight: 700 }}>
-                    ✓ Chauffeur Driven · Air-Conditioned · Luggage Assisted
+                    {/seaplane|speedboat|catamaran|yacht/i.test(transport.type || '')
+                      ? '✓ Scenic Transfer · Crew Assisted · Luggage Handled'
+                      : /train|rail/i.test(transport.type || '')
+                        ? '✓ Reserved First-Class Seating · Luggage Assisted'
+                        : '✓ Chauffeur Driven · Air-Conditioned · Luggage Assisted'}
                   </div>
                 </div>
               </div>
@@ -696,18 +708,20 @@ export default function PackageDetailPage() {
                 </select>
               </div>
 
-              {/* Add Transit Vehicle Transfer */}
-              <div className="pkg-booking-field">
-                <label>
-                  🚗 Private Transit / Vehicle Transfer
-                </label>
-                <select value={selectedVehicleId} onChange={(e) => setSelectedVehicleId(e.target.value)}>
-                  <option value="0">Self Transfer (No Vehicle)</option>
-                  <option value="1">Vehicle #1 · Mercedes-Benz E-Class Sedan (+$65/day)</option>
-                  <option value="2">Vehicle #2 · Range Rover Velar 4x4 AWD (+$95/day)</option>
-                  <option value="3">Vehicle #3 · VIP Mercedes Sprinter Minibus (+$130/day)</option>
-                </select>
-              </div>
+              {/* Add Transit Vehicle Transfer (hidden for island seaplane / scenic rail packages) */}
+              {!/seaplane|speedboat|catamaran|yacht|train|shinkansen|glacier express/i.test(pkg?.transportation?.type || '') && (
+                <div className="pkg-booking-field">
+                  <label>
+                    🚗 Private Transit / Vehicle Transfer
+                  </label>
+                  <select value={selectedVehicleId} onChange={(e) => setSelectedVehicleId(e.target.value)}>
+                    <option value="0">Self Transfer (No Vehicle)</option>
+                    <option value="1">Vehicle #1 · Mercedes-Benz E-Class Sedan (+{formatPrice(65)}/day)</option>
+                    <option value="2">Vehicle #2 · Range Rover Velar 4x4 AWD (+{formatPrice(95)}/day)</option>
+                    <option value="3">Vehicle #3 · VIP Mercedes Sprinter Minibus (+{formatPrice(130)}/day)</option>
+                  </select>
+                </div>
+              )}
 
               {/* Special Booking Notes */}
               <div className="pkg-booking-field">
@@ -722,28 +736,46 @@ export default function PackageDetailPage() {
                 />
               </div>
 
-              <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '10px', fontSize: '0.8rem', color: '#475569', margin: '1rem 0' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
-                  <span>{formatPrice(pkg?.price || 1200)} × {guests} travelers</span>
-                  <strong>{formatPrice((pkg?.price || 1200) * guests)}</strong>
-                </div>
-                {selectedHotelId !== '1' && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem', color: '#0284c7' }}>
-                    <span>Hotel Room Upgrade</span>
-                    <strong>+{formatPrice(selectedHotelId === '2' ? 150 * 3 : 80 * 3)}</strong>
+              {(() => {
+                const sDt = new Date(startDate);
+                const eDt = new Date(endDate);
+                const stayNights = (!Number.isNaN(sDt.getTime()) && !Number.isNaN(eDt.getTime()) && eDt > sDt)
+                  ? Math.round((eDt - sDt) / (1000 * 60 * 60 * 24))
+                  : Math.max(1, Number(pkg?.nights) || 4);
+                const hideCar = /seaplane|speedboat|catamaran|yacht|train|shinkansen|glacier express/i.test(pkg?.transportation?.type || '');
+                const baseSum = (pkg?.price || 1200) * guests;
+                const upgSum = selectedHotelId === '2' ? 150 * stayNights : selectedHotelId === '3' ? 80 * stayNights : 0;
+                const carSum = hideCar ? 0 : (selectedVehicleId === '1' ? 65 * stayNights : selectedVehicleId === '2' ? 95 * stayNights : selectedVehicleId === '3' ? 130 * stayNights : 0);
+                const totalSum = baseSum + upgSum + carSum;
+                return (
+                  <div style={{ background: '#f8fafc', padding: '0.8rem', borderRadius: '10px', fontSize: '0.8rem', color: '#475569', margin: '1rem 0' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
+                      <span>{formatPrice(pkg?.price || 1200)} × {guests} {guests === 1 ? 'traveler' : 'travelers'}</span>
+                      <strong>{formatPrice(baseSum)}</strong>
+                    </div>
+                    {upgSum > 0 && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem', color: '#0284c7' }}>
+                        <span>Hotel Room Upgrade ({stayNights} {stayNights === 1 ? 'night' : 'nights'})</span>
+                        <strong>+{formatPrice(upgSum)}</strong>
+                      </div>
+                    )}
+                    {carSum > 0 && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem', color: '#16a34a' }}>
+                        <span>Private Transit ({stayNights} {stayNights === 1 ? 'day' : 'days'})</span>
+                        <strong>+{formatPrice(carSum)}</strong>
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#16a34a', fontWeight: 600, marginBottom: '0.45rem' }}>
+                      <span>All taxes, fees & tour guide</span>
+                      <span>INCLUDED</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #e2e8f0', paddingTop: '0.45rem', color: '#0f172a', fontSize: '0.92rem', fontWeight: 800 }}>
+                      <span>Grand Total</span>
+                      <span>{formatPrice(totalSum)}</span>
+                    </div>
                   </div>
-                )}
-                {selectedVehicleId !== '0' && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem', color: '#16a34a' }}>
-                    <span>Private Transit Vehicle</span>
-                    <strong>+{formatPrice(selectedVehicleId === '1' ? 65 * 3 : selectedVehicleId === '2' ? 95 * 3 : 130 * 3)}</strong>
-                  </div>
-                )}
-                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#16a34a', fontWeight: 600 }}>
-                  <span>All taxes, fees & tour guide</span>
-                  <span>INCLUDED</span>
-                </div>
-              </div>
+                );
+              })()}
 
               <div className="pkg-action-btns">
                 <button type="submit" className="btn-book-pkg">

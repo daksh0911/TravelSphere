@@ -193,7 +193,7 @@ const ContactSection = () => {
         setSubmitError(false);
         setSubmitMessage(
           savedLocal
-            ? 'Saved in this browser and queued under Admin → Contact Messages. Live email delivery is unavailable while the server database is offline — you can also email support@travelsphere.com.'
+            ? 'Thank you — your message has been saved on this device. For immediate assistance, email support@travelsphere.com.'
             : (data?.message || 'Unable to send your message right now. Please email support@travelsphere.com directly.')
         );
       }
@@ -203,7 +203,7 @@ const ContactSection = () => {
       setSubmitError(!savedLocal);
       setSubmitMessage(
         savedLocal
-          ? 'Saved in this browser and queued under Admin → Contact Messages. Live email delivery is unavailable while the server database is offline — you can also email support@travelsphere.com.'
+          ? 'Thank you — your message has been saved on this device. For immediate assistance, email support@travelsphere.com.'
           : 'Message could not be delivered right now because the messaging service is unavailable. Please email support@travelsphere.com directly.'
       );
     } finally {
@@ -284,8 +284,8 @@ const ContactSection = () => {
             </div>
             <h4 className="info-card-title">Phone Number</h4>
             <p className="info-card-text">
-              <span style={{ whiteSpace: 'nowrap' }}>+1 800 TRAVEL</span><br />
-              <span style={{ whiteSpace: 'nowrap' }}>+91 9825388470</span> (International)
+              <a href="tel:+1800872835" style={{ color: 'inherit', whiteSpace: 'nowrap' }}>+1 800 TRAVEL</a><br />
+              <a href="tel:+919825388470" style={{ color: 'inherit', whiteSpace: 'nowrap' }}>+91 9825388470</a> (International)
             </p>
           </div>
 
@@ -296,8 +296,8 @@ const ContactSection = () => {
             </div>
             <h4 className="info-card-title">Email Address</h4>
             <p className="info-card-text">
-              hello@travelsphere.com<br />
-              support@travelsphere.com
+              <a href="mailto:hello@travelsphere.com" style={{ color: 'inherit' }}>hello@travelsphere.com</a><br />
+              <a href="mailto:support@travelsphere.com" style={{ color: 'inherit' }}>support@travelsphere.com</a>
             </p>
           </div>
 
@@ -308,8 +308,8 @@ const ContactSection = () => {
             </div>
             <h4 className="info-card-title">Business Hours</h4>
             <p className="info-card-text">
-              Mon - Fri: 9AM - 8PM<br />
-              Sat - Sun: 10AM - 4PM
+              Mon - Fri: 9AM - 8PM EST<br />
+              Sat - Sun: 10AM - 4PM EST
             </p>
           </div>
 

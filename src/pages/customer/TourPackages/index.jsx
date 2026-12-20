@@ -19,7 +19,7 @@ const PACKAGES = [
   { id: 1, title: 'Maldives Overwater Escape', location: 'Maldives', category: 'Beach & islands', days: 5, nights: 4, price: 1045, priceLabel: '$1,045-$2,250', rating: 4.9, reviews: 1280, image: '/package-images/1-maldives.webp', tag: 'Most loved', inclusions: ['Private water villa', 'Dolphin sunset cruise', 'All meals'] },
   { id: 2, title: 'Santorini Villa & Yacht Week', location: 'Santorini, Greece', category: 'Honeymoon', days: 6, nights: 5, price: 1242, priceLabel: '$1,242-$2,312', rating: 4.8, reviews: 940, image: '/package-images/2-santorini.webp', tag: 'Limited dates', inclusions: ['Cliffside villa', 'Catamaran day', 'Wine tasting'] },
   { id: 3, title: 'Bali Wellness & Temple Trails', location: 'Bali, Indonesia', category: 'Wellness', days: 5, nights: 4, price: 636, priceLabel: '$636-$1,500', rating: 4.7, reviews: 1520, image: '/package-images/3-bali.webp', tag: 'Best value', inclusions: ['Private transfers', 'Daily spa ritual', 'Temple entries'] },
-  { id: 4, title: 'Swiss Alps Scenic Express', location: 'Interlaken, Switzerland', category: 'Adventure', days: 8, nights: 7, price: 1985, priceLabel: '$1,985-$2,285', rating: 5.0, reviews: 890, image: '/destination-images/swiss-alps.webp', tag: 'Editors pick', inclusions: ['First-class rail', 'Alpine chalet', 'Glacier excursion'] },
+  { id: 4, title: 'Swiss Alps Scenic Express', location: 'Interlaken, Switzerland', category: 'Adventure', days: 8, nights: 7, price: 1985, priceLabel: '$1,985-$2,285', rating: 5.0, reviews: 890, image: '/destination-images/swiss-alps.webp', tag: "Editor's pick", inclusions: ['First-class rail', 'Alpine chalet', 'Glacier excursion'] },
   { id: 5, title: 'Kyoto Culture & Sakura', location: 'Kyoto, Japan', category: 'Culture', days: 7, nights: 6, price: 955, priceLabel: '$955-$1,499', rating: 4.9, reviews: 1450, image: '/destination-images/kyoto.webp', tag: 'New season', inclusions: ['Ryokan stay', 'Tea ceremony', 'Temple pass'] },
   { id: 6, title: 'Dubai Desert & Skyline', location: 'Dubai, UAE', category: 'Luxury', days: 4, nights: 3, price: 450, priceLabel: '$450-$690', rating: 4.9, reviews: 1100, image: '/package-images/6-dubai.webp', tag: 'Luxury icon', inclusions: ['4-star hotel', 'Desert safari', 'City and harbour tours'] },
   { id: 7, title: 'Paris VIP Art & Seine Gastronomy', location: 'Paris, France', category: 'Luxury', days: 5, nights: 4, price: 1650, priceLabel: '$1,650-$2,800', rating: 4.8, reviews: 820, image: '/package-images/7-paris.webp', tag: 'Culinary pick', inclusions: ['5-star Left Bank stay', 'Louvre VIP pass', 'Seine dinner cruise'] },
@@ -50,7 +50,7 @@ export default function TourPackagesPage() {
   usePageTitle('Tour Packages');
   const { formatPrice, currency } = useCurrency();
   const { user } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const destinationParam = searchParams.get('destination');
   const queryParam = searchParams.get('q') || searchParams.get('search') || '';
   const categoryParam = searchParams.get('category');
@@ -59,6 +59,25 @@ export default function TourPackagesPage() {
   const [query, setQuery] = useState(() => queryParam || DESTINATIONS_BY_ID[destinationParam]?.name || localStorage.getItem('ts_destination_interest') || '');
   const [category, setCategory] = useState(() => CATEGORIES.includes(categoryParam) ? categoryParam : 'All packages');
   const [sort, setSort] = useState('recommended');
+
+  const clearPriceFilter = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('maxPrice');
+    setSearchParams(next, { replace: true });
+  };
+
+  const clearAllFilters = () => {
+    setQuery('');
+    setCategory('All packages');
+    const next = new URLSearchParams(searchParams);
+    next.delete('q');
+    next.delete('search');
+    next.delete('destination');
+    next.delete('category');
+    next.delete('maxPrice');
+    setSearchParams(next, { replace: true });
+    try { localStorage.removeItem('ts_destination_interest'); } catch { /* ignore */ }
+  };
   const [viewMode, setViewMode] = useState('grid');
   const [compare, setCompare] = useState([]);
   const wishKey = user?.email
@@ -279,7 +298,26 @@ export default function TourPackagesPage() {
               <Globe size={14} /> World Map
             </button>
           </div>
-          <span>{results.length} curated trips</span>
+          <span>{results.length} {results.length === 1 ? 'curated trip' : 'curated trips'}</span>
+          {maxPriceParam > 0 && (
+            <button
+              type="button"
+              onClick={clearPriceFilter}
+              aria-label={`Remove maximum price filter of ${formatPrice(maxPriceParam)}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 10px', borderRadius: '999px', border: '1px solid #a3704c', background: '#fdf8f3', color: '#7c4e2e', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
+            >
+              Under {formatPrice(maxPriceParam)} ×
+            </button>
+          )}
+          {(query || category !== 'All packages' || maxPriceParam > 0) && (
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              style={{ border: 'none', background: 'transparent', color: '#a3704c', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline', whiteSpace: 'nowrap' }}
+            >
+              Clear filters
+            </button>
+          )}
           <label htmlFor="package-sort-select">Sort by 
             <select id="package-sort-select" aria-label="Sort tour packages" value={sort} onChange={e => setSort(e.target.value)}>
               <option value="recommended">Recommended</option>
@@ -355,7 +393,7 @@ export default function TourPackagesPage() {
             <div className="package-card-body">
               <div className="package-location"><MapPin size={14} />{pkg.location}<span>·</span><Clock3 size={14} />{pkg.days} days</div>
               <h2>{pkg.title}</h2>
-              <div className="package-rating"><Star size={14} fill="currentColor" /><strong>{pkg.rating}</strong><span>({pkg.reviews.toLocaleString()} reviews)</span></div>
+              <div className="package-rating"><Star size={14} fill="currentColor" /><strong>{Number(pkg.rating).toFixed(1)}</strong><span>({pkg.reviews.toLocaleString()} reviews)</span></div>
               <ul>
                 {pkg.inclusions.map(item => <li key={item}><Check size={14} />{item}</li>)}
               </ul>
@@ -509,6 +547,7 @@ export default function TourPackagesPage() {
                   <option value="2">2 travellers</option>
                   <option value="3">3 travellers</option>
                   <option value="4">4 travellers</option>
+                  <option value="5">5 travellers</option>
                   <option value="6">6 travellers</option>
                   <option value="8">8 travellers</option>
                 </select>

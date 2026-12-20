@@ -692,6 +692,9 @@ export default function CheckoutModal({
               <div className="payment-form-card">
                 {method === 'card' && (
                   <div>
+                    <div style={{ fontSize: '11.5px', color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '7px 10px', marginBottom: '10px', fontWeight: 600 }}>
+                      Demo card pre-filled for testing — do not enter real card numbers.
+                    </div>
                     <div className="checkout-input-group">
                       <label>Cardholder Name</label>
                       <input 

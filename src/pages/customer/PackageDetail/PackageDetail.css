@@ -304,6 +304,8 @@
 .pkg-booking-sticky {
   position: sticky;
   top: 96px;
+  max-height: calc(100vh - 116px);
+  overflow-y: auto;
   background: #ffffff;
   border-radius: 20px;
   border: 1px solid rgba(226, 232, 240, 0.9);

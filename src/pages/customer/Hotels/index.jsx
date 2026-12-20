@@ -22,11 +22,16 @@ export default function HotelsPage() {
   usePageTitle('Hotels');
   const { formatPrice, currency } = useCurrency();
   const [searchParams] = useSearchParams();
+  const initialGuests = Math.min(6, Math.max(1, Number(searchParams.get('guests')) || 2));
   const [defaultBookingDates] = useState(() => ({
     min: getLocalDateOffset(0),
     checkIn: searchParams.get('checkIn') || getLocalDateOffset(1),
     checkOut: searchParams.get('checkOut') || getLocalDateOffset(2),
   }));
+  const [modalCheckIn, setModalCheckIn] = useState(defaultBookingDates.checkIn);
+  const [modalCheckOut, setModalCheckOut] = useState(defaultBookingDates.checkOut);
+  const [modalGuests, setModalGuests] = useState(initialGuests);
+  const [sortBy, setSortBy] = useState('recommended');
   const [viewMode, setViewMode] = useState('grid');
   const [query, setQuery] = useState(() => searchParams.get('q') || searchParams.get('search') || '');
   const [maxPrice, setMaxPrice] = useState(5000);
@@ -73,19 +78,28 @@ export default function HotelsPage() {
   });
   const [toast, setToast] = useState('');
 
-  const hotels = useMemo(() => hotelList.filter(h =>
-    `${h.name} ${h.city}`.toLowerCase().includes(query.toLowerCase()) &&
-    h.price <= maxPrice &&
-    (rating === 'Any rating' || h.rating >= Number(rating))
-  ), [hotelList, query, maxPrice, rating]);
+  const hotels = useMemo(() => {
+    const filtered = hotelList.filter(h =>
+      `${h.name} ${h.city}`.toLowerCase().includes(query.trim().toLowerCase()) &&
+      h.price <= maxPrice &&
+      (rating === 'Any rating' || h.rating >= Number(rating))
+    );
+    return [...filtered].sort((a, b) => sortBy === 'price' ? a.price - b.price : sortBy === 'rating' ? (b.rating || 0) - (a.rating || 0) : 0);
+  }, [hotelList, query, maxPrice, rating, sortBy]);
 
   const toggleSave = id => {
-    const next = saved.includes(id) ? saved.filter(x => x !== id) : [...saved, id];
+    const targetHotel = hotelList.find(h => h.id === id);
+    const wasSaved = saved.includes(id);
+    const next = wasSaved ? saved.filter(x => x !== id) : [...saved, id];
     setSaved(next);
     try {
       localStorage.setItem('ts_saved_hotels', JSON.stringify(next));
     } catch {
       /* ignore */
+    }
+    if (targetHotel) {
+      setToast(wasSaved ? `Removed ${targetHotel.name} from saved stays.` : `Saved ${targetHotel.name}.`);
+      setTimeout(() => setToast(''), 3500);
     }
   };
 
@@ -136,7 +150,7 @@ export default function HotelsPage() {
         </div>
         <div className="hotel-hero-stat">
           <strong>Indicative rates</strong>
-          <span>General {currency} ranges<br />{currency === 'USD' ? 'Indicative USD ranges' : `Live converted to ${currency}`} · 2 adults</span>
+          <span>General {currency} ranges<br />{currency === 'USD' ? 'Indicative USD ranges' : `Live converted to ${currency}`} · {initialGuests} {initialGuests === 1 ? 'adult' : 'adults'}</span>
         </div>
         </div>
       </section>
@@ -181,6 +195,28 @@ export default function HotelsPage() {
             <option value="4">4.0+</option>
           </select>
         </label>
+        <label htmlFor="hotel-sort-select">
+          Sort
+          <select
+            id="hotel-sort-select"
+            aria-label="Sort hotels"
+            value={sortBy}
+            onChange={e => setSortBy(e.target.value)}
+          >
+            <option value="recommended">Recommended</option>
+            <option value="price">Price: low to high</option>
+            <option value="rating">Highest rated</option>
+          </select>
+        </label>
+        {(query || rating !== 'Any rating' || maxPrice < 5000) && (
+          <button
+            type="button"
+            onClick={() => { setQuery(''); setRating('Any rating'); setMaxPrice(5000); }}
+            style={{ border: '1px solid #d6d3d1', background: '#fff', color: '#a3704c', borderRadius: '999px', padding: '7px 14px', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
+          >
+            Clear search
+          </button>
+        )}
       </section>
 
       {toast && <div className="hotel-toast"><Check size={18} />{toast}</div>}
@@ -190,7 +226,7 @@ export default function HotelsPage() {
           <div className="hotel-count-badge">
             <span className="hotel-eyebrow dark">CURATED STAYS</span>
             <strong style={{ display: 'block', fontSize: '1.2rem', fontWeight: 800, color: 'var(--color-text-dark)', marginTop: '2px' }}>
-              {hotels.length} Luxury Properties
+              {hotels.length} {hotels.length === 1 ? 'Luxury Property' : 'Luxury Properties'}
             </strong>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
@@ -293,23 +329,63 @@ export default function HotelsPage() {
               <span className="hotel-eyebrow dark">{selected.type}</span>
               <h2 id="hotel-modal-title">{selected.name}</h2>
               <p><MapPin size={14} /> {selected.city} · <strong>{formatPrice(selected.price)} / night</strong></p>
-              <label>Check-in<input name="checkIn" type="date" required min={defaultBookingDates.min} defaultValue={defaultBookingDates.checkIn} /></label>
-              <label>Check-out<input name="checkOut" type="date" required min={defaultBookingDates.min} defaultValue={defaultBookingDates.checkOut} /></label>
-              <label>Guests
-                <select name="guests" defaultValue="2">
-                  <option>1</option>
-                  <option>2</option>
-                  <option>3</option>
-                  <option>4</option>
+              <label htmlFor="hotel-modal-checkin">Check-in
+                <input
+                  id="hotel-modal-checkin"
+                  name="checkIn"
+                  type="date"
+                  required
+                  min={defaultBookingDates.min}
+                  value={modalCheckIn}
+                  onChange={e => {
+                    const next = e.target.value;
+                    setModalCheckIn(next);
+                    if (next && modalCheckOut <= next) {
+                      const d = new Date(next);
+                      d.setDate(d.getDate() + 1);
+                      setModalCheckOut(d.toLocaleDateString('en-CA'));
+                    }
+                  }}
+                />
+              </label>
+              <label htmlFor="hotel-modal-checkout">Check-out
+                <input
+                  id="hotel-modal-checkout"
+                  name="checkOut"
+                  type="date"
+                  required
+                  min={modalCheckIn || defaultBookingDates.min}
+                  value={modalCheckOut}
+                  onChange={e => setModalCheckOut(e.target.value)}
+                />
+              </label>
+              <label htmlFor="hotel-modal-guests">Guests
+                <select
+                  id="hotel-modal-guests"
+                  name="guests"
+                  value={modalGuests}
+                  onChange={e => setModalGuests(Number(e.target.value))}
+                >
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
                 </select>
               </label>
-              <div className="hotel-booking-note">
-                <BedDouble size={17} />
-                <span>
-                  <strong>Room details</strong>
-                  <small>Room type, inclusions, taxes, and cancellation terms are shown on the live booking page.</small>
-                </span>
-              </div>
+              {(() => {
+                const nights = Math.max(1, Math.round((new Date(modalCheckOut) - new Date(modalCheckIn)) / (1000 * 60 * 60 * 24)) || 1);
+                return (
+                  <div className="hotel-booking-note">
+                    <BedDouble size={17} />
+                    <span>
+                      <strong>Estimated stay total: {formatPrice(selected.price * nights)} ({nights} {nights === 1 ? 'night' : 'nights'})</strong>
+                      <small>{selected.amenities.join(' · ')} · Taxes included in demo quote.</small>
+                    </span>
+                  </div>
+                );
+              })()}
               <button className="hotel-reserve" type="submit">Proceed to Payment & Confirm <ArrowRight size={16} /></button>
               <small className="hotel-secure">
                 <ShieldCheck size={13} /> Protected Demo Checkout · Instant Booking & Voucher.

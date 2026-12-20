@@ -181,7 +181,7 @@ export default function LoginPage() {
             <p>Your itineraries, saved places, trusted partners, and a real human when you need one.</p>
             <div className="login-story-proof">
               <span><ShieldCheck size={15} /> Secure workspace</span>
-              <span><Globe2 size={15} /> 42 countries</span>
+              <span><Globe2 size={15} /> 16 curated destinations</span>
               <span><UserRound size={15} /> One account, every route</span>
             </div>
           </div>

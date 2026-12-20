@@ -223,14 +223,21 @@ export default function ItineraryPlanner() {
         : 'ts_customer_trip_plans';
       let savedPlan = itinerary;
 
+      const startDt = new Date();
+      startDt.setDate(startDt.getDate() + 14);
+      const startIso = startDt.toLocaleDateString('en-CA');
+      const endDt = new Date(startDt);
+      endDt.setDate(endDt.getDate() + Math.max(1, (Number(itinerary.durationDays) || 5) - 1));
+      const endIso = endDt.toLocaleDateString('en-CA');
+
       if (user && isServerAuthenticated()) {
         try {
           const res = await api.post('/trip-plans', {
             userId: user.id || user.user_id,
             destinationId: 1,
             title: `${itinerary.durationDays}-Day ${itinerary.vibe} (${itinerary.destinationName})`,
-            startDate: '2027-03-10',
-            endDate: `2027-03-${10 + (Number(itinerary.durationDays) || 5)}`,
+            startDate: startIso,
+            endDate: endIso,
             budget: itinerary.costs?.total || 1500,
             itinerary: itinerary
           });
@@ -258,14 +265,26 @@ export default function ItineraryPlanner() {
     }
   };
 
+  const getFutureTripRange = (numDays) => {
+    const startDt = new Date();
+    startDt.setDate(startDt.getDate() + 14);
+    const endDt = new Date(startDt);
+    endDt.setDate(endDt.getDate() + Math.max(1, (Number(numDays) || 5) - 1));
+    return {
+      startDate: startDt.toLocaleDateString('en-CA'),
+      endDate: endDt.toLocaleDateString('en-CA')
+    };
+  };
+
   const handleDownloadPDF = () => {
+    const { startDate, endDate } = getFutureTripRange(itinerary.durationDays);
     generateBookingPDF({
       id: itinerary.id,
       title: `${itinerary.durationDays}-Day ${itinerary.vibe} (${itinerary.destinationName})`,
       amount: itinerary.costs.total,
       status: 'AI ITINERARY VERIFIED',
-      startDate: '2026-11-10',
-      endDate: `2026-11-${10 + itinerary.durationDays}`,
+      startDate,
+      endDate,
       guests: itinerary.travelers,
       origin: itinerary.origin,
       destination: itinerary.destinationName,
@@ -277,18 +296,29 @@ export default function ItineraryPlanner() {
   };
 
   const handleShareLink = () => {
-    navigator.clipboard?.writeText(window.location.href);
+    const shareParams = new URLSearchParams({
+      destination: selectedDestId,
+      days: String(durationDays),
+      budget: budgetTier,
+      vibe,
+      travelers: String(travelers)
+    });
+    const url = `${window.location.origin}${window.location.pathname}#/itinerary-planner?${shareParams.toString()}`;
+    navigator.clipboard?.writeText(url);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 3000);
   };
 
   const currentDest = DESTINATIONS.find(d => d.id === selectedDestId) || { name: 'Kyoto', country: 'Japan', image: '/destination-images/kyoto.webp' };
 
+  const checkoutDates = itinerary ? getFutureTripRange(itinerary.durationDays) : { startDate: '', endDate: '' };
   const checkoutDetails = itinerary ? {
     id: itinerary.id || 'TS-PLAN-CUSTOM',
     packageId: itinerary.id || 'TS-PLAN-CUSTOM',
     title: `${itinerary.durationDays}-Day ${itinerary.vibe} (${itinerary.destinationName})`,
     type: 'package',
+    guideIncluded: true,
+    guideName: 'Local Specialist Assigned',
     subtotal: itinerary.costs?.total || 1500,
     price: Math.round((itinerary.costs?.total || 1500) / (itinerary.travelers || 2)),
     image: currentDest.image || '/destination-images/kyoto.webp',
@@ -298,8 +328,8 @@ export default function ItineraryPlanner() {
     hotel: itinerary.hotel?.name,
     guests: itinerary.travelers,
     travelersCount: itinerary.travelers,
-    startDate: '2026-11-10',
-    endDate: `2026-11-${10 + Number(itinerary.durationDays)}`
+    startDate: checkoutDates.startDate,
+    endDate: checkoutDates.endDate
   } : null;
 
   return (

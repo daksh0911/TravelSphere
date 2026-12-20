@@ -153,7 +153,7 @@ export default function DestinationsPage() {
           <div className="destination-count-badge">
             <span className="eyebrow dark">CURATED DESTINATIONS</span>
             <strong style={{ display: 'block', fontSize: '1.2rem', fontWeight: 800, color: 'var(--color-text-dark)', marginTop: '2px' }}>
-              {filtered.length} Handpicked Places
+              {filtered.length} {filtered.length === 1 ? 'Handpicked Place' : 'Handpicked Places'}
             </strong>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>

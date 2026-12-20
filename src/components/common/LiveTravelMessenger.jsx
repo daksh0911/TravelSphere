@@ -149,7 +149,17 @@ function getTravelMateReply(userText) {
     return "Hello! I am TravelMate AI, your full-screen 24/7 TravelSphere assistant. I can help you search destinations, book flights, trains, buses, cars, check reservations, understand payments, or contact customer support. How can I assist you today?";
   }
 
-  return "I'm TravelMate AI, your dedicated assistant! You can ask me how to book flights, trains, buses, cars, explore tour packages, check your booking status ('Confirmed' or 'Finished'), or process cancellations. You can also click any of the suggested topics on the left!";
+  // Natural-language trip planning queries like "3 days in Kyoto" or "5 day Bali trip"
+  const tripPlanMatch = t.match(/\b(\d{1,2})\s*(?:-|\s)?(?:day|days|night|nights)\b.*?\b(?:in|to|at|for)\s+([a-z\s]{3,24})/i);
+  if (tripPlanMatch) {
+    const days = Math.min(14, Math.max(2, Number(tripPlanMatch[1])));
+    const placeRaw = tripPlanMatch[2].replace(/\b(trip|vacation|holiday|tour|under|budget|luxury|please)\b.*$/i, '').trim();
+    const place = placeRaw ? placeRaw.replace(/\b\w/g, (c) => c.toUpperCase()) : 'your destination';
+    const slug = placeRaw.toLowerCase().replace(/\s+/g, '-');
+    return `Here's a quick way to plan ${days} days in ${place}:\n1. Open the AI Trip Planner (Menu → More → AI Trip Planner) or click the 'Ask AI' tab on the homepage.\n2. Pick ${place} (${slug}) with ${days} days, your travel vibe, and budget tier.\n3. You'll get a day-by-day schedule with matched stays, cost breakdown, PDF export, and one-click dashboard save!`;
+  }
+
+  return "I'm TravelMate AI, your TravelSphere guide! Ask me how to book packages, flights, trains, buses, cars, check booking status ('Confirmed' or 'Finished'), handle cancellations, or plan a trip like '3 days in Kyoto'. You can also pick any quick topic chip at the top!";
 }
 
 const INITIAL_MESSAGES = [
@@ -379,7 +389,7 @@ export default function LiveTravelMessenger() {
                   <span className="ts-ai-subtitle">
                     {isFullScreen 
                       ? '24/7 AI Concierge · Full Screen Workspace' 
-                      : 'TravelSphere Concierge Guide · Available'}
+                      : 'Concierge Guide'}
                   </span>
                 </div>
               </div>

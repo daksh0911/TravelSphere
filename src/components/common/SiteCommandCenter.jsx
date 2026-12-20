@@ -15,6 +15,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import './SiteCommandCenter.css';
 import { DESTINATIONS } from '../../data/destinations';
+import { HOTELS } from '../../data/hotelsCatalog';
 
 const ACTIONS = [
   { label: 'AI Trip Planner', detail: 'Design custom day-by-day itineraries with matched hotel tiers & split bills', path: '/itinerary-planner', icon: Sparkles, type: 'Tool' },
@@ -39,6 +40,13 @@ const SITE_SEARCH_INDEX = [
     path: `/packages?destination=${destination.id}`,
     icon: Sparkles,
     type: 'Tour package',
+  })),
+  ...HOTELS.map((hotel) => ({
+    label: hotel.name,
+    detail: `${hotel.city} · ${hotel.type}`,
+    path: `/hotels?q=${encodeURIComponent(hotel.name)}`,
+    icon: Heart,
+    type: 'Stay',
   })),
   { label: 'Booking questions', detail: 'Dates, requests, changes, and confirmations', path: '/support?category=Bookings', icon: HelpCircle, type: 'FAQ' },
   { label: 'Payment questions', detail: 'Pricing, inclusions, cancellations, and payments', path: '/support?category=Payments', icon: HelpCircle, type: 'FAQ' },

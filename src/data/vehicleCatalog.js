@@ -18,7 +18,7 @@ export const VEHICLES = [
     tag: 'Executive Luxury',
     family: false,
     childSeats: 0,
-    safety: 'Active Brake Assist, 360· Sensor Suite'
+    safety: 'Active Brake Assist, 360° Sensor Suite'
   },
   {
     id: 2,
@@ -29,7 +29,7 @@ export const VEHICLES = [
     seats: 4,
     luggage: 2,
     gear: 'Automatic',
-    image: '/vehicle-images/toyota-corolla.webp',
+    image: '/vehicle-images/toyota-camry.webp',
     pickup: 'City Center Hub',
     tag: 'City Commuter',
     family: true,
@@ -77,7 +77,7 @@ export const VEHICLES = [
     seats: 5,
     luggage: 3,
     gear: 'Automatic',
-    image: '/vehicle-images/toyota-camry.webp',
+    image: '/vehicle-images/toyota-corolla.webp',
     pickup: 'Airport & City Delivery',
     tag: 'Highway Touring',
     family: true,

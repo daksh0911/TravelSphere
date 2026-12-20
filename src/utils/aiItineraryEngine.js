@@ -63,7 +63,7 @@ const DESTINATION_KNOWLEDGE = {
     },
     daysTemplates: [
       {
-        morning: 'Board the GoldenPass scenic rail from Zurich into Interlaken between Lakes Thun and Brienz.',
+        morning: 'Board the scenic rail from your departure hub into Interlaken between Lakes Thun and Brienz.',
         afternoon: 'Ascend to Harder Kulm panoramic viewpoint overlooking the Eiger, Mönch, and Jungfrau peaks.',
         evening: 'Fondue and raclette dinner in an authentic timber chalet.',
         transit: 'SBB Swiss Federal Railways & Funicular',
@@ -311,31 +311,37 @@ export function generateItinerary({
   const selectedHotel = destData.hotels[budgetTier] || destData.hotels.moderate;
   const numDays = Math.min(Math.max(Number(durationDays) || 5, 2), 14);
 
+  // Cost breakdown (calculated first so each day's estimate sums accurately to totalCost)
+  const roomsNeeded = Math.ceil((Number(travelers) || 2) / 2);
+  const hotelTotal = selectedHotel.price * (numDays - 1) * roomsNeeded;
+  const transitTotal = (budgetTier === 'luxury' ? 420 : budgetTier === 'budget' ? 120 : 260) * travelers;
+  const activitiesTotal = (budgetTier === 'luxury' ? 550 : budgetTier === 'budget' ? 150 : 320) * travelers;
+  const diningTotal = (budgetTier === 'luxury' ? 680 : budgetTier === 'budget' ? 180 : 380) * travelers;
+  const totalCost = hotelTotal + transitTotal + activitiesTotal + diningTotal;
+  const evenDailyCost = Math.floor(totalCost / numDays);
+  const dailyRemainder = totalCost - evenDailyCost * numDays;
+
   // Build day by day
   const days = [];
   for (let i = 0; i < numDays; i++) {
     const templateIndex = i % destData.daysTemplates.length;
     const template = destData.daysTemplates[templateIndex];
     const dayNumber = i + 1;
+    const morningText = dayNumber === 1 && origin
+      ? template.morning.replace(/your departure hub/gi, origin)
+      : template.morning;
 
     days.push({
       day: dayNumber,
-      title: `Day ${dayNumber}: ${dayNumber === 1 ? 'Arrival & First Impressions' : dayNumber === numDays ? 'Farewell & Scenic Departures' : `Exploring ${destData.name.split(',')[0]} Highlights`}`,
-      morning: template.morning,
+      title: `Day ${dayNumber}: ${dayNumber === 1 ? `Arrival from ${origin}` : dayNumber === numDays ? 'Farewell & Scenic Departures' : `Exploring ${destData.name.split(',')[0]} Highlights`}`,
+      morning: morningText,
       afternoon: template.afternoon,
       evening: template.evening,
       transit: template.transit,
       dining: template.food,
-      dailyCostEst: Math.round(selectedHotel.price + 110 + (budgetTier === 'luxury' ? 240 : budgetTier === 'budget' ? 35 : 85))
+      dailyCostEst: evenDailyCost + (i === 0 ? dailyRemainder : 0)
     });
   }
-
-  // Cost breakdown
-  const hotelTotal = selectedHotel.price * (numDays - 1) * Math.ceil(travelers / 2);
-  const transitTotal = (budgetTier === 'luxury' ? 420 : budgetTier === 'budget' ? 120 : 260) * travelers;
-  const activitiesTotal = (budgetTier === 'luxury' ? 550 : budgetTier === 'budget' ? 150 : 320) * travelers;
-  const diningTotal = (budgetTier === 'luxury' ? 680 : budgetTier === 'budget' ? 180 : 380) * travelers;
-  const totalCost = hotelTotal + transitTotal + activitiesTotal + diningTotal;
 
   return {
     id: `ITIN-${Math.random().toString(36).substring(2, 9).toUpperCase()}`,

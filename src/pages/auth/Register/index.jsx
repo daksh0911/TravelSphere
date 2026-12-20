@@ -173,7 +173,7 @@ export default function RegisterPage() {
             <h1>Your next<br /><em>somewhere</em><br />starts here.</h1>
             <p>One personal traveler account for trips with a point of view, authentic stays, seamless transport, and itineraries that make every journey unforgettable.</p>
             <div className="register-story-metrics">
-              <div><strong>42</strong><span>countries<br />in the collection</span></div>
+              <div><strong>16</strong><span>curated<br />destinations</span></div>
               <div><strong>4.9</strong><span>average<br />experience rating</span></div>
               <div><strong>24/7</strong><span>human<br />travel care</span></div>
             </div>
@@ -221,7 +221,7 @@ export default function RegisterPage() {
                     <strong>Traveler / Explorer Account</strong>
                     <span className="traveler-status-badge">Personal Journey Hub</span>
                   </div>
-                  <p>Book flights, luxury hotels, scenic transit, and tailored AI trip plans across 42 handpicked destinations.</p>
+                  <p>Book flights, luxury hotels, scenic transit, and tailored AI trip plans across 16 curated destinations.</p>
                 </div>
               </div>
               <div className="traveler-staff-notice">
@@ -401,8 +401,8 @@ export default function RegisterPage() {
             </div>
 
             <label className="agreement-row">
-              <input type="checkbox" checked={formData.agreeTerms} onChange={e => setFormData(prev => ({ ...prev, agreeTerms: e.target.checked }))} />
-              <span>I agree to the <Link to="/terms">Terms & Conditions</Link> and understand how TravelSphere uses my information.</span>
+              <input type="checkbox" required checked={formData.agreeTerms} onChange={e => setFormData(prev => ({ ...prev, agreeTerms: e.target.checked }))} />
+              <span>I agree to the <Link to="/terms">Terms & Conditions</Link> and <Link to="/privacy">Privacy Policy</Link>.</span>
             </label>
             
             <button className="register-submit-new" type="submit" disabled={loading}>

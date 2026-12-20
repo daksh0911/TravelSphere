@@ -111,7 +111,7 @@ export default function VehiclesPage() {
           <div className="vehicle-route-card">
             <span>ONLINE BOOKING & PAYMENT</span>
             <strong>Direct Vehicle Reservation</strong>
-            <small>Instant checkout with card, UPI, netbanking & wallet. Saved to Bookings table.</small>
+            <small>Instant checkout with card, UPI, netbanking & wallet. Saved to your Bookings dashboard.</small>
           </div>
         </div>
       </section>
@@ -245,11 +245,11 @@ export default function VehiclesPage() {
                       <div className="vehicle-specs">
                         <span><Users size={15} aria-hidden="true" />{vehicle.seats} seats</span>
                         <span><Gauge size={15} aria-hidden="true" />{vehicle.gear}</span>
-                        <span>🧳 {vehicle.luggage} bags</span>
+                        <span>🧳 {vehicle.luggage} {vehicle.luggage === 1 ? 'bag' : 'bags'}</span>
                       </div>
                       <div className="vehicle-safety">
                         <ShieldCheck size={14} aria-hidden="true" /> {vehicle.safety}
-                        {vehicle.family && <span>· up to {vehicle.childSeats} child-seat fit checks</span>}
+                        {vehicle.family && <span>· up to {vehicle.childSeats} {vehicle.childSeats === 1 ? 'child-seat fit check' : 'child-seat fit checks'}</span>}
                       </div>
                       <div className="vehicle-footer">
                         <div>
