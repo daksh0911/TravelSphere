@@ -42,10 +42,12 @@ export default function GlobalExperienceLayer() {
       lenis = undefined;
     };
 
+    const isDashboardRoute = () => /^#\/(admin|hotel|agent|transport|guide|user|customer)(-dashboard|\/dashboard)/.test(window.location.hash || '');
+
     const syncLenisPreference = async () => {
       const request = ++lenisRequest;
       stopLenis();
-      if (motionPreference.matches || isHomepage() || isMobileOrTouch) return;
+      if (motionPreference.matches || isHomepage() || isDashboardRoute() || isMobileOrTouch) return;
 
       try {
         const { default: Lenis } = await import('lenis');
@@ -55,6 +57,9 @@ export default function GlobalExperienceLayer() {
           duration: 1.1,
           smoothWheel: true,
           syncTouch: false,
+          prevent: (node) => Boolean(
+            node?.closest?.('[role="dialog"], .modal-overlay, .hotel-modal-card, .hotel-modal-body, .ts-modal, [data-lenis-prevent]')
+          ),
         });
 
         const raf = (time) => {

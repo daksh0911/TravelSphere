@@ -100,6 +100,16 @@ const HotelDashboard = () => {
   // Payout request state
   const [payoutRequested, setPayoutRequested] = useState(false);
 
+  // Lock background page scroll while any modal is open
+  useEffect(() => {
+    if (!showHotelModal && !showRoomModal) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [showHotelModal, showRoomModal]);
+
   const loadHotelData = async () => {
     try {
       const res = await dashboardService.getHotelData();
@@ -624,7 +634,13 @@ const HotelDashboard = () => {
                 </div>
 
                 <div className="hotel-profile-card">
-                  <SmartImage src={hotelInfo.imageUrl} alt={hotelInfo.name} className="hotel-hero-img" />
+                  <SmartImage
+                    src={hotelInfo.imageUrl || '/hotel-images/aman-kyoto.webp'}
+                    fallback="/hotel-images/aman-kyoto.webp"
+                    alt={hotelInfo.name || 'Hotel property'}
+                    className="hotel-hero-img"
+                    priority
+                  />
                   <div className="hotel-profile-details">
                     <div className="property-badge-row">
                       <span className="prop-type">{hotelInfo.propertyType}</span>
@@ -665,6 +681,7 @@ const HotelDashboard = () => {
                               <SmartImage
                                 key={idx}
                                 src={imgUrl}
+                                fallback="/hotel-images/aman-kyoto.webp"
                                 alt={`${hotelInfo.name || 'Property'} gallery ${idx + 1}`}
                                 style={{ width: 92, height: 64, objectFit: 'cover', borderRadius: '8px', border: '1px solid #e2e8f0' }}
                               />
@@ -795,7 +812,11 @@ const HotelDashboard = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredReservations.map(res => (
+                      {filteredReservations.map(res => {
+                        const normStatus = String(res.status || '').trim().toLowerCase();
+                        const isPending = normStatus === 'pending';
+                        const isConfirmed = normStatus === 'confirmed';
+                        return (
                         <tr key={res.id}>
                           <td><strong>#{res.id}</strong></td>
                           <td>{res.guestName}</td>
@@ -804,41 +825,48 @@ const HotelDashboard = () => {
                           <td>{formatDate(res.checkOut)}</td>
                           <td>{res.guests || 2} Guests</td>
                           <td><strong>{formatPrice(res.totalAmount)}</strong></td>
-                          <td><span className={`status-pill ${res.status.toLowerCase()}`}>{res.status}</span></td>
+                          <td><span className={`status-pill ${isPending ? 'pending' : isConfirmed ? 'confirmed' : 'cancelled'}`}>{res.status}</span></td>
                           <td>
-                            <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-                              {res.status === 'Pending' ? (
+                            <div className="res-actions-cell">
+                              {isPending ? (
                                 <>
-                                  <button className="btn-confirm-res" onClick={() => handleReservationStatus(res.id, 'Confirmed')}>
+                                  <button type="button" className="btn-confirm-res" onClick={() => handleReservationStatus(res.id, 'Confirmed')}>
                                     Confirm
                                   </button>
-                                  <button 
-                                    className="btn-cancel-res" 
+                                  <button
+                                    type="button"
+                                    className="btn-cancel-res"
                                     onClick={() => handleReservationStatus(res.id, 'Cancelled')}
                                   >
-                                    Reject / Cancel
+                                    Reject
                                   </button>
                                 </>
-                              ) : res.status === 'Confirmed' ? (
+                              ) : isConfirmed ? (
                                 <>
-                                  <button 
-                                    className="btn-table-action" 
+                                  <button
+                                    type="button"
+                                    className="btn-table-action"
                                     onClick={() => handlePrintReservationPDF(res)}
                                     title="Download Guest Voucher PDF"
                                   >
                                     <FileDown size={14} /> Voucher
                                   </button>
-                                  <button className="btn-cancel-res" onClick={() => handleReservationStatus(res.id, 'Cancelled')}>
+                                  <button
+                                    type="button"
+                                    className="btn-cancel-res"
+                                    onClick={() => handleReservationStatus(res.id, 'Cancelled')}
+                                  >
                                     Cancel
                                   </button>
                                 </>
                               ) : (
-                                <span style={{ fontSize: '0.8rem', color: '#94a3b8', fontStyle: 'italic' }}>Closed</span>
+                                <span className="res-action-closed">Closed</span>
                               )}
                             </div>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                       {filteredReservations.length === 0 && (
                         <tr>
                           <td colSpan="9" style={{ textAlign: 'center', padding: '2.5rem', color: '#64748b' }}>
@@ -920,7 +948,13 @@ const HotelDashboard = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {reservations.map(res => (
+                      {reservations.map(res => {
+                        const normStatus = String(res.status || '').trim().toLowerCase();
+                        const isCancelled = normStatus === 'cancelled' || normStatus === 'canceled';
+                        const isSettled = String(res.paymentStatus || '').trim().toLowerCase() === 'paid';
+                        const clearingClass = isCancelled ? 'cancelled' : isSettled ? 'confirmed' : 'pending';
+                        const clearingLabel = isCancelled ? 'Voided' : isSettled ? 'Settled' : 'Pending Clearing';
+                        return (
                         <tr key={`txn-${res.id}`}>
                           <td><strong>#TXN-HTL-{res.id}</strong></td>
                           <td>{res.guestName}</td>
@@ -928,20 +962,22 @@ const HotelDashboard = () => {
                           <td><strong>{formatPrice(res.totalAmount)}</strong></td>
                           <td>{res.paymentMethod || 'Not recorded'}</td>
                           <td>
-                            <span className={`status-pill ${res.status === 'Confirmed' ? 'confirmed' : 'pending'}`}>
-                              {String(res.paymentStatus || '').toLowerCase() === 'paid' ? 'Settled' : 'Not fully settled'}
+                            <span className={`status-pill ${clearingClass}`}>
+                              {clearingLabel}
                             </span>
                           </td>
                           <td>
-                            <button 
-                              className="btn-table-action" 
+                            <button
+                              type="button"
+                              className="btn-table-action"
                               onClick={() => handlePrintReservationPDF(res)}
                             >
                               <FileDown size={14} /> Receipt
                             </button>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1078,9 +1114,18 @@ const HotelDashboard = () => {
 
       {/* EDIT / REGISTER HOTEL MODAL */}
       {showHotelModal && createPortal(
-        <div className="modal-overlay">
-          <div className="hotel-modal-card">
-            <h3>{isRegisteringNewHotel ? 'Register New Hotel Property' : 'Update Hotel Profile & Details'}</h3>
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          data-lenis-prevent
+          onClick={(e) => { if (e.target === e.currentTarget) setShowHotelModal(false); }}
+        >
+          <div className="hotel-modal-card" data-lenis-prevent>
+            <div className="hotel-modal-header">
+              <h3>{isRegisteringNewHotel ? 'Register New Hotel Property' : 'Update Hotel Profile & Details'}</h3>
+            </div>
+            <div className="hotel-modal-body" data-lenis-prevent>
             <form onSubmit={handleSaveHotelInfo}>
               <div className="form-group">
                 <label>Hotel / Property Name</label>
@@ -1278,6 +1323,7 @@ const HotelDashboard = () => {
                 <button type="submit" className="btn-save">{isRegisteringNewHotel ? 'Register Hotel' : 'Save Changes'}</button>
               </div>
             </form>
+            </div>
           </div>
         </div>,
         document.body
@@ -1285,9 +1331,18 @@ const HotelDashboard = () => {
 
       {/* ROOM MODAL */}
       {showRoomModal && createPortal(
-        <div className="modal-overlay">
-          <div className="hotel-modal-card">
-            <h3>{editingRoom ? 'Edit Hotel Room' : 'Add New Hotel Room'}</h3>
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          data-lenis-prevent
+          onClick={(e) => { if (e.target === e.currentTarget) setShowRoomModal(false); }}
+        >
+          <div className="hotel-modal-card" data-lenis-prevent>
+            <div className="hotel-modal-header">
+              <h3>{editingRoom ? 'Edit Hotel Room' : 'Add New Hotel Room'}</h3>
+            </div>
+            <div className="hotel-modal-body" data-lenis-prevent>
             <form onSubmit={handleSaveRoom}>
               <div className="form-group">
                 <label>Room Suite Type</label>
@@ -1389,6 +1444,7 @@ const HotelDashboard = () => {
                 <button type="submit" className="btn-save">Save Room</button>
               </div>
             </form>
+            </div>
           </div>
         </div>,
         document.body
