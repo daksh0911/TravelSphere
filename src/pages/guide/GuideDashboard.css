@@ -192,8 +192,13 @@
   align-items: center;
   gap: 0.65rem;
   overflow-x: auto;
+  overflow-y: hidden;
   border-bottom: 2px solid rgba(124, 45, 18, 0.08);
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+
+.guide-tabs-bar::-webkit-scrollbar {
+  display: none;
 }
 
 .guide-tabs-bar .tab-btn {

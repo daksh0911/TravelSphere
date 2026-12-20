@@ -3484,7 +3484,7 @@ const CustomerDashboard = () => {
                               placeholder="Any Origin (e.g. New York)"
                               value={flightSearch.from}
                               onChange={(e) => setFlightSearch(p => ({ ...p, from: e.target.value }))}
-                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                              style={{ width: '100%', paddingRight: '42px', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: '0 42px 0 0' }}
                             />
                             <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {flightSearch.from ? 'Origin city / airport' : 'All departure airports'}
@@ -3500,7 +3500,7 @@ const CustomerDashboard = () => {
                               onClick={() => setFlightSearch(p => ({ ...p, from: p.to, to: p.from }))}
                               style={{
                                 position: 'absolute',
-                                right: '-15px',
+                                right: '10px',
                                 top: '50%',
                                 transform: 'translateY(-50%)',
                                 width: '30px',
@@ -3532,7 +3532,7 @@ const CustomerDashboard = () => {
                               placeholder="Any Destination (e.g. London)"
                               value={flightSearch.to}
                               onChange={(e) => setFlightSearch(p => ({ ...p, to: e.target.value }))}
-                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                              style={{ width: '100%', paddingRight: '42px', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: '0 42px 0 0' }}
                             />
                             <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {flightSearch.to ? 'Destination city / airport' : 'All arrival airports'}
@@ -3577,7 +3577,7 @@ const CustomerDashboard = () => {
                                 setFlightSearch(p => ({ ...p, travellers: val }));
                                 if (flightSearchError) setFlightSearchError('');
                               }}
-                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                              style={{ width: '100%', paddingRight: '42px', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: '0 42px 0 0' }}
                             />
                             <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem' }}>
                               {Number(flightSearch.travellers) === 1 ? '1 Adult' : `${flightSearch.travellers || 1} Adults`}
@@ -3639,7 +3639,7 @@ const CustomerDashboard = () => {
                                 setTrainSearch(p => ({ ...p, from: e.target.value }));
                                 if (trainSearchError) setTrainSearchError('');
                               }}
-                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                              style={{ width: '100%', paddingRight: '42px', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: '0 42px 0 0' }}
                             />
                             <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {trainSearch.from ? 'Origin station / city' : 'Enter departure station'}
@@ -3655,7 +3655,7 @@ const CustomerDashboard = () => {
                               onClick={() => setTrainSearch(p => ({ ...p, from: p.to, to: p.from }))}
                               style={{
                                 position: 'absolute',
-                                right: '-15px',
+                                right: '10px',
                                 top: '50%',
                                 transform: 'translateY(-50%)',
                                 width: '30px',
@@ -3690,7 +3690,7 @@ const CustomerDashboard = () => {
                                 setTrainSearch(p => ({ ...p, to: e.target.value }));
                                 if (trainSearchError) setTrainSearchError('');
                               }}
-                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                              style={{ width: '100%', paddingRight: '42px', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: '0 42px 0 0' }}
                             />
                             <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {trainSearch.to ? 'Destination station / city' : 'Enter arrival station'}
@@ -3778,7 +3778,7 @@ const CustomerDashboard = () => {
                                 setBusSearch(p => ({ ...p, from: e.target.value }));
                                 if (busSearchError) setBusSearchError('');
                               }}
-                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                              style={{ width: '100%', paddingRight: '42px', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: '0 42px 0 0' }}
                             />
                             <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {busSearch.from ? 'Source city' : 'Enter boarding city'}
@@ -3794,7 +3794,7 @@ const CustomerDashboard = () => {
                               onClick={() => setBusSearch(p => ({ ...p, from: p.to, to: p.from }))}
                               style={{
                                 position: 'absolute',
-                                right: '-15px',
+                                right: '10px',
                                 top: '50%',
                                 transform: 'translateY(-50%)',
                                 width: '30px',
@@ -3829,7 +3829,7 @@ const CustomerDashboard = () => {
                                 setBusSearch(p => ({ ...p, to: e.target.value }));
                                 if (busSearchError) setBusSearchError('');
                               }}
-                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                              style={{ width: '100%', paddingRight: '42px', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: '0 42px 0 0' }}
                             />
                             <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {busSearch.to ? 'Destination city' : 'Enter dropping city'}
@@ -3917,7 +3917,7 @@ const CustomerDashboard = () => {
                                 setCarSearch(p => ({ ...p, from: e.target.value }));
                                 if (carSearchError) setCarSearchError('');
                               }}
-                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                              style={{ width: '100%', paddingRight: '42px', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: '0 42px 0 0' }}
                             />
                             <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {carSearch.from ? 'Pickup location' : 'Enter pickup hub'}
@@ -3933,7 +3933,7 @@ const CustomerDashboard = () => {
                               onClick={() => setCarSearch(p => ({ ...p, from: p.to, to: p.from }))}
                               style={{
                                 position: 'absolute',
-                                right: '-15px',
+                                right: '10px',
                                 top: '50%',
                                 transform: 'translateY(-50%)',
                                 width: '30px',
@@ -3967,7 +3967,7 @@ const CustomerDashboard = () => {
                                 setCarSearch(p => ({ ...p, to: e.target.value }));
                                 if (carSearchError) setCarSearchError('');
                               }}
-                              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: 0 }}
+                              style={{ width: '100%', paddingRight: '42px', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: '0 42px 0 0' }}
                             />
                             <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {carSearch.to ? 'Drop-off / destination' : 'Enter destination'}
