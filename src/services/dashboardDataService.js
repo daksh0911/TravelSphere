@@ -389,6 +389,7 @@ const getStored = (key, fallback) => {
     const data = localStorage.getItem(key);
     if (!data) return fallback;
     const parsed = JSON.parse(data);
+    if (Array.isArray(fallback) && !Array.isArray(parsed)) return fallback;
     // Only migrate legacy broken external image assets if needed; never wipe user-created or user-deleted records
     if (key === 'ts_hotel_rooms') {
       const fallbackRooms = Array.isArray(fallback) ? fallback : SEED_HOTEL_ROOMS;
@@ -585,17 +586,20 @@ export const dashboardService = {
 
   updateUserStatus: async (userId, newStatus) => {
     const users = getStored('ts_admin_users', SEED_USERS);
-    const updated = users.map(u => u.id === userId ? { ...u, status: newStatus, is_active: newStatus === 'ACTIVE' } : u);
+    const updated = users.map(u => String(u.id) === String(userId) ? { ...u, status: newStatus, is_active: newStatus === 'ACTIVE' } : u);
     setStored('ts_admin_users', updated);
-    try {
-      await api.put(`/users/${userId}/status`, { status: newStatus }, { timeout: 3000 });
-    } catch {
-      // Status remains available locally and will retry on the next dashboard load.
-    }
+    // Sync to backend in the background so UI responds instantaneously
+    api.put(`/users/${userId}/status`, { status: newStatus }, { timeout: 3000 }).catch(() => {});
     return { success: true };
   },
 
   // Contact Messages Handlers
+  markContactMessageRead: async (contactId) => {
+    const messages = getStored('ts_admin_contacts', SEED_CONTACT_MESSAGES);
+    const updated = messages.map(m => String(m.id) === String(contactId) ? { ...m, is_read: 1 } : m);
+    setStored('ts_admin_contacts', updated);
+    return { success: true };
+  },
   replyContactMessage: async (contactId, replyText) => {
     const messages = getStored('ts_admin_contacts', SEED_CONTACT_MESSAGES);
     const updated = messages.map(m => m.id === contactId ? {
@@ -642,22 +646,28 @@ export const dashboardService = {
 
   approveProvider: async (userId, role = 'agent') => {
     const users = getStored('ts_admin_users', SEED_USERS);
-    const updated = users.map(u => u.id === userId ? { ...u, status: 'ACTIVE' } : u);
+    const updated = users.map(u => String(u.id) === String(userId) ? { ...u, status: 'ACTIVE', is_active: true } : u);
     setStored('ts_admin_users', updated);
-    try {
-      await api.put(`/admin/providers/${role.toLowerCase()}/${userId}/approve`, { action: 'APPROVE' });
-    } catch { /* ignore */ }
+    api.put(`/admin/providers/${String(role).toLowerCase()}/${userId}/approve`, { action: 'APPROVE' }, { timeout: 3000 }).catch(() => {});
     return { success: true };
   },
 
   rejectProvider: async (userId, role = 'agent') => {
     const users = getStored('ts_admin_users', SEED_USERS);
-    const updated = users.map(u => u.id === userId ? { ...u, status: 'REJECTED' } : u);
+    const updated = users.map(u => String(u.id) === String(userId) ? { ...u, status: 'REJECTED', is_active: false } : u);
     setStored('ts_admin_users', updated);
-    try {
-      await api.put(`/admin/providers/${role.toLowerCase()}/${userId}/reject`, { action: 'REJECT' });
-    } catch { /* ignore */ }
+    api.put(`/admin/providers/${String(role).toLowerCase()}/${userId}/reject`, { action: 'REJECT' }, { timeout: 3000 }).catch(() => {});
     return { success: true };
+  },
+
+  restoreDefaultFaqs: () => {
+    setStored('ts_admin_faqs', SEED_ADMIN_FAQS);
+    return SEED_ADMIN_FAQS;
+  },
+
+  restoreDefaultReviews: () => {
+    setStored('ts_admin_reviews', SEED_ADMIN_REVIEWS);
+    return SEED_ADMIN_REVIEWS;
   },
 
   // Destination Management (Task 6)

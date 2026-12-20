@@ -63,10 +63,20 @@ const AdminDashboard = () => {
   const [selectedComplaint, setSelectedComplaint] = useState(null);
   const [replyText, setReplyText] = useState('');
   const [actionMsg, setActionMsg] = useState('');
+  const [busyUserIds, setBusyUserIds] = useState(() => ({}));
+
+  // Bookings / Complaints / Contact filter states
+  const [bookingsSearch, setBookingsSearch] = useState('');
+  const [bookingsStatusFilter, setBookingsStatusFilter] = useState('ALL');
+  const [complaintSearch, setComplaintSearch] = useState('');
+  const [complaintStatusFilter, setComplaintStatusFilter] = useState('ALL');
 
   // Contact Messages state
   const [selectedContact, setSelectedContact] = useState(null);
   const [contactReplyText, setContactReplyText] = useState('');
+  const [contactSearch, setContactSearch] = useState('');
+  const [contactStatusFilter, setContactStatusFilter] = useState('ALL');
+  const [contactReplyError, setContactReplyError] = useState('');
 
   // Editing package price modal state
   const [editingPackage, setEditingPackage] = useState(null);
@@ -75,7 +85,8 @@ const AdminDashboard = () => {
   // Destination Management state (Task 6)
   const [showDestModal, setShowDestModal] = useState(false);
   const [editingDest, setEditingDest] = useState(null);
-  const [destForm, setDestForm] = useState({ name: '', country: '', description: '', best_time_to_visit: '', image_url: '', price: 1250, is_active: true });
+  const [destForm, setDestForm] = useState({ name: '', country: '', description: '', best_time_to_visit: '', image_url: '', price: '1250', is_active: true });
+  const [destBudgetError, setDestBudgetError] = useState('');
 
   // Package Create/Edit state (Task 6)
   const [showPkgModal, setShowPkgModal] = useState(false);
@@ -103,8 +114,9 @@ const AdminDashboard = () => {
 
   // Coupon Management state (Task 6)
   const [showCouponModal, setShowCouponModal] = useState(false);
+  const [couponError, setCouponError] = useState('');
   const [couponForm, setCouponForm] = useState({
-    code: '', discount_type: 'percentage', discount_value: 15, min_amount: 100, max_uses: 200, expires_at: '2027-12-31'
+    code: '', discount_type: 'percentage', discount_value: '15', min_amount: '100', max_uses: '200', expires_at: '2027-12-31'
   });
 
   // FAQ Management state
@@ -142,24 +154,39 @@ const AdminDashboard = () => {
 
   const handleToggleUserStatus = async (userId, currentStatus) => {
     const nextStatus = currentStatus === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    setBusyUserIds(prev => ({ ...prev, [userId]: true }));
+    setData(prev => ({
+      ...prev,
+      users: (prev.users || []).map(u => String(u.id) === String(userId) ? { ...u, status: nextStatus, is_active: nextStatus === 'ACTIVE' } : u)
+    }));
     await dashboardService.updateUserStatus(userId, nextStatus);
+    setBusyUserIds(prev => ({ ...prev, [userId]: false }));
     setActionMsg(`User account status updated to ${nextStatus}`);
     setTimeout(() => setActionMsg(''), 3000);
-    loadAdminData();
   };
 
   const handleApproveProvider = async (userId, role = 'agent') => {
+    setBusyUserIds(prev => ({ ...prev, [userId]: true }));
+    setData(prev => ({
+      ...prev,
+      users: (prev.users || []).map(u => String(u.id) === String(userId) ? { ...u, status: 'ACTIVE', is_active: true } : u)
+    }));
     await dashboardService.approveProvider(userId, role);
+    setBusyUserIds(prev => ({ ...prev, [userId]: false }));
     setActionMsg('Service Provider account approved successfully!');
     setTimeout(() => setActionMsg(''), 3000);
-    loadAdminData();
   };
 
   const handleRejectProvider = async (userId, role = 'agent') => {
+    setBusyUserIds(prev => ({ ...prev, [userId]: true }));
+    setData(prev => ({
+      ...prev,
+      users: (prev.users || []).map(u => String(u.id) === String(userId) ? { ...u, status: 'REJECTED', is_active: false } : u)
+    }));
     await dashboardService.rejectProvider(userId, role);
+    setBusyUserIds(prev => ({ ...prev, [userId]: false }));
     setActionMsg('Service Provider account rejected and access blocked.');
     setTimeout(() => setActionMsg(''), 3000);
-    loadAdminData();
   };
 
   const handleResolveComplaint = async (complaintId) => {
@@ -191,19 +218,21 @@ const AdminDashboard = () => {
   // Destination Handlers
   const handleOpenNewDestModal = () => {
     setEditingDest(null);
-    setDestForm({ name: '', country: '', description: '', best_time_to_visit: '', image_url: '/destination-images/kyoto.webp', price: 1200, is_active: true });
+    setDestBudgetError('');
+    setDestForm({ name: '', country: '', description: '', best_time_to_visit: '', image_url: '/destination-images/kyoto.webp', price: '1200', is_active: true });
     setShowDestModal(true);
   };
 
   const handleOpenEditDestModal = (dest) => {
     setEditingDest(dest);
+    setDestBudgetError('');
     setDestForm({
       name: dest.name,
       country: dest.country,
       description: dest.description || '',
       best_time_to_visit: dest.best_time_to_visit || '',
       image_url: dest.image_url || '/destination-images/kyoto.webp',
-      price: dest.price || 1200,
+      price: dest.price !== undefined && dest.price !== null ? String(dest.price) : '',
       is_active: dest.is_active !== false
     });
     setShowDestModal(true);
@@ -211,7 +240,24 @@ const AdminDashboard = () => {
 
   const handleSaveDestination = async (e) => {
     e.preventDefault();
-    await dashboardService.saveDestination(editingDest ? { ...destForm, id: editingDest.id } : destForm);
+    const rawBudget = String(destForm.price ?? '').trim();
+    const parsedBudget = Number(rawBudget);
+    if (!rawBudget || Number.isNaN(parsedBudget)) {
+      setDestBudgetError('Enter a starting budget between $50 and $50,000.');
+      return;
+    }
+    if (parsedBudget < 50 || parsedBudget > 50000) {
+      setDestBudgetError('Starting budget must be between $50 and $50,000.');
+      return;
+    }
+    setDestBudgetError('');
+    const normalizedImage = String(destForm.image_url || '').trim() || '/destination-images/kyoto.webp';
+    const payload = {
+      ...destForm,
+      image_url: normalizedImage,
+      price: parsedBudget,
+    };
+    await dashboardService.saveDestination(editingDest ? { ...payload, id: editingDest.id } : payload);
     setActionMsg(editingDest ? 'Destination updated successfully!' : 'New Destination added to catalog!');
     setShowDestModal(false);
     setTimeout(() => setActionMsg(''), 3000);
@@ -289,11 +335,56 @@ const AdminDashboard = () => {
   // Coupon Handlers
   const handleSaveCoupon = async (e) => {
     e.preventDefault();
-    await dashboardService.saveCoupon(couponForm);
-    setActionMsg(`Coupon ${couponForm.code} created successfully!`);
+    const discountVal = Number(couponForm.discount_value);
+    const minAmountVal = Number(couponForm.min_amount);
+    const maxUsesVal = Number(couponForm.max_uses);
+    if (!couponForm.code.trim()) {
+      setCouponError('Enter a coupon code.');
+      return;
+    }
+    if (String(couponForm.discount_value).trim() === '' || Number.isNaN(discountVal) || discountVal <= 0) {
+      setCouponError('Enter a discount value greater than 0.');
+      return;
+    }
+    if (couponForm.discount_type === 'percentage' && discountVal > 100) {
+      setCouponError('Percentage discount cannot exceed 100%.');
+      return;
+    }
+    if (String(couponForm.min_amount).trim() === '' || Number.isNaN(minAmountVal) || minAmountVal < 0) {
+      setCouponError('Minimum order amount must be 0 or greater.');
+      return;
+    }
+    if (String(couponForm.max_uses).trim() === '' || !Number.isInteger(maxUsesVal) || maxUsesVal < 1) {
+      setCouponError('Max uses allowed must be a whole number of at least 1.');
+      return;
+    }
+    setCouponError('');
+    await dashboardService.saveCoupon({
+      ...couponForm,
+      code: couponForm.code.trim().toUpperCase(),
+      discount_value: discountVal,
+      min_amount: minAmountVal,
+      max_uses: maxUsesVal,
+    });
+    setActionMsg(`Coupon ${couponForm.code.trim().toUpperCase()} created successfully!`);
     setShowCouponModal(false);
+    setCouponForm({ code: '', discount_type: 'percentage', discount_value: '15', min_amount: '100', max_uses: '200', expires_at: '2027-12-31' });
     setTimeout(() => setActionMsg(''), 3000);
     loadAdminData();
+  };
+
+  const handleRestoreDefaultFaqs = () => {
+    const defaults = dashboardService.restoreDefaultFaqs();
+    setData(prev => ({ ...prev, faqs: defaults }));
+    setActionMsg('Default FAQs restored.');
+    setTimeout(() => setActionMsg(''), 3000);
+  };
+
+  const handleRestoreDefaultReviews = () => {
+    const defaults = dashboardService.restoreDefaultReviews();
+    setData(prev => ({ ...prev, reviews: defaults }));
+    setActionMsg('Sample reviews loaded.');
+    setTimeout(() => setActionMsg(''), 3000);
   };
 
   const handleDeleteCoupon = async (couponId) => {
@@ -354,9 +445,24 @@ const AdminDashboard = () => {
   };
 
   // Contact Messages Handlers
+  const handleMarkContactRead = async (contactId) => {
+    await dashboardService.markContactMessageRead(contactId);
+    setData(prev => ({
+      ...prev,
+      contactMessages: (prev.contactMessages || []).map(m => String(m.id) === String(contactId) ? { ...m, is_read: 1 } : m)
+    }));
+    setActionMsg('Message marked as read.');
+    setTimeout(() => setActionMsg(''), 2500);
+  };
+
   const handleReplyContactMessage = async (contactId) => {
-    if (!contactReplyText.trim()) return;
-    await dashboardService.replyContactMessage(contactId, contactReplyText);
+    if (!contactReplyText.trim()) {
+      setContactReplyError(`Please enter a reply message before sending.`);
+      setSelectedContact(contactId);
+      return;
+    }
+    setContactReplyError('');
+    await dashboardService.replyContactMessage(contactId, contactReplyText.trim());
     setActionMsg('Official reply recorded and dispatched to customer.');
     setSelectedContact(null);
     setContactReplyText('');
@@ -649,8 +755,12 @@ const AdminDashboard = () => {
                               <span className="pending-name">{p.name} ({p.company})</span>
                               <span className="pending-role">{p.role.replace('_', ' ')} • {p.email}</span>
                             </div>
-                            <button className="approve-action-btn" onClick={() => handleApproveProvider(p.id, p.role)}>
-                              <Check size={16} /> Approve Account
+                            <button
+                              className="approve-action-btn"
+                              disabled={Boolean(busyUserIds[p.id])}
+                              onClick={() => handleApproveProvider(p.id, p.role)}
+                            >
+                              <Check size={16} /> {busyUserIds[p.id] ? 'Approving...' : 'Approve Account'}
                             </button>
                           </div>
                         ))}
@@ -743,11 +853,14 @@ const AdminDashboard = () => {
                           </td>
                           <td>{formatDisplayDate(u.created_at)}</td>
                           <td>
-                            <button 
+                            <button
                               className={`toggle-status-btn ${u.status === 'ACTIVE' ? 'deactivate' : 'activate'}`}
+                              disabled={Boolean(busyUserIds[u.id])}
                               onClick={() => handleToggleUserStatus(u.id, u.status)}
                             >
-                              {u.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+                              {busyUserIds[u.id]
+                                ? 'Updating...'
+                                : u.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
                             </button>
                           </td>
                         </tr>
@@ -787,11 +900,19 @@ const AdminDashboard = () => {
                         <p className="approval-meta">Registration Date: {formatDisplayDate(p.created_at)}</p>
 
                         <div className="approval-actions">
-                          <button className="btn-approve" onClick={() => handleApproveProvider(p.id, p.role)}>
-                            <Check size={18} /> Approve Account
+                          <button
+                            className="btn-approve"
+                            disabled={Boolean(busyUserIds[p.id])}
+                            onClick={() => handleApproveProvider(p.id, p.role)}
+                          >
+                            <Check size={18} /> {busyUserIds[p.id] ? 'Approving...' : 'Approve Account'}
                           </button>
-                          <button className="btn-reject" onClick={() => handleRejectProvider(p.id, p.role)}>
-                            <X size={18} /> Reject
+                          <button
+                            className="btn-reject"
+                            disabled={Boolean(busyUserIds[p.id])}
+                            onClick={() => handleRejectProvider(p.id, p.role)}
+                          >
+                            <X size={18} /> {busyUserIds[p.id] ? 'Updating...' : 'Reject'}
                           </button>
                         </div>
                       </div>
@@ -817,8 +938,14 @@ const AdminDashboard = () => {
                 <div className="destinations-admin-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1.25rem', marginTop: '1.5rem' }}>
                   {(data.destinations || []).map(dest => (
                     <div key={dest.id} className="admin-dest-card" style={{ background: '#fff', borderRadius: '12px', overflow: 'hidden', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
-                      <div style={{ height: '160px', position: 'relative' }}>
-                        <SmartImage src={dest.image_url || '/destination-images/kyoto.webp'} alt={dest.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <div style={{ height: '160px', position: 'relative', overflow: 'hidden', background: '#ebe6de' }}>
+                        <SmartImage
+                          src={dest.image_url || '/destination-images/kyoto.webp'}
+                          fallback="/destination-images/kyoto.webp"
+                          alt={dest.name}
+                          className="admin-dest-img"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
                         <span style={{ position: 'absolute', bottom: '8px', left: '8px', background: 'rgba(0,0,0,0.7)', color: '#fff', fontSize: '0.75rem', padding: '0.2rem 0.6rem', borderRadius: '999px', backdropFilter: 'blur(4px)' }}>
                           {dest.country}
                         </span>
@@ -1014,7 +1141,15 @@ const AdminDashboard = () => {
                 </div>
 
                 <div className="faqs-list" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1.5rem' }}>
-                  {(data.faqs || []).map(faq => (
+                  {(data.faqs || []).length === 0 ? (
+                    <div className="admin-empty-box">
+                      <HelpCircle size={34} color="#94a3b8" />
+                      <p>No FAQs found yet. Add a new entry or restore the starter knowledge base.</p>
+                      <button type="button" className="admin-btn-secondary" onClick={handleRestoreDefaultFaqs}>
+                        Restore Default FAQs
+                      </button>
+                    </div>
+                  ) : (data.faqs || []).map(faq => (
                     <div key={faq.id} style={{ background: '#fff', borderRadius: '12px', padding: '1.25rem', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
                         <div style={{ flex: 1 }}>
@@ -1078,6 +1213,15 @@ const AdminDashboard = () => {
                 </div>
 
                 <div className="admin-table-container" style={{ marginTop: '1.5rem' }}>
+                  {(data.reviews || []).length === 0 ? (
+                    <div className="admin-empty-box">
+                      <Star size={34} color="#94a3b8" />
+                      <p>No customer reviews are currently loaded.</p>
+                      <button type="button" className="admin-btn-secondary" onClick={handleRestoreDefaultReviews}>
+                        Load Sample Reviews
+                      </button>
+                    </div>
+                  ) : (
                   <table className="admin-table">
                     <thead>
                       <tr>
@@ -1093,12 +1237,12 @@ const AdminDashboard = () => {
                         <tr key={review.id}>
                           <td><strong>{review.userName || review.customerName || 'Traveler'}</strong></td>
                           <td>
-                            <span style={{ color: '#eab308', fontWeight: '700' }}>★ {review.rating} / 5</span>
+                            <span style={{ color: '#eab308', fontWeight: '700', whiteSpace: 'nowrap' }}>★ {review.rating} / 5</span>
                           </td>
                           <td style={{ maxWidth: '400px', fontSize: '0.88rem', color: '#334155' }}>&quot;{review.comment}&quot;</td>
-                          <td style={{ color: '#64748b', fontSize: '0.8rem' }}>{formatDisplayDate(review.created_at, 'Recent')}</td>
+                          <td style={{ color: '#64748b', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>{formatDisplayDate(review.created_at, 'Recent')}</td>
                           <td>
-                            <button 
+                            <button
                               onClick={() => handleDeleteReview(review.id)}
                               style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', padding: '0.35rem 0.65rem', borderRadius: '6px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', cursor: 'pointer', fontSize: '0.8rem', fontWeight: '600' }}
                             >
@@ -1109,16 +1253,72 @@ const AdminDashboard = () => {
                       ))}
                     </tbody>
                   </table>
+                  )}
                 </div>
               </div>
             )}
 
             {/* BOOKINGS & REVENUE TAB */}
-            {activeTab === 'bookings' && (
+            {activeTab === 'bookings' && (() => {
+              const allBookings = data.bookings || [];
+              const filteredBookings = allBookings.filter(b => {
+                const st = String(b.status || '').toUpperCase();
+                const matchesStatus = bookingsStatusFilter === 'ALL' || st === bookingsStatusFilter;
+                const q = bookingsSearch.trim().toLowerCase();
+                const matchesQuery = !q ||
+                  String(b.id || '').toLowerCase().includes(q) ||
+                  String(b.customerName || '').toLowerCase().includes(q) ||
+                  String(b.serviceTitle || '').toLowerCase().includes(q);
+                return matchesStatus && matchesQuery;
+              });
+              const confirmedCount = allBookings.filter(b => String(b.status || '').toLowerCase() === 'confirmed').length;
+              const pendingPaymentCount = allBookings.filter(b => String(b.paymentStatus || '').toLowerCase() !== 'paid').length;
+              const totalBookingValue = allBookings.reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+              return (
               <div className="tab-pane">
                 <div className="section-title-box">
                   <h3>Master Booking & Payment Audit Ledger</h3>
                   <p>View real-time payment status, booking codes, and total transaction amounts.</p>
+                </div>
+
+                <div className="bookings-kpi-strip">
+                  <div className="bookings-kpi-tile">
+                    <span>Total Bookings</span>
+                    <strong>{allBookings.length}</strong>
+                  </div>
+                  <div className="bookings-kpi-tile">
+                    <span>Confirmed</span>
+                    <strong style={{ color: '#065f46' }}>{confirmedCount}</strong>
+                  </div>
+                  <div className="bookings-kpi-tile">
+                    <span>Pending Payment</span>
+                    <strong style={{ color: '#92400e' }}>{pendingPaymentCount}</strong>
+                  </div>
+                  <div className="bookings-kpi-tile">
+                    <span>Total Ledger Value</span>
+                    <strong>{formatPrice(totalBookingValue, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</strong>
+                  </div>
+                </div>
+
+                <div className="pane-filter-bar">
+                  <div className="search-box">
+                    <Search size={18} />
+                    <input
+                      type="text"
+                      placeholder="Search bookings by ID, customer, or service..."
+                      value={bookingsSearch}
+                      onChange={e => setBookingsSearch(e.target.value)}
+                    />
+                  </div>
+                  <div className="role-filter-group">
+                    <Filter size={16} />
+                    <select value={bookingsStatusFilter} onChange={e => setBookingsStatusFilter(e.target.value)}>
+                      <option value="ALL">All Statuses ({allBookings.length})</option>
+                      <option value="CONFIRMED">Confirmed</option>
+                      <option value="PENDING">Pending</option>
+                      <option value="CANCELLED">Cancelled</option>
+                    </select>
+                  </div>
                 </div>
 
                 <div className="admin-table-container">
@@ -1135,42 +1335,89 @@ const AdminDashboard = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {data.bookings.map((booking) => (
+                      {filteredBookings.length === 0 ? (
+                        <tr>
+                          <td colSpan="7" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+                            No bookings match your current filter.
+                          </td>
+                        </tr>
+                      ) : filteredBookings.map((booking) => (
                         <tr key={booking.id}>
                           <td><strong>#{booking.id}</strong></td>
                           <td>{booking.customerName}</td>
                           <td>{booking.serviceTitle}</td>
-                          <td>{formatDisplayDate(booking.schedule)}</td>
-                          <td>{formatPrice(booking.amount, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</td>
-                          <td><span className={`status-badge ${booking.status.toLowerCase()}`}>{booking.status.toUpperCase()}</span></td>
-                          <td><span className={`status-tag ${booking.paymentStatus.toLowerCase().replaceAll(' ', '-')}`}>{booking.paymentStatus.toUpperCase()}</span></td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(booking.schedule)}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}><strong>{formatPrice(booking.amount, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</strong></td>
+                          <td><span className={`status-badge ${String(booking.status || '').toLowerCase()}`}>{String(booking.status || 'UNKNOWN').toUpperCase()}</span></td>
+                          <td><span className={`status-tag ${String(booking.paymentStatus || '').toLowerCase().replaceAll(' ', '-')}`}>{String(booking.paymentStatus || 'PENDING').toUpperCase()}</span></td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {/* COMPLAINTS & SUPPORT TAB */}
-            {activeTab === 'complaints' && (
+            {activeTab === 'complaints' && (() => {
+              const allComplaints = data.complaints || [];
+              const filteredComplaints = allComplaints.filter(cmp => {
+                const isResolved = String(cmp.status || '').toLowerCase() === 'resolved';
+                const matchesStatus =
+                  complaintStatusFilter === 'ALL' ||
+                  (complaintStatusFilter === 'RESOLVED' ? isResolved : !isResolved);
+                const q = complaintSearch.trim().toLowerCase();
+                const matchesQuery = !q ||
+                  String(cmp.id || '').toLowerCase().includes(q) ||
+                  String(cmp.subject || '').toLowerCase().includes(q) ||
+                  String(cmp.customerName || '').toLowerCase().includes(q) ||
+                  String(cmp.message || '').toLowerCase().includes(q);
+                return matchesStatus && matchesQuery;
+              });
+              return (
               <div className="tab-pane">
                 <div className="section-title-box">
                   <h3>Customer Complaints & Support Resolution Center</h3>
                   <p>Handle user grievances, payment refund queries, and service inquiries.</p>
                 </div>
 
+                <div className="pane-filter-bar">
+                  <div className="search-box">
+                    <Search size={18} />
+                    <input
+                      type="text"
+                      placeholder="Search tickets by ID, customer, or subject..."
+                      value={complaintSearch}
+                      onChange={e => setComplaintSearch(e.target.value)}
+                    />
+                  </div>
+                  <div className="role-filter-group">
+                    <Filter size={16} />
+                    <select value={complaintStatusFilter} onChange={e => setComplaintStatusFilter(e.target.value)}>
+                      <option value="ALL">All Tickets ({allComplaints.length})</option>
+                      <option value="OPEN">Open / Pending</option>
+                      <option value="RESOLVED">Resolved</option>
+                    </select>
+                  </div>
+                </div>
+
                 <div className="complaints-list">
-                  {data.complaints.map(cmp => (
+                  {filteredComplaints.length === 0 ? (
+                    <div className="admin-empty-box">
+                      <MessageSquare size={34} color="#94a3b8" />
+                      <p>No support tickets match your current filter.</p>
+                    </div>
+                  ) : filteredComplaints.map(cmp => (
                     <div key={cmp.id} className="complaint-card">
                       <div className="cmp-header">
                         <div>
                           <span className="cmp-id">{cmp.id}</span>
                           <h4>{cmp.subject}</h4>
                         </div>
-                        <span className={`status-badge ${cmp.status.toLowerCase().replace(' ', '-')}`}>{cmp.status}</span>
+                        <span className={`status-badge ${String(cmp.status || '').toLowerCase().replace(' ', '-')}`}>{cmp.status}</span>
                       </div>
-                      
+
                       <div className="cmp-details">
                         <p><strong>Customer:</strong> {cmp.customerName} • <strong>Category:</strong> {cmp.category} • <strong>Submitted:</strong> {formatDisplayDate(cmp.createdAt)}</p>
                         <div className="cmp-body-box">{cmp.message}</div>
@@ -1183,8 +1430,8 @@ const AdminDashboard = () => {
 
                         {cmp.status !== 'Resolved' && (
                           <div className="cmp-reply-form">
-                            <input 
-                              type="text" 
+                            <input
+                              type="text"
                               placeholder="Write admin resolution response..."
                               value={selectedComplaint === cmp.id ? replyText : ''}
                               onChange={e => { setSelectedComplaint(cmp.id); setReplyText(e.target.value); }}
@@ -1199,26 +1446,66 @@ const AdminDashboard = () => {
                   ))}
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {/* CONTACT MESSAGES INBOX */}
-            {activeTab === 'contacts' && (
+            {activeTab === 'contacts' && (() => {
+              const allMessages = data.contactMessages || [];
+              const filteredMessages = allMessages.filter(msg => {
+                const isReplied = Boolean(msg.replied_at);
+                const isRead = Boolean(msg.is_read);
+                const matchesStatus =
+                  contactStatusFilter === 'ALL' ||
+                  (contactStatusFilter === 'UNREAD' && !isRead && !isReplied) ||
+                  (contactStatusFilter === 'READ' && isRead && !isReplied) ||
+                  (contactStatusFilter === 'REPLIED' && isReplied);
+                const q = contactSearch.trim().toLowerCase();
+                const matchesQuery = !q ||
+                  String(msg.name || '').toLowerCase().includes(q) ||
+                  String(msg.email || '').toLowerCase().includes(q) ||
+                  String(msg.subject || '').toLowerCase().includes(q) ||
+                  String(msg.message || '').toLowerCase().includes(q);
+                return matchesStatus && matchesQuery;
+              });
+              return (
               <div className="tab-pane">
                 <div className="section-title-box">
                   <h3>Customer Contact Inquiries & Support Inbox</h3>
                   <p>Centralized inbox for messages submitted via the public contact form. Track read status, audit dates, and dispatch official replies.</p>
                 </div>
 
-                <div className="complaints-list" style={{ marginTop: '1.5rem' }}>
-                  {(data.contactMessages || []).length === 0 ? (
-                    <div style={{ padding: '2.5rem', textAlign: 'center', background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                      <Mail size={36} color="#94a3b8" style={{ margin: '0 auto 0.75rem' }} />
-                      <p style={{ color: '#64748b', margin: 0, fontWeight: 600 }}>No contact messages in inbox right now.</p>
+                <div className="pane-filter-bar">
+                  <div className="search-box">
+                    <Search size={18} />
+                    <input
+                      type="text"
+                      placeholder="Search messages by sender, email, or subject..."
+                      value={contactSearch}
+                      onChange={e => setContactSearch(e.target.value)}
+                    />
+                  </div>
+                  <div className="role-filter-group">
+                    <Filter size={16} />
+                    <select value={contactStatusFilter} onChange={e => setContactStatusFilter(e.target.value)}>
+                      <option value="ALL">All Messages ({allMessages.length})</option>
+                      <option value="UNREAD">Unread</option>
+                      <option value="READ">Read</option>
+                      <option value="REPLIED">Replied</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="complaints-list" style={{ marginTop: '1rem' }}>
+                  {filteredMessages.length === 0 ? (
+                    <div className="admin-empty-box">
+                      <Mail size={36} color="#94a3b8" />
+                      <p>No contact messages match your current filter.</p>
                     </div>
                   ) : (
-                    (data.contactMessages || []).map(msg => (
+                    filteredMessages.map(msg => (
                       <div key={msg.id} className="complaint-card" style={{ borderLeft: msg.is_read ? '4px solid #cbd5e1' : '4px solid #0284c7' }}>
-                        <div className="cmp-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                        <div className="cmp-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap' }}>
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
                               <span className="cmp-id">MSG-#{msg.id}</span>
@@ -1226,9 +1513,19 @@ const AdminDashboard = () => {
                             </div>
                             <h4 style={{ margin: '0.25rem 0', fontSize: '1.1rem', color: '#0f172a' }}>{msg.subject || 'Travel Inquiry'}</h4>
                           </div>
-                          <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            {!msg.is_read && !msg.replied_at && (
+                              <button
+                                type="button"
+                                className="admin-btn-secondary"
+                                style={{ padding: '0.28rem 0.65rem', fontSize: '0.74rem' }}
+                                onClick={() => handleMarkContactRead(msg.id)}
+                              >
+                                Mark as Read
+                              </button>
+                            )}
                             {msg.replied_at ? (
-                              <span style={{ background: '#dcfce7', color: '#15803d', padding: '0.25rem 0.65rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                              <span style={{ background: '#dcfce7', color: '#15803d', padding: '0.25rem 0.65rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
                                 <Check size={12} /> Replied ({formatDisplayDate(msg.replied_at)})
                               </span>
                             ) : msg.is_read ? (
@@ -1236,7 +1533,7 @@ const AdminDashboard = () => {
                                 Read
                               </span>
                             ) : (
-                              <span style={{ background: '#fee2e2', color: '#dc2626', padding: '0.25rem 0.65rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 800 }}>
+                              <span style={{ background: '#fee2e2', color: '#dc2626', padding: '0.25rem 0.65rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 800, whiteSpace: 'nowrap' }}>
                                 ● New Inquiry
                               </span>
                             )}
@@ -1260,21 +1557,24 @@ const AdminDashboard = () => {
                           <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap' }}>
                             <div style={{ flex: 1, minWidth: '280px' }}>
                               <div style={{ display: 'flex', gap: '0.5rem' }}>
-                                <input 
-                                  type="text" 
+                                <input
+                                  type="text"
                                   placeholder={`Reply to ${msg.name}...`}
                                   value={selectedContact === msg.id ? contactReplyText : ''}
-                                  onChange={e => { setSelectedContact(msg.id); setContactReplyText(e.target.value); }}
+                                  onChange={e => { setSelectedContact(msg.id); setContactReplyText(e.target.value); if (contactReplyError) setContactReplyError(''); }}
                                   style={{ flex: 1, padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem' }}
                                 />
-                                <button 
+                                <button
                                   type="button"
                                   onClick={() => handleReplyContactMessage(msg.id)}
-                                  style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.55rem 1rem', background: '#0284c7', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer' }}
+                                  style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.55rem 1rem', background: '#0284c7', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', whiteSpace: 'nowrap' }}
                                 >
                                   <Send size={14} /> Send Reply
                                 </button>
                               </div>
+                              {contactReplyError && selectedContact === msg.id && (
+                                <span className="admin-form-error" role="alert">{contactReplyError}</span>
+                              )}
                             </div>
                             <button
                               type="button"
@@ -1290,7 +1590,8 @@ const AdminDashboard = () => {
                   )}
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {/* ADMIN PROFILE TAB */}
             {activeTab === 'profile' && (
@@ -1412,8 +1713,8 @@ const AdminDashboard = () => {
 
       {/* DESTINATION MODAL (Task 6) */}
       {showDestModal && createPortal(
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="admin-modal-card">
+        <div className="modal-overlay" data-lenis-prevent style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="admin-modal-card" data-lenis-prevent>
             <h3>{editingDest ? 'Edit Destination' : 'Add New Destination'}</h3>
             <form onSubmit={handleSaveDestination}>
               <label>Destination Name</label>
@@ -1454,19 +1755,30 @@ const AdminDashboard = () => {
                 rows="3"
                 style={{ width: '100%', padding: '0.6rem', borderRadius: '8px', border: '1px solid #cbd5e1', marginBottom: '0.75rem' }}
               />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1rem', alignItems: 'center' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1rem', alignItems: 'start' }}>
                 <div>
-                  <label>Starting Budget ($)</label>
-                  <input 
-                    type="number" 
-                    value={destForm.price || 1200} 
-                    onChange={e => setDestForm({ ...destForm, price: parseFloat(e.target.value) || 0 })}
-                    placeholder="1200"
-                    min="1"
+                  <label htmlFor="dest-budget-input">Starting Budget ($)</label>
+                  <input
+                    id="dest-budget-input"
+                    type="number"
+                    value={destForm.price}
+                    onChange={e => {
+                      setDestForm({ ...destForm, price: e.target.value });
+                      if (destBudgetError) setDestBudgetError('');
+                    }}
+                    placeholder="50 - 50000"
+                    min="50"
+                    max="50000"
+                    step="1"
                     required
                   />
+                  {destBudgetError ? (
+                    <span className="admin-form-error" role="alert">{destBudgetError}</span>
+                  ) : (
+                    <span className="admin-field-hint">Allowed range: $50 – $50,000</span>
+                  )}
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.2rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.8rem' }}>
                   <input
                     type="checkbox"
                     id="dest-active-check"
@@ -1490,8 +1802,8 @@ const AdminDashboard = () => {
 
       {/* PACKAGE CREATION MODAL (Task 6) */}
       {showPkgModal && createPortal(
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="admin-modal-card">
+        <div className="modal-overlay" data-lenis-prevent style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="admin-modal-card" data-lenis-prevent>
             <h3>{editingPkg ? 'Edit Tour Package' : 'Create New Tour Package'}</h3>
             <form onSubmit={handleSavePackage}>
               <label>Package Title</label>
@@ -1605,23 +1917,28 @@ const AdminDashboard = () => {
 
       {/* COUPON CREATION MODAL (Task 6) */}
       {showCouponModal && createPortal(
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="admin-modal-card">
+        <div className="modal-overlay" data-lenis-prevent style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="admin-modal-card" data-lenis-prevent>
             <h3>Create Promotional Coupon</h3>
             <form onSubmit={handleSaveCoupon}>
+              {couponError && (
+                <div className="admin-form-error" role="alert" style={{ marginBottom: '0.75rem', padding: '0.5rem 0.75rem', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px' }}>
+                  {couponError}
+                </div>
+              )}
               <label>Coupon Promo Code</label>
-              <input 
-                type="text" 
-                value={couponForm.code} 
-                onChange={e => setCouponForm({ ...couponForm, code: e.target.value.toUpperCase() })}
+              <input
+                type="text"
+                value={couponForm.code}
+                onChange={e => { setCouponForm({ ...couponForm, code: e.target.value.toUpperCase() }); if (couponError) setCouponError(''); }}
                 placeholder="e.g. FESTIVE25"
                 required
               />
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div>
                   <label>Discount Type</label>
-                  <select 
-                    value={couponForm.discount_type} 
+                  <select
+                    value={couponForm.discount_type}
                     onChange={e => setCouponForm({ ...couponForm, discount_type: e.target.value })}
                     style={{ width: '100%', padding: '0.6rem', borderRadius: '8px', border: '1px solid #cbd5e1' }}
                   >
@@ -1631,11 +1948,12 @@ const AdminDashboard = () => {
                 </div>
                 <div>
                   <label>Discount Value</label>
-                  <input 
-                    type="number" 
-                    value={couponForm.discount_value} 
-                    onChange={e => setCouponForm({ ...couponForm, discount_value: parseFloat(e.target.value) || 0 })}
+                  <input
+                    type="number"
+                    value={couponForm.discount_value}
+                    onChange={e => { setCouponForm({ ...couponForm, discount_value: e.target.value }); if (couponError) setCouponError(''); }}
                     min="1"
+                    max={couponForm.discount_type === 'percentage' ? '100' : undefined}
                     required
                   />
                 </div>
@@ -1643,35 +1961,38 @@ const AdminDashboard = () => {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginTop: '0.75rem' }}>
                 <div>
                   <label>Min Order Amount ($)</label>
-                  <input 
-                    type="number" 
-                    value={couponForm.min_amount} 
-                    onChange={e => setCouponForm({ ...couponForm, min_amount: parseFloat(e.target.value) || 0 })}
+                  <input
+                    type="number"
+                    value={couponForm.min_amount}
+                    onChange={e => { setCouponForm({ ...couponForm, min_amount: e.target.value }); if (couponError) setCouponError(''); }}
                     min="0"
                     required
                   />
                 </div>
                 <div>
-                  <label>Max Uses Allowed</label>
-                  <input 
-                    type="number" 
-                    value={couponForm.max_uses} 
-                    onChange={e => setCouponForm({ ...couponForm, max_uses: parseInt(e.target.value) || 100 })}
+                  <label htmlFor="coupon-max-uses">Max Uses Allowed</label>
+                  <input
+                    id="coupon-max-uses"
+                    type="number"
+                    value={couponForm.max_uses}
+                    onChange={e => { setCouponForm({ ...couponForm, max_uses: e.target.value }); if (couponError) setCouponError(''); }}
                     min="1"
+                    step="1"
+                    placeholder="e.g. 200"
                     required
                   />
                 </div>
               </div>
               <label style={{ marginTop: '0.75rem' }}>Expiry Date</label>
-              <input 
-                type="date" 
+              <input
+                type="date"
                 min={new Date().toLocaleDateString('en-CA')}
-                value={couponForm.expires_at} 
+                value={couponForm.expires_at}
                 onChange={e => setCouponForm({ ...couponForm, expires_at: e.target.value })}
                 required
               />
               <div className="modal-actions">
-                <button type="button" className="btn-cancel" onClick={() => setShowCouponModal(false)}>Cancel</button>
+                <button type="button" className="btn-cancel" onClick={() => { setShowCouponModal(false); setCouponError(''); }}>Cancel</button>
                 <button type="submit" className="btn-save">Publish Coupon</button>
               </div>
             </form>
@@ -1682,8 +2003,8 @@ const AdminDashboard = () => {
 
       {/* FAQ CREATION & EDIT MODAL */}
       {showFaqModal && createPortal(
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="admin-modal-card">
+        <div className="modal-overlay" data-lenis-prevent style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="admin-modal-card" data-lenis-prevent>
             <h3>{editingFaq ? 'Edit FAQ Knowledge Base Entry' : 'Add New FAQ Knowledge Base Entry'}</h3>
             <form onSubmit={handleSaveFaq}>
               <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '0.75rem' }}>
@@ -1732,16 +2053,21 @@ const AdminDashboard = () => {
                 required
               />
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem' }}>
-                <input 
-                  type="checkbox" 
-                  id="faqActiveCheck"
-                  checked={faqForm.is_active} 
-                  onChange={e => setFaqForm({ ...faqForm, is_active: e.target.checked })}
-                />
-                <label htmlFor="faqActiveCheck" style={{ margin: 0, fontWeight: 600, color: '#334155', cursor: 'pointer', fontSize: '0.9rem' }}>
-                  Live & Visible to Public Travelers (is_active)
-                </label>
+              <div style={{ marginBottom: '1.25rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <input
+                    type="checkbox"
+                    id="faqActiveCheck"
+                    checked={faqForm.is_active}
+                    onChange={e => setFaqForm({ ...faqForm, is_active: e.target.checked })}
+                  />
+                  <label htmlFor="faqActiveCheck" style={{ margin: 0, fontWeight: 600, color: '#334155', cursor: 'pointer', fontSize: '0.9rem' }}>
+                    Show this FAQ publicly
+                  </label>
+                </div>
+                <span className="admin-field-hint" style={{ marginLeft: '1.5rem' }}>
+                  When checked, travelers can see this answer on the Support &amp; FAQs page. Uncheck to keep it as a hidden draft.
+                </span>
               </div>
 
               <div className="modal-actions">
