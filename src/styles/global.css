@@ -42,21 +42,101 @@ p {
 
 /* Custom luxury scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--color-bg-alt);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
   background: rgba(163, 112, 76, 0.35);
-  border-radius: 4px;
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-primary);
+}
+
+/* Inset, corner-aligned scrollbars for all rounded modals, dialogs, and cards */
+[role="dialog"],
+[role="dialog"] > *,
+.modal-card,
+.modal-content,
+.checkout-modal,
+.admin-modal-card,
+.agent-modal-card,
+.hotel-modal-card,
+.transport-modal-card,
+.guide-modal-card,
+.booking-modal,
+.detail-modal {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.5) transparent;
+}
+
+[role="dialog"]::-webkit-scrollbar,
+[role="dialog"] > *::-webkit-scrollbar,
+.modal-card::-webkit-scrollbar,
+.modal-content::-webkit-scrollbar,
+.checkout-modal::-webkit-scrollbar,
+.admin-modal-card::-webkit-scrollbar,
+.agent-modal-card::-webkit-scrollbar,
+.hotel-modal-card::-webkit-scrollbar,
+.transport-modal-card::-webkit-scrollbar,
+.guide-modal-card::-webkit-scrollbar,
+.booking-modal::-webkit-scrollbar,
+.detail-modal::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+[role="dialog"]::-webkit-scrollbar-track,
+[role="dialog"] > *::-webkit-scrollbar-track,
+.modal-card::-webkit-scrollbar-track,
+.modal-content::-webkit-scrollbar-track,
+.checkout-modal::-webkit-scrollbar-track,
+.admin-modal-card::-webkit-scrollbar-track,
+.agent-modal-card::-webkit-scrollbar-track,
+.hotel-modal-card::-webkit-scrollbar-track,
+.transport-modal-card::-webkit-scrollbar-track,
+.guide-modal-card::-webkit-scrollbar-track,
+.booking-modal::-webkit-scrollbar-track,
+.detail-modal::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 16px;
+}
+
+[role="dialog"]::-webkit-scrollbar-thumb,
+[role="dialog"] > *::-webkit-scrollbar-thumb,
+.modal-card::-webkit-scrollbar-thumb,
+.modal-content::-webkit-scrollbar-thumb,
+.checkout-modal::-webkit-scrollbar-thumb,
+.admin-modal-card::-webkit-scrollbar-thumb,
+.agent-modal-card::-webkit-scrollbar-thumb,
+.hotel-modal-card::-webkit-scrollbar-thumb,
+.transport-modal-card::-webkit-scrollbar-thumb,
+.guide-modal-card::-webkit-scrollbar-thumb,
+.booking-modal::-webkit-scrollbar-thumb,
+.detail-modal::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+
+[role="dialog"]::-webkit-scrollbar-thumb:hover,
+[role="dialog"] > *::-webkit-scrollbar-thumb:hover,
+.modal-card::-webkit-scrollbar-thumb:hover,
+.modal-content::-webkit-scrollbar-thumb:hover,
+.checkout-modal::-webkit-scrollbar-thumb:hover,
+.admin-modal-card::-webkit-scrollbar-thumb:hover,
+.agent-modal-card::-webkit-scrollbar-thumb:hover,
+.hotel-modal-card::-webkit-scrollbar-thumb:hover,
+.transport-modal-card::-webkit-scrollbar-thumb:hover,
+.guide-modal-card::-webkit-scrollbar-thumb:hover,
+.booking-modal::-webkit-scrollbar-thumb:hover,
+.detail-modal::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.7);
 }
 
 a {
