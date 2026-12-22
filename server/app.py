@@ -178,19 +178,26 @@ PORT = int(os.environ.get("PORT", 5000))
 
 
 def get_db_connection():
-    """Connect to MySQL travel_db on port 3306."""
+    """Connect to MySQL travel_db on port 3306 (with optional TLS/SSL for TiDB Cloud)."""
     if not PYMYSQL_AVAILABLE:
         raise RuntimeError("PyMySQL is not installed. Please install pymysql.")
-    return pymysql.connect(
-        host=os.environ.get("DB_HOST", "localhost"),
-        port=int(os.environ.get("DB_PORT", 3306)),
-        user=os.environ.get("DB_USER", "root"),
-        password=os.environ.get("DB_PASSWORD", ""),
-        database=os.environ.get("DB_NAME", "travel_db"),
-        connect_timeout=2,
-        autocommit=True,
-        cursorclass=pymysql.cursors.DictCursor
-    )
+    conn_kwargs = {
+        "host": os.environ.get("DB_HOST", "localhost"),
+        "port": int(os.environ.get("DB_PORT", 3306)),
+        "user": os.environ.get("DB_USER", "root"),
+        "password": os.environ.get("DB_PASSWORD", ""),
+        "database": os.environ.get("DB_NAME", "travel_db"),
+        "connect_timeout": 2,
+        "autocommit": True,
+        "cursorclass": pymysql.cursors.DictCursor,
+    }
+    db_ssl_ca = os.environ.get("DB_SSL_CA", "").strip()
+    db_ssl = os.environ.get("DB_SSL", "").strip().lower() in ("true", "1", "yes")
+    if db_ssl_ca:
+        conn_kwargs["ssl"] = {"ca": db_ssl_ca}
+    elif db_ssl:
+        conn_kwargs["ssl"] = {}
+    return pymysql.connect(**conn_kwargs)
 
 
 def hash_password_bcrypt(password: str) -> str:
