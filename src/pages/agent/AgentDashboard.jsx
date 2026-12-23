@@ -13,7 +13,6 @@ import {
   CheckCircle, 
   Edit, 
   Trash2, 
-  LogOut,
   Send,
   Compass,
   CreditCard,
@@ -37,8 +36,7 @@ import { removeRecordById } from '../../utils/recordOperations';
 import dashboardService from '../../services/dashboardDataService';
 import { generateBookingPDF } from '../../utils/pdfVoucher';
 import SmartImage from '../../components/common/SmartImage';
-import DashboardNav from '../../components/common/DashboardNav';
-import CurrencySwitcher from '../../components/common/CurrencySwitcher';
+import DashboardNavbar from '../../components/common/DashboardNavbar';
 import './AgentDashboard.css';
 
 const AgentDashboard = () => {
@@ -79,7 +77,6 @@ const AgentDashboard = () => {
   const [selectedBranch, setSelectedBranch] = useState('New York Global Flagship');
 
   // Notifications State
-  const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState([]);
 
   // Search & Filter States
@@ -633,138 +630,53 @@ const AgentDashboard = () => {
 
   return (
     <div className="agent-dashboard-container">
-      {/* 1. TOP HEADER & NAVIGATION BAR */}
-      <div className="agent-header dashboard-header">
-        <div className="agent-header-content dashboard-header-content">
-          <div className="agent-title-badge dashboard-title">
-            <div className="agent-logo-box">
-              <Compass size={28} className="agent-logo-icon" />
-            </div>
-            <div>
-              <div className="agent-title-row">
-                <h2>{agencyProfile.agency_name || 'Horizon Escapes & Expeditions'}</h2>
-                <span className="agent-license-badge">
-                  ★ IATA & ASTA Accredited
-                </span>
-              </div>
-              <p className="agent-header-subtitle">
-                Licensed Global Tour Operator • License #{agencyProfile.license_number || 'AGT-8829-NY-2026'}
-              </p>
-            </div>
+      {/* Unified Dashboard Navbar */}
+      <DashboardNavbar
+        brandIcon={Compass}
+        roleLabel="Travel Agent"
+        title={agencyProfile.agency_name || 'Horizon Escapes & Expeditions'}
+        userName={agentProfile.fullName}
+        userAvatar={agentProfile.avatarUrl}
+        userInitials="AG"
+        accentColor="#065f46"
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        notifications={notifications}
+        onMarkAllRead={() => setNotifications(prev => prev.map(n => ({ ...n, unread: false })))}
+        onLogout={() => { logout(); navigate('/login'); }}
+        extraControl={(
+          <div className="agent-branch-select-box" style={{ maxWidth: '100%', width: '100%', background: '#f8fafc', borderColor: '#e2e8f0' }}>
+            <Building size={14} style={{ color: '#065f46' }} />
+            <select
+              value={selectedBranch}
+              onChange={e => setSelectedBranch(e.target.value)}
+              aria-label="Branch hub"
+              style={{ width: '100%', border: 'none', background: 'transparent', fontSize: '0.8rem', fontWeight: 700, color: '#0f172a', outline: 'none' }}
+            >
+              <option value="New York Global Flagship">New York Flagship (#AGT-8829-NY)</option>
+              <option value="London European Operations">London Operations (#AGT-8829-LDN)</option>
+              <option value="Tokyo Asia-Pacific Division">Tokyo Division (#AGT-8829-TYO)</option>
+              <option value="Zurich Alpine Expeditions Hub">Zurich Alpine Hub (#AGT-8829-ZRH)</option>
+            </select>
           </div>
-
-          <div className="agent-header-actions dashboard-tools">
-            <CurrencySwitcher variant="dark" />
-            {/* Branch Selector Pill */}
-            <div className="agent-branch-select-box">
-              <Building size={14} className="agent-branch-icon" />
-              <div className="agent-branch-inner">
-                <span className="agent-branch-label">Branch Hub:</span>
-                <select 
-                  value={selectedBranch} 
-                  onChange={e => setSelectedBranch(e.target.value)}
-                  className="agent-branch-dropdown"
-                  aria-label="Branch hub"
-                >
-                  <option value="New York Global Flagship">New York Flagship (#AGT-8829-NY)</option>
-                  <option value="London European Operations">London Operations (#AGT-8829-LDN)</option>
-                  <option value="Tokyo Asia-Pacific Division">Tokyo Division (#AGT-8829-TYO)</option>
-                  <option value="Zurich Alpine Expeditions Hub">Zurich Alpine Hub (#AGT-8829-ZRH)</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Notification Bell */}
-            <div className="dashboard-alerts">
-              <button 
-                type="button" 
-                className="agent-bell-btn"
-                onClick={() => setShowNotifications(!showNotifications)}
-                aria-label="Notifications"
-                title="Notifications"
-              >
-                <Bell size={20} />
-                {notifications.some(n => n.unread) && (
-                  <span className="agent-bell-badge">
-                    {notifications.filter(n => n.unread).length}
-                  </span>
-                )}
-              </button>
-
-              {showNotifications && (
-                <div className="agent-notifications-dropdown">
-                  <div className="dropdown-header">
-                    <h4>Agent Notifications</h4>
-                    <button 
-                      type="button" 
-                      onClick={() => setNotifications(prev => prev.map(n => ({ ...n, unread: false })))}
-                      className="mark-all-read-btn"
-                    >
-                      Mark all read
-                    </button>
-                  </div>
-                  <div className="notifications-list">
-                    {notifications.length === 0 && <p className="notification-item">No pending booking or inquiry activity.</p>}
-                    {notifications.map(n => (
-                      <div key={n.id} className={`notification-item ${n.unread ? 'unread' : ''}`}>
-                        <p>{n.text}</p>
-                        <span className="notification-time">{n.time}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Agent Profile Pill */}
-            <div className="agent-user-profile dashboard-profile">
-              <div className="agent-avatar dashboard-avatar">
-                <SmartImage
-                  src={agentProfile.avatarUrl || '/guide-avatar.svg'}
-                  alt={agentProfile.fullName || 'Agent'}
-                  fallback="/guide-avatar.svg"
-                />
-              </div>
-              <div className="agent-info dashboard-identity">
-                <span className="agent-name">{agentProfile.fullName}</span>
-                <span className="agent-role-tag">{agentProfile.title}</span>
-                <span className="agent-role-tag">Last login: {formatDate(agentProfile.lastLogin) || 'Not recorded'}</span>
-              </div>
-              <button 
-                className="agent-logout-btn dashboard-logout"
-                onClick={() => { logout(); navigate('/login'); }}
-                title="Sign out of Agent Portal"
-              >
-                <LogOut size={16} /> Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+        )}
+        sections={[
+          { id: 'overview', icon: TrendingUp, name: 'Overview' },
+          { id: 'packages', icon: Package, name: `Packages (${packages.length})` },
+          { id: 'itineraries', icon: Calendar, name: 'Itineraries' },
+          { id: 'bookings', icon: Users, name: `Bookings (${bookings.length})`, badge: pendingBookingsCount, alert: true },
+          { id: 'inquiries', icon: MessageSquare, name: 'Inquiries', badge: pendingInquiriesCount, alert: true },
+          { id: 'tripplans', icon: Compass, name: `Trip Plans (${tripPlans.length})` },
+          { id: 'payments', icon: CreditCard, name: 'Payments' },
+          { id: 'profile', icon: Building2, name: 'Agency Info' },
+        ]}
+      />
 
       {actionMsg && (
         <div className="agent-toast-message">
           <CheckCircle size={18} /> {actionMsg}
         </div>
       )}
-
-      {/* 2. REORDERED & POLISHED DASHBOARD TABS BAR */}
-      <DashboardNav
-        className="agent-tabs-bar"
-        label="Agent portal sections"
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        sections={[
-          { id: 'overview', icon: TrendingUp, name: 'Overview & Analytics' },
-          { id: 'packages', icon: Package, name: `Tour Packages Catalog (${packages.length})` },
-          { id: 'itineraries', icon: Calendar, name: 'Itineraries & Schedules' },
-          { id: 'bookings', icon: Users, name: `Customer Bookings (${bookings.length})`, badge: pendingBookingsCount, alert: true },
-          { id: 'inquiries', icon: MessageSquare, name: 'Customer Inquiries', badge: pendingInquiriesCount, alert: true },
-          { id: 'tripplans', icon: Compass, name: `Custom Trip Plans (${tripPlans.length})` },
-          { id: 'payments', icon: CreditCard, name: 'Payments & Held Funds' },
-          { id: 'profile', icon: Building2, name: 'Agency Info & Profile' },
-        ]}
-      />
 
       <div className="agent-content-area">
         {loading ? (

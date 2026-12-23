@@ -9,11 +9,9 @@ import {
   Plus, 
   Edit, 
   Trash2, 
-  LogOut, 
   Clock, 
   MapPin, 
   Users,
-  Bell,
   DollarSign,
   TrendingUp,
   Search,
@@ -33,8 +31,7 @@ import { removeRecordById } from '../../utils/recordOperations';
 import dashboardService from '../../services/dashboardDataService';
 import { generateBookingPDF } from '../../utils/pdfVoucher';
 import SmartImage from '../../components/common/SmartImage';
-import DashboardNav from '../../components/common/DashboardNav';
-import CurrencySwitcher from '../../components/common/CurrencySwitcher';
+import DashboardNavbar from '../../components/common/DashboardNavbar';
 import './HotelDashboard.css';
 
 const HotelDashboard = () => {
@@ -53,7 +50,6 @@ const HotelDashboard = () => {
   const [actionMsg, setActionMsg] = useState('');
 
   // Notifications state
-  const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState([]);
 
   // Reservation Filter & Search state
@@ -364,108 +360,37 @@ const HotelDashboard = () => {
     setTimeout(() => setActionMsg(''), 5000);
   };
 
-  const unreadNotificationsCount = notifications.filter(n => n.unread).length;
-
   return (
     <div className="hotel-dashboard-container">
-      {/* Top Banner Bar */}
-      <header className="hotel-header dashboard-header">
-        <div className="hotel-header-content dashboard-header-content">
-          <div className="hotel-title-badge dashboard-title">
-            <Building size={28} className="hotel-logo-icon" aria-hidden="true" />
-            <div>
-              <h1>{hotelInfo.name || 'Aman Kyoto Luxury Pavilions'}</h1>
-              <p>Property Manager Hub • Live Reservation & Capacity Management</p>
-            </div>
-          </div>
-
-          <div className="dashboard-tools">
-            <CurrencySwitcher variant="dark" />
-            {/* Notifications Bell */}
-            <div className="dashboard-alerts">
-              <button
-                type="button"
-                className="hotel-bell-btn" 
-                onClick={() => setShowNotifications(!showNotifications)}
-                title="Notifications"
-                aria-label="Notifications"
-              >
-                <Bell size={18} />
-                {unreadNotificationsCount > 0 && (
-                  <span className="hotel-bell-badge">{unreadNotificationsCount}</span>
-                )}
-              </button>
-
-              {showNotifications && (
-                <div className="hotel-notifications-dropdown">
-                  <div className="notif-header">
-                    <h4>Property Activity & Alerts</h4>
-                    <button 
-                      type="button" 
-                      onClick={() => setNotifications(notifications.map(n => ({ ...n, unread: false })))}
-                      className="btn-mark-read"
-                    >
-                      Mark all read
-                    </button>
-                  </div>
-                  <div className="notif-list">
-                    {notifications.length === 0 && <div className="notif-item">No pending reservations.</div>}
-                    {notifications.map(n => (
-                      <div key={n.id} className={`notif-item ${n.unread ? 'unread' : ''}`}>
-                        <div className="notif-dot" />
-                        <div className="notif-content">
-                          <p>{n.text}</p>
-                          <small>{n.time}</small>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Manager Avatar Profile Pill */}
-            <div className="hotel-user-profile dashboard-profile">
-              <div className="hotel-avatar dashboard-avatar">
-                {managerProfile.avatarUrl ? (
-                  <SmartImage src={managerProfile.avatarUrl} alt="Manager" fallback="/guide-avatar.svg" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
-                ) : (
-                  managerProfile.fullName?.charAt(0) || 'K'
-                )}
-              </div>
-              <div className="hotel-info dashboard-identity">
-                <span className="hotel-name">{managerProfile.fullName}</span>
-                <span className="hotel-role-tag">{managerProfile.title}</span>
-              </div>
-              <button className="hotel-logout-btn dashboard-logout" onClick={() => { logout(); navigate('/login'); }}>
-                <LogOut size={15} /> Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
+      {/* Unified Dashboard Navbar */}
+      <DashboardNavbar
+        brandIcon={Building}
+        roleLabel="Hotel Manager"
+        title={hotelInfo.name || 'Aman Kyoto Luxury Pavilions'}
+        userName={managerProfile.fullName}
+        userAvatar={managerProfile.avatarUrl}
+        userInitials={managerProfile.fullName?.charAt(0) || 'K'}
+        accentColor="#78350f"
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        notifications={notifications}
+        onMarkAllRead={() => setNotifications(notifications.map(n => ({ ...n, unread: false })))}
+        onLogout={() => { logout(); navigate('/login'); }}
+        sections={[
+          { id: 'overview', icon: Sparkles, name: 'Overview' },
+          { id: 'hotel', icon: Building, name: 'Property' },
+          { id: 'rooms', icon: Bed, name: `Rooms (${rooms.length})` },
+          { id: 'reservations', icon: Calendar, name: `Reservations (${reservations.length})` },
+          { id: 'revenue', icon: DollarSign, name: 'Financials' },
+          { id: 'profile', icon: UserCheck, name: 'Profile' },
+        ]}
+      />
 
       {actionMsg && (
         <div className="hotel-toast-message">
           <CheckCircle size={18} /> {actionMsg}
         </div>
       )}
-
-      {/* Main Tabs Navigation */}
-      <DashboardNav
-        className="hotel-tabs-bar"
-        label="Hotel portal sections"
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        sections={[
-          { id: 'overview', icon: Sparkles, name: 'Overview & Analytics' },
-          { id: 'hotel', icon: Building, name: 'Hotel Profile & Facilities' },
-          { id: 'rooms', icon: Bed, name: `Room Suites & Inventory (${rooms.length})` },
-          { id: 'reservations', icon: Calendar, name: `Guest Reservations (${reservations.length})` },
-          { id: 'revenue', icon: DollarSign, name: 'Financials & Payouts' },
-          { id: 'profile', icon: UserCheck, name: 'Manager Profile' },
-        ]}
-      />
 
       <div className="hotel-content-area" role="main">
         {loading ? (

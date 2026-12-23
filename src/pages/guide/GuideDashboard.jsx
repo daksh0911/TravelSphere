@@ -8,7 +8,6 @@ import {
   DollarSign, 
   CheckCircle, 
   Edit, 
-  LogOut, 
   Clock, 
   Phone, 
   Globe, 
@@ -21,8 +20,7 @@ import { useCurrency } from '../../context/useCurrency';
 import dashboardService from '../../services/dashboardDataService';
 import './GuideDashboard.css';
 import SmartImage from '../../components/common/SmartImage';
-import DashboardNav from '../../components/common/DashboardNav';
-import CurrencySwitcher from '../../components/common/CurrencySwitcher';
+import DashboardNavbar from '../../components/common/DashboardNavbar';
 
 const GuideDashboard = () => {
   const { user, logout } = useAuth();
@@ -166,51 +164,29 @@ const GuideDashboard = () => {
 
   return (
     <div className="guide-dashboard-container">
-      {/* Top Banner Bar */}
-      <header className="guide-header dashboard-header">
-        <div className="guide-header-content dashboard-header-content">
-          <div className="guide-title-badge dashboard-title">
-            <Award size={28} className="guide-logo-icon" aria-hidden="true" />
-            <div>
-              <h1>{profile.fullName || 'Marco Rossi'}</h1>
-              <p>Certified Tour Guide Portal • Availability & Tour Schedules</p>
-            </div>
-          </div>
-
-          <div className="dashboard-tools">
-            <CurrencySwitcher variant="dark" />
-            <div className="guide-user-profile dashboard-profile">
-              <div className="guide-avatar dashboard-avatar">TG</div>
-              <div className="guide-info dashboard-identity">
-                <span className="guide-name">{profile.fullName || 'Marco Rossi'}</span>
-                <span className="guide-role-tag">★ {profile.rating || 4.95} Rating Guide</span>
-              </div>
-              <button className="guide-logout-btn dashboard-logout" onClick={() => { logout(); navigate('/login'); }}>
-                <LogOut size={16} /> Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
+      {/* Unified Dashboard Navbar */}
+      <DashboardNavbar
+        brandIcon={Award}
+        roleLabel="Tour Guide"
+        title={profile.fullName || 'Marco Rossi'}
+        userName={profile.fullName || 'Marco Rossi'}
+        userInitials="TG"
+        accentColor="#9a3412"
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onLogout={() => { logout(); navigate('/login'); }}
+        sections={[
+          { id: 'requests', icon: UserCheck, name: 'Tour Requests', badge: pendingRequests.length, alert: true },
+          { id: 'schedules', icon: Calendar, name: `Schedules (${acceptedTours.length})` },
+          { id: 'profile', icon: Award, name: 'Profile & Status' },
+        ]}
+      />
 
       {actionMsg && (
         <div className="guide-toast-message">
           <CheckCircle size={18} /> {actionMsg}
         </div>
       )}
-
-      {/* Main Tabs */}
-      <DashboardNav
-        className="guide-tabs-bar"
-        label="Tour guide portal sections"
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        sections={[
-          { id: 'requests', icon: UserCheck, name: 'Customer Tour Requests', badge: pendingRequests.length, alert: true },
-          { id: 'schedules', icon: Calendar, name: `Tour Schedules & Assigned Tours (${acceptedTours.length})` },
-          { id: 'profile', icon: Award, name: 'Guide Profile & Availability Status' },
-        ]}
-      />
 
       <div className="guide-content-area" role="main">
         {loading ? (

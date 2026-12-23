@@ -10,7 +10,6 @@ import {
   Plus, 
   Edit, 
   Trash2, 
-  LogOut, 
   Clock, 
   Users,
   Navigation,
@@ -23,8 +22,7 @@ import { formatDate } from '../../utils/dateFormat';
 import { removeRecordById } from '../../utils/recordOperations';
 import dashboardService from '../../services/dashboardDataService';
 import SmartImage from '../../components/common/SmartImage';
-import DashboardNav from '../../components/common/DashboardNav';
-import CurrencySwitcher from '../../components/common/CurrencySwitcher';
+import DashboardNavbar from '../../components/common/DashboardNavbar';
 import './TransportDashboard.css';
 
 const transportImageForType = (type) => ({
@@ -368,52 +366,30 @@ const TransportDashboard = () => {
 
   return (
     <div className="transport-dashboard-container">
-      {/* Top Banner Bar */}
-      <header className="transport-header dashboard-header">
-        <div className="transport-header-content dashboard-header-content">
-          <div className="transport-title-badge dashboard-title">
-            <Navigation size={28} className="transport-logo-icon" aria-hidden="true" />
-            <div>
-              <h1>{companyProfile.companyName || user?.company || 'Transport Provider'}</h1>
-              <p>Transport Provider Portal • Flight, Bus, Train & Car Fleet Operations</p>
-            </div>
-          </div>
-
-          <div className="dashboard-tools">
-            <CurrencySwitcher variant="dark" />
-            <div className="transport-user-profile dashboard-profile">
-              <div className="transport-avatar dashboard-avatar">{(user?.name || companyProfile.companyName || 'TP').split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</div>
-              <div className="transport-info dashboard-identity">
-                <span className="transport-name">{user?.name || 'Michael Chang'}</span>
-                <span className="transport-role-tag">Transport Operator Manager</span>
-              </div>
-              <button className="transport-logout-btn dashboard-logout" onClick={() => { logout(); navigate('/login'); }}>
-                <LogOut size={16} /> Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
+      {/* Unified Dashboard Navbar */}
+      <DashboardNavbar
+        brandIcon={Navigation}
+        roleLabel="Transport"
+        title={companyProfile.companyName || user?.company || 'Transport Provider'}
+        userName={user?.name || 'Michael Chang'}
+        userInitials={(user?.name || companyProfile.companyName || 'TP').split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}
+        accentColor="#0f172a"
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onLogout={() => { logout(); navigate('/login'); }}
+        sections={[
+          { id: 'services', icon: Navigation, name: `Routes & Fleet (${services.length})` },
+          { id: 'schedules', icon: Clock, name: 'Schedules' },
+          { id: 'bookings', icon: Users, name: `Reservations (${bookings.length})` },
+          { id: 'company', icon: Building2, name: 'Company Profile' },
+        ]}
+      />
 
       {actionMsg && (
         <div className="transport-toast-message">
           <CheckCircle size={18} /> {actionMsg}
         </div>
       )}
-
-      {/* Main Tabs */}
-      <DashboardNav
-        className="transport-tabs-bar"
-        label="Transport portal sections"
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        sections={[
-          { id: 'services', icon: Navigation, name: `Transport Routes & Fleet (${services.length})` },
-          { id: 'schedules', icon: Clock, name: 'Schedules & Departure Times' },
-          { id: 'bookings', icon: Users, name: `Passenger Reservations (${bookings.length})` },
-          { id: 'company', icon: Building2, name: 'Company Profile' },
-        ]}
-      />
 
       <div className="transport-content-area" role="main">
         {loading ? (

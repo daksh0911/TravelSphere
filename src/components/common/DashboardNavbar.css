@@ -1,0 +1,521 @@
+.ts-dash-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 950;
+  width: 100%;
+  height: 60px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+}
+
+.ts-dash-navbar-inner {
+  max-width: 1440px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.ts-dash-nav-left {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ts-dash-hamburger {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.ts-dash-hamburger:hover {
+  background: #f1f5f9;
+}
+
+.ts-dash-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.ts-dash-brand-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--dash-accent, #0f172a);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ts-dash-brand-text {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.ts-dash-brand-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 145px;
+}
+
+.ts-dash-role-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 0.18rem 0.5rem;
+  border-radius: 9999px;
+  background: #f1f5f9;
+  color: #334155;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ts-dash-desktop-tabs {
+  display: none;
+}
+
+.ts-dash-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.ts-dash-alerts-wrap {
+  position: relative;
+}
+
+.ts-dash-icon-btn {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ts-dash-bell-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+}
+
+.ts-dash-alerts-popover {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: min(320px, calc(100vw - 24px));
+  max-height: 70dvh;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 20px 40px -12px rgba(15, 23, 42, 0.2);
+  padding: 0.85rem;
+  z-index: 1200;
+}
+
+.ts-dash-alerts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 0.6rem;
+  margin-bottom: 0.6rem;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.ts-dash-alerts-head h4 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.ts-dash-alerts-head button {
+  background: none;
+  border: none;
+  color: #0284c7;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ts-dash-alerts-empty {
+  margin: 0;
+  padding: 0.75rem 0;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.84rem;
+}
+
+.ts-dash-alert-item {
+  padding: 0.55rem 0.65rem;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  color: #334155;
+}
+
+.ts-dash-alert-item.unread {
+  background: #f8fafc;
+  font-weight: 600;
+}
+
+.ts-dash-alert-item p {
+  margin: 0 0 0.2rem;
+}
+
+.ts-dash-alert-item span {
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.ts-dash-logout-btn {
+  height: 38px;
+  padding: 0 0.65rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.8rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ts-dash-logout-btn:hover {
+  background: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.ts-dash-user-img,
+.ts-dash-user-initials {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.ts-dash-user-initials {
+  background: var(--dash-accent, #0f172a);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ts-dash-logout-text {
+  display: none;
+}
+
+/* Mobile Slide-Over Drawer */
+.ts-dash-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(4px);
+  z-index: 99990;
+}
+
+.ts-dash-drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 82vw;
+  max-width: 300px;
+  background: #ffffff;
+  z-index: 99995;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  box-shadow: 12px 0 36px rgba(15, 23, 42, 0.22);
+}
+
+.ts-dash-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.ts-dash-drawer-user {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.ts-dash-drawer-avatar,
+.ts-dash-drawer-avatar-img {
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.ts-dash-drawer-avatar {
+  background: var(--dash-accent, #0f172a);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ts-dash-drawer-user-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ts-dash-drawer-user-meta strong {
+  font-size: 0.9rem;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ts-dash-drawer-user-meta span {
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.ts-dash-drawer-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.ts-dash-drawer-extra {
+  padding: 0.75rem 1rem 0.25rem;
+}
+
+.ts-dash-drawer-links {
+  flex: 1;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.ts-dash-drawer-link {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.6rem 0.75rem;
+  border-radius: 11px;
+  border: none;
+  background: transparent;
+  color: #334155;
+  font-size: 0.88rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ts-dash-drawer-link:hover {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.ts-dash-drawer-link.active {
+  background: var(--dash-accent, #0f172a);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.ts-dash-drawer-link-left {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.ts-dash-drawer-link-right {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.ts-dash-tab-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 0.4rem;
+  border-radius: 9999px;
+  background: #e2e8f0;
+  color: #0f172a;
+  font-size: 0.7rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ts-dash-tab-badge.alert {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.ts-dash-drawer-footer {
+  padding: 0.85rem 1rem 1.15rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.ts-dash-drawer-logout {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 11px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+  font-size: 0.88rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  .ts-dash-brand-title {
+    display: none;
+  }
+  .ts-dash-role-pill {
+    display: inline-flex;
+  }
+}
+
+@media (min-width: 640px) {
+  .ts-dash-navbar {
+    height: 64px;
+  }
+  .ts-dash-navbar-inner {
+    padding: 0 1.25rem;
+  }
+  .ts-dash-brand-title {
+    max-width: 220px;
+    font-size: 0.98rem;
+  }
+  .ts-dash-logout-text {
+    display: inline;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ts-dash-hamburger {
+    display: none;
+  }
+  .ts-dash-nav-left {
+    flex: 0 1 auto;
+  }
+  .ts-dash-desktop-tabs {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 0.25rem;
+  }
+  .ts-dash-desktop-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .ts-dash-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    padding: 0.46rem 0.78rem;
+    border-radius: 10px;
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-size: 0.82rem;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .ts-dash-tab-btn:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+  }
+  .ts-dash-tab-btn.active {
+    background: var(--dash-accent, #0f172a);
+    color: #ffffff;
+  }
+  .ts-dash-tab-btn.active .ts-dash-tab-badge {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+  }
+}

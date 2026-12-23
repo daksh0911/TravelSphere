@@ -15,7 +15,6 @@ import {
   TrendingUp, 
   AlertCircle, 
   FileText,
-  LogOut,
   Edit,
   Check,
   X,
@@ -28,7 +27,6 @@ import {
   Trash2,
   Mail,
   Send,
-  Bell,
   UserCog,
   Save
 } from 'lucide-react';
@@ -39,8 +37,7 @@ import { removeRecordById } from '../../utils/recordOperations';
 import dashboardService from '../../services/dashboardDataService';
 import './AdminDashboard.css';
 import SmartImage from '../../components/common/SmartImage';
-import DashboardNav from '../../components/common/DashboardNav';
-import CurrencySwitcher from '../../components/common/CurrencySwitcher';
+import DashboardNavbar from '../../components/common/DashboardNavbar';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 const AdminAnalytics = lazyWithRetry(() => import('./AdminAnalytics'));
 
@@ -97,7 +94,6 @@ const AdminDashboard = () => {
   });
 
   // Admin Profile & Notifications state
-  const [showNotifPopover, setShowNotifPopover] = useState(false);
   const [adminProfile, setAdminProfile] = useState(() => {
     try {
       const stored = JSON.parse(localStorage.getItem('ts_admin_profile') || '{}');
@@ -608,101 +604,44 @@ const AdminDashboard = () => {
 
   return (
     <div className="admin-dashboard-container">
-      {/* Top Banner Bar */}
-      <header className="admin-header dashboard-header">
-        <div className="admin-header-content dashboard-header-content">
-          <div className="admin-title-badge dashboard-title">
-            <ShieldCheck size={28} className="shield-icon" aria-hidden="true" />
-            <div>
-              <h1>Global TravelSphere Control Center</h1>
-              <p>Super Admin Portal • Management Overview</p>
-            </div>
-          </div>
-
-          <div className="admin-user-profile dashboard-tools">
-            <CurrencySwitcher variant="light" />
-            <div className="dashboard-alerts">
-              <button
-                type="button"
-                onClick={() => setShowNotifPopover(!showNotifPopover)}
-                style={{ background: '#1e293b', border: '1px solid #334155', color: '#f8fafc', padding: '0.45rem', borderRadius: '10px', cursor: 'pointer', position: 'relative', display: 'flex', alignItems: 'center' }}
-                aria-label="System Notifications"
-                title="System Notifications"
-              >
-                <Bell size={18} />
-                <span style={{ position: 'absolute', top: -4, right: -4, background: '#ef4444', color: '#fff', fontSize: '10px', fontWeight: 800, width: 17, height: 17, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  3
-                </span>
-              </button>
-
-              {showNotifPopover && (
-                <div className="admin-notifications-dropdown" style={{ position: 'absolute', top: '120%', right: 0, width: '290px', background: '#ffffff', borderRadius: '12px', boxShadow: '0 10px 25px rgba(0,0,0,0.2)', border: '1px solid #e2e8f0', zIndex: 99999, overflow: 'hidden' }}>
-                  <div style={{ padding: '0.75rem 1rem', background: '#0f172a', color: '#fff', fontSize: '0.85rem', fontWeight: 800, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span>System Alerts</span>
-                    <span style={{ fontSize: '0.7rem', color: '#38bdf8' }}>3 Unread</span>
-                  </div>
-                  <div style={{ maxHeight: '240px', overflowY: 'auto' }}>
-                    <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid #f1f5f9', fontSize: '0.8rem', color: '#334155' }}>
-                      <strong>Vendor Application:</strong> Carlos Rodriguez (Transport) submitted documents.
-                      <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '2px' }}>10 mins ago</div>
-                    </div>
-                    <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid #f1f5f9', fontSize: '0.8rem', color: '#334155' }}>
-                      <strong>Cancellation Request:</strong> Refund requested on #TS-FL-1049.
-                      <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '2px' }}>45 mins ago</div>
-                    </div>
-                    <div style={{ padding: '0.75rem 1rem', fontSize: '0.8rem', color: '#334155' }}>
-                      <strong>New Customer Inquiry:</strong> Question regarding Kyoto ryokan meal plans.
-                      <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '2px' }}>2 hours ago</div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="admin-avatar dashboard-avatar">
-              <SmartImage src={adminProfile.photoUrl || '/guide-avatar.svg'} alt="Admin" fallback="/guide-avatar.svg" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
-            </div>
-            <div className="admin-info dashboard-identity">
-              <span className="admin-name">{adminProfile.name || 'Administrator'}</span>
-              <span className="admin-role-tag">Super Admin</span>
-              <span style={{ fontSize: '11px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '3px' }}>
-                <Clock size={11} /> Last Login: {formatDisplayDate(adminProfile.lastLogin, 'Not recorded')}
-              </span>
-            </div>
-            <button className="admin-logout-btn dashboard-logout" onClick={() => { logout(); navigate('/login'); }}>
-              <LogOut size={16} /> Logout
-            </button>
-          </div>
-        </div>
-      </header>
+      {/* Unified Dashboard Navbar */}
+      <DashboardNavbar
+        brandIcon={ShieldCheck}
+        roleLabel="Super Admin"
+        title="TravelSphere Control Center"
+        userName={adminProfile.name || 'Administrator'}
+        userAvatar={adminProfile.photoUrl || '/guide-avatar.svg'}
+        userInitials="AD"
+        accentColor="#0f172a"
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onLogout={() => { logout(); navigate('/login'); }}
+        notifications={[
+          { id: 'n1', text: 'Vendor Application: Carlos Rodriguez (Transport) submitted documents.', time: '10 mins ago', unread: true },
+          { id: 'n2', text: 'Cancellation Request: Refund requested on #TS-FL-1049.', time: '45 mins ago', unread: true },
+          { id: 'n3', text: 'New Customer Inquiry: Question regarding Kyoto ryokan meal plans.', time: '2 hours ago', unread: true },
+        ]}
+        sections={[
+          { id: 'overview', icon: BarChart3, name: 'Analytics' },
+          { id: 'users', icon: Users, name: 'Users' },
+          { id: 'approvals', icon: UserCheck, name: 'Approvals', badge: pendingProviders.length },
+          { id: 'destinations', icon: MapPin, name: `Destinations (${data.destinations?.length || 0})` },
+          { id: 'packages', icon: Package, name: 'Packages' },
+          { id: 'coupons', icon: Tag, name: `Coupons (${data.coupons?.length || 0})` },
+          { id: 'faqs', icon: HelpCircle, name: `FAQs (${data.faqs?.length || 0})` },
+          { id: 'reviews', icon: Star, name: `Reviews (${data.reviews?.length || 0})` },
+          { id: 'bookings', icon: FileText, name: 'Bookings' },
+          { id: 'complaints', icon: MessageSquare, name: 'Complaints', badge: data.complaints.filter(c => c.status !== 'Resolved').length, alert: true },
+          { id: 'contacts', icon: Mail, name: 'Messages', badge: data.contactMessages?.filter(c => !c.is_read).length, alert: true },
+          { id: 'profile', icon: UserCog, name: 'Profile' },
+        ]}
+      />
 
       {actionMsg && (
         <div className="admin-toast-message">
           <CheckCircle size={18} /> {actionMsg}
         </div>
       )}
-
-      {/* Main Dashboard Navigation Tabs */}
-      <DashboardNav
-        className="admin-tabs-bar"
-        label="Admin portal sections"
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        sections={[
-          { id: 'overview', icon: BarChart3, name: 'System Analytics' },
-          { id: 'users', icon: Users, name: 'Account Management' },
-          { id: 'approvals', icon: UserCheck, name: 'Provider Approvals', badge: pendingProviders.length },
-          { id: 'destinations', icon: MapPin, name: `Destinations (${data.destinations?.length || 0})` },
-          { id: 'packages', icon: Package, name: 'Packages & Pricing' },
-          { id: 'coupons', icon: Tag, name: `Coupons (${data.coupons?.length || 0})` },
-          { id: 'faqs', icon: HelpCircle, name: `FAQs (${data.faqs?.length || 0})` },
-          { id: 'reviews', icon: Star, name: `Reviews (${data.reviews?.length || 0})` },
-          { id: 'bookings', icon: FileText, name: 'Bookings & Revenue' },
-          { id: 'complaints', icon: MessageSquare, name: 'Complaints', badge: data.complaints.filter(c => c.status !== 'Resolved').length, alert: true },
-          { id: 'contacts', icon: Mail, name: 'Contact Messages', badge: data.contactMessages?.filter(c => !c.is_read).length, alert: true },
-          { id: 'profile', icon: UserCog, name: 'Admin Profile' },
-        ]}
-      />
 
       <div className="admin-content-area" role="main">
         {loading ? (
