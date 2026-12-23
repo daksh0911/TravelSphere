@@ -446,11 +446,18 @@
 }
 
 @media (max-width: 480px) {
+  .ts-dash-brand-icon,
   .ts-dash-brand-title {
     display: none;
   }
+  .ts-dash-brand-text {
+    overflow: hidden;
+  }
   .ts-dash-role-pill {
-    display: inline-flex;
+    display: inline-block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
   }
 }
 
