@@ -313,11 +313,88 @@
   position: relative;
 }
 
+/* Unified sleek command header & floating pill navigation across all staff dashboards */
+.dashboard-header {
+  padding: 1.1rem 2rem !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.dashboard-header .dashboard-header-content {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.dashboard-header .dashboard-title {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
 .dashboard-tools:not(.admin-user-profile, .agent-header-actions) {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
-  flex-wrap: wrap;
+  gap: 0.7rem;
+  flex-wrap: nowrap;
+}
+
+.dashboard-nav > div:first-child {
+  max-width: 1400px;
+  width: calc(100% - 4rem);
+  margin: 1rem auto 0;
+  padding: 0.45rem;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 10px 28px -10px rgba(15, 23, 42, 0.1);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dashboard-nav > div:first-child::-webkit-scrollbar {
+  display: none;
+}
+
+.dashboard-nav .tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+  padding: 0.56rem 0.95rem;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475569;
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
+}
+
+.dashboard-nav .tab-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.dashboard-nav .tab-btn.active {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.35) !important;
+}
+
+.dashboard-nav .tab-btn.active svg {
+  color: #ffffff !important;
 }
 
 .dashboard-section-picker,
