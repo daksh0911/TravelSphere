@@ -9,9 +9,7 @@ import {
   HelpCircle, 
   Settings, 
   LogOut, 
-  User,
   Search, 
-  Bell, 
   ChevronDown, 
   CheckCircle, 
   Star, 
@@ -47,7 +45,7 @@ import { generateBookingPDF, preloadPdfEngine } from '../../../utils/pdfVoucher'
 import toast from '../../../services/toast';
 import { COUNTRIES, sanitizeFullName, sanitizePhoneDigits } from '../../../utils/countryPhoneConfig';
 import CheckoutModal from '../../../components/common/CheckoutModal/CheckoutModal';
-import CurrencySwitcher from '../../../components/common/CurrencySwitcher';
+import DashboardNavbar from '../../../components/common/DashboardNavbar';
 
 import usePageTitle from '../../../hooks/usePageTitle';
 import { useCurrency } from '../../../context/useCurrency';
@@ -1299,7 +1297,6 @@ const CustomerDashboard = () => {
 
   // Notifications state
   const [notifications, setNotifications] = useState([]);
-  const [showNotifDropdown, setShowNotifDropdown] = useState(false);
 
   // Profile edit state
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -1373,8 +1370,6 @@ const CustomerDashboard = () => {
   const [bookingMsg, setBookingMsg] = useState('');
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [checkoutDetails, setCheckoutDetails] = useState(null);
-  const [showUserDropdown, setShowUserDropdown] = useState(false);
-  const [showMobileDrawer, setShowMobileDrawer] = useState(false);
 
   // Toggle body class for Customer Dashboard mobile bottom-nav awareness (prevents TravelMate AI overlap)
   useEffect(() => {
@@ -1396,23 +1391,6 @@ const CustomerDashboard = () => {
       });
     }
   }, [activeTab, bookingFilter]);
-
-  // Outside click listener to dismiss notification bell popover and user avatar dropdown
-  useEffect(() => {
-    const handleOutsideClick = (e) => {
-      if (!e.target.closest('.ts-notif-wrap')) {
-        setShowNotifDropdown(false);
-      }
-      if (!e.target.closest('.ts-user-profile-btn') && !e.target.closest('.ts-profile-dropdown') && !e.target.closest('.ts-user-menu-dropdown')) {
-        setShowUserDropdown(false);
-      }
-      if (!e.target.closest('.ts-drawer-trigger') && !e.target.closest('.ts-mobile-drawer')) {
-        setShowMobileDrawer(false);
-      }
-    };
-    document.addEventListener('click', handleOutsideClick);
-    return () => document.removeEventListener('click', handleOutsideClick);
-  }, []);
 
   // Synchronize live Transport Provider services (flights, trains, buses, cars)
   useEffect(() => {
@@ -1842,7 +1820,6 @@ const CustomerDashboard = () => {
   }, [user]);
 
   const liveUser = dbUser || user;
-  const unreadNotifCount = notifications.filter(n => !n.is_read).length;
 
   // In-Dashboard Booking Handler -> Opens Secure Checkout & Payment Modal
   const handleBookPackage = (pkg) => {
@@ -2260,50 +2237,40 @@ const CustomerDashboard = () => {
 
   return (
     <div className="ts-dashboard-page">
-      
-      {/* 1. TOP HEADER NAVBAR */}
-      <header className="ts-top-nav">
-        <div className="ts-top-nav-left">
-          <Link to="/" className="ts-logo-wrap">
-            <div className="ts-logo-icon">✈</div>
-            <span>TravelSphere</span>
-          </Link>
-        </div>
-
-        <nav className="ts-nav-links" aria-label="Primary Dashboard Links">
-          <button 
-            className={`ts-nav-link ${activeTab === 'dashboard' ? 'active' : ''}`}
-            onClick={() => setActiveTab('dashboard')}
-          >
-            Dashboard
-          </button>
-          <button 
-            className={`ts-nav-link ${activeTab === 'bookings' ? 'active' : ''}`}
-            onClick={() => setActiveTab('bookings')}
-          >
-            Bookings
-          </button>
-          <button 
-            className={`ts-nav-link ${activeTab === 'plans' ? 'active' : ''}`}
-            onClick={() => setActiveTab('plans')}
-          >
-            Trip Plans ({savedTripPlans.length})
-          </button>
-          <button 
-            className={`ts-nav-link ${activeTab === 'explore' ? 'active' : ''}`}
-            onClick={() => setActiveTab('explore')}
-          >
-            Explore
-          </button>
-        </nav>
-
-        <div className="ts-header-right">
-          <CurrencySwitcher variant="light" />
+      <DashboardNavbar
+        brandIcon={Plane}
+        roleLabel="Traveler"
+        title="TravelSphere"
+        userName={liveUser?.name || 'Traveler'}
+        userAvatar={liveUser?.avatar_url || '/destination-images/swiss-alps.webp'}
+        userInitials={(liveUser?.name || 'TR').split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase()}
+        accentColor="#0f172a"
+        activeTab={activeTab}
+        onSelectTab={(tab) => {
+          setActiveTab(tab);
+          if (tab === 'bookings') setBookingFilter('all');
+        }}
+        notifications={notifications.map((n, idx) => ({
+          id: n.notification_id ?? n.id ?? idx,
+          text: n.title,
+          time: n.created_at ? formatDate(n.created_at) : (n.message || ''),
+          unread: !n.is_read,
+        }))}
+        onMarkAllRead={handleMarkAllNotificationsRead}
+        onNotificationClick={handleMarkNotificationRead}
+        onLogout={handleLogout}
+        sections={[
+          { id: 'dashboard', icon: LayoutDashboard, name: 'Dashboard' },
+          { id: 'bookings', icon: Calendar, name: 'Bookings', badge: liveBookings.length },
+          { id: 'plans', icon: Compass, name: `Trip Plans (${savedTripPlans.length})` },
+          { id: 'explore', icon: Search, name: 'Explore' },
+        ]}
+        rightExtra={(
           <div className="ts-search-pill" style={{ position: 'relative' }}>
             <Search size={16} color="#94a3b8" />
-            <input 
-              type="text" 
-              placeholder="Search trips, destination..." 
+            <input
+              type="text"
+              placeholder="Search trips, destination..."
               value={searchQuery}
               onFocus={() => setShowSearchRecs(true)}
               onBlur={() => setTimeout(() => setShowSearchRecs(false), 180)}
@@ -2386,290 +2353,96 @@ const CustomerDashboard = () => {
               </div>
             )}
           </div>
-
-          {/* NOTIFICATION BELL WITH DROPDOWN */}
-          <div className="ts-notif-wrap">
-            <button 
-              className="ts-notif-btn" 
-              title="Notifications"
-              onClick={() => setShowNotifDropdown(prev => !prev)}
-              aria-label="View notifications"
-            >
-              <Bell size={20} />
-              {unreadNotifCount > 0 && <span className="ts-notif-badge">{unreadNotifCount}</span>}
-            </button>
-
-            {showNotifDropdown && (
-              <div className="ts-notif-dropdown">
-                <div className="ts-notif-header">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <Bell size={16} color="#2563eb" />
-                    <span>Notifications ({notifications.length})</span>
-                  </div>
-                  {unreadNotifCount > 0 && (
-                    <button 
-                      type="button" 
-                      className="ts-notif-mark-read"
-                      onClick={handleMarkAllNotificationsRead}
-                    >
-                      Mark all read
-                    </button>
-                  )}
-                </div>
-
-                <div className="ts-notif-list">
-                  {notifications.length > 0 ? (
-                    notifications.map((notif, idx) => {
-                      const notifId = notif.notification_id ?? notif.id ?? idx;
-                      return (
-                      <div 
-                        key={notifId}
-                        className={`ts-notif-item ${notif.is_read ? '' : 'unread'}`}
-                        onClick={() => handleMarkNotificationRead(notifId)}
-                      >
-                        <div className="ts-notif-item-top">
-                          <div className="ts-notif-item-title">
-                            {!notif.is_read && <span className="ts-unread-dot" />}
-                            <span>{notif.title}</span>
-                          </div>
-                          <span className="ts-notif-time">
-                            {notif.created_at ? formatDate(notif.created_at) : 'Recent'}
-                          </span>
-                        </div>
-                        <div className="ts-notif-msg">{notif.message}</div>
-                      </div>
-                      );
-                    })
-                  ) : (
-                    <div style={{ textAlign: 'center', padding: '1.5rem', color: '#64748b', fontSize: '0.85rem' }}>
-                      <CheckCircle size={24} color="#16a34a" style={{ margin: '0 auto 0.5rem auto', display: 'block' }} />
-                      You have no new notifications.
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="ts-user-profile-wrap" style={{ position: 'relative' }}>
-            <button
-              type="button"
-              className="ts-user-profile-btn"
-              aria-label="Account menu"
-              aria-expanded={showUserDropdown}
-              onClick={() => setShowUserDropdown(prev => !prev)}
-            >
-              <SmartImage 
-                src={liveUser?.avatar_url || "/destination-images/swiss-alps.webp"} 
-                alt="User Avatar" 
-                className="ts-user-avatar"
-              />
-              <span className="ts-user-info-text">
-                <span className="ts-user-name">{liveUser?.name || 'Traveler'}</span>
-                <span className="ts-user-tag">Verified Member</span>
-              </span>
-              <ChevronDown size={14} color="#64748b" className="ts-user-chevron" style={{ transform: showUserDropdown ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
-            </button>
-
-            {showUserDropdown && (
-              <div 
-                className="ts-user-menu-dropdown" 
-                style={{ position: 'absolute', top: 'calc(100% + 8px)', right: 0, width: '220px', maxWidth: 'calc(100vw - 20px)', background: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 20px 40px -15px rgba(0,0,0,0.18)', zIndex: 1000, padding: '8px 0', animation: 'fadeIn 0.15s ease' }}
-              >
-                <div style={{ padding: '8px 16px', borderBottom: '1px solid #f1f5f9' }}>
-                  <div style={{ fontWeight: 800, fontSize: '0.88rem', color: '#0f172a' }}>{liveUser?.name || 'Alice Walker'}</div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{liveUser?.email || 'customer@travelsphere.org'}</div>
-                </div>
-                <button 
-                  type="button" 
-                  onClick={() => { setActiveTab('profile'); setShowUserDropdown(false); }}
-                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', background: 'none', border: 'none', fontSize: '0.84rem', fontWeight: 600, color: '#334155', cursor: 'pointer', textAlign: 'left' }}
-                >
-                  <User size={15} color="#a3704c" /> My Profile
-                </button>
-                <button 
-                  type="button" 
-                  onClick={() => { setActiveTab('settings'); setShowUserDropdown(false); }}
-                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', background: 'none', border: 'none', fontSize: '0.84rem', fontWeight: 600, color: '#334155', cursor: 'pointer', textAlign: 'left' }}
-                >
-                  <Settings size={15} color="#a3704c" /> Account Settings
-                </button>
-                <div style={{ height: '1px', background: '#f1f5f9', margin: '4px 0' }} />
-                <button 
-                  type="button" 
-                  onClick={() => { setShowUserDropdown(false); handleLogout(); }}
-                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', background: 'none', border: 'none', fontSize: '0.84rem', fontWeight: 700, color: '#dc2626', cursor: 'pointer', textAlign: 'left' }}
-                >
-                  <LogOut size={15} color="#dc2626" /> Sign Out
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* MOBILE NAVIGATION DRAWER & BACKDROP */}
-      {showMobileDrawer && createPortal(
-        <div className="ts-mobile-drawer-portal">
-          <div className="ts-mobile-drawer-backdrop" onClick={() => setShowMobileDrawer(false)} />
-          <aside className="ts-mobile-drawer">
-            <div className="ts-drawer-header">
-              <div className="ts-drawer-user">
-                <SmartImage 
-                  src={liveUser?.avatar_url || "/destination-images/swiss-alps.webp"} 
-                  alt="Avatar" 
-                  className="ts-drawer-avatar"
-                />
-                <div>
-                  <div className="ts-drawer-name">{liveUser?.name || 'Traveler'}</div>
-                  <div className="ts-drawer-email">{liveUser?.email || 'customer@travelsphere.org'}</div>
-                </div>
-              </div>
-              <button 
-                type="button" 
-                className="ts-drawer-close-btn"
-                onClick={() => setShowMobileDrawer(false)}
-                aria-label="Close navigation menu"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <nav className="ts-drawer-nav" aria-label="Secondary and Account Navigation">
-              <div className="ts-drawer-section-title">BOOKING CATEGORIES</div>
-              <button 
-                type="button"
-                className={`ts-drawer-link ${activeTab === 'bookings' && bookingFilter === 'flight' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('bookings'); setBookingFilter('flight'); setShowMobileDrawer(false); }}
-              >
-                <Plane size={18} />
-                <span>Flights</span>
-                {flightBookings.length > 0 && <span className="ts-drawer-badge">{flightBookings.length}</span>}
-              </button>
-
-              <button 
-                type="button"
-                className={`ts-drawer-link ${activeTab === 'bookings' && bookingFilter === 'train' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('bookings'); setBookingFilter('train'); setShowMobileDrawer(false); }}
-              >
-                <Train size={18} />
-                <span>Trains</span>
-                {trainBookings.length > 0 && <span className="ts-drawer-badge">{trainBookings.length}</span>}
-              </button>
-
-              <button 
-                type="button"
-                className={`ts-drawer-link ${activeTab === 'bookings' && bookingFilter === 'bus' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('bookings'); setBookingFilter('bus'); setShowMobileDrawer(false); }}
-              >
-                <Bus size={18} />
-                <span>Buses</span>
-                {busBookings.length > 0 && <span className="ts-drawer-badge">{busBookings.length}</span>}
-              </button>
-
-              <button 
-                type="button"
-                className={`ts-drawer-link ${activeTab === 'bookings' && bookingFilter === 'car' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('bookings'); setBookingFilter('car'); setShowMobileDrawer(false); }}
-              >
-                <Car size={18} />
-                <span>Car Rentals</span>
-                {carBookings.length > 0 && <span className="ts-drawer-badge">{carBookings.length}</span>}
-              </button>
-
-              <button 
-                type="button"
-                className={`ts-drawer-link ${activeTab === 'bookings' && bookingFilter === 'guide' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('bookings'); setBookingFilter('guide'); setShowMobileDrawer(false); }}
-              >
-                <Award size={18} />
-                <span>Booked Tour Guides</span>
-                {guideBookings.length > 0 && <span className="ts-drawer-badge">{guideBookings.length}</span>}
-              </button>
-
-              <div className="ts-drawer-section-title">DISCOVER &amp; COMMUNITY</div>
+        )}
+        drawerExtra={(closeDrawer) => (
+          <>
+            <div className="ts-dash-drawer-section-label">BOOKING CATEGORIES</div>
+            {[
+              { id: 'flight', icon: Plane, label: 'Flights', count: flightBookings.length },
+              { id: 'train', icon: Train, label: 'Trains', count: trainBookings.length },
+              { id: 'bus', icon: Bus, label: 'Buses', count: busBookings.length },
+              { id: 'car', icon: Car, label: 'Car Rentals', count: carBookings.length },
+              { id: 'guide', icon: Award, label: 'Booked Tour Guides', count: guideBookings.length },
+            ].map(({ id, icon: CatIcon, label: catLabel, count }) => (
               <button
                 type="button"
-                className="ts-drawer-link"
-                onClick={() => {
-                  setShowMobileDrawer(false);
-                  window.dispatchEvent(new Event('ts:open-travelmate'));
-                }}
+                key={id}
+                className={`ts-dash-drawer-link ${activeTab === 'bookings' && bookingFilter === id ? 'active' : ''}`}
+                onClick={() => { setActiveTab('bookings'); setBookingFilter(id); closeDrawer(); }}
               >
-                <Sparkles size={18} />
+                <span className="ts-dash-drawer-link-left">
+                  <CatIcon size={17} aria-hidden="true" />
+                  <span>{catLabel}</span>
+                </span>
+                {count > 0 && <span className="ts-dash-tab-badge">{count}</span>}
+              </button>
+            ))}
+
+            <div className="ts-dash-drawer-section-label">DISCOVER &amp; ACCOUNT</div>
+            <button
+              type="button"
+              className="ts-dash-drawer-link"
+              onClick={() => { closeDrawer(); window.dispatchEvent(new Event('ts:open-travelmate')); }}
+            >
+              <span className="ts-dash-drawer-link-left">
+                <Sparkles size={17} aria-hidden="true" />
                 <span>TravelMate AI</span>
-              </button>
-
-              <button 
-                type="button"
-                className={`ts-drawer-link ${activeTab === 'explore' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('explore'); setShowMobileDrawer(false); }}
-              >
-                <Compass size={18} />
-                <span>Explore Packages</span>
-              </button>
-
-              <button 
-                type="button"
-                className={`ts-drawer-link ${activeTab === 'guides' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('guides'); setShowMobileDrawer(false); }}
-              >
-                <Award size={18} />
+              </span>
+            </button>
+            <button
+              type="button"
+              className={`ts-dash-drawer-link ${activeTab === 'guides' ? 'active' : ''}`}
+              onClick={() => { setActiveTab('guides'); closeDrawer(); }}
+            >
+              <span className="ts-dash-drawer-link-left">
+                <Award size={17} aria-hidden="true" />
                 <span>Hire Tour Guides</span>
-              </button>
-
-              <button 
-                type="button"
-                className={`ts-drawer-link ${activeTab === 'reviews' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('reviews'); setShowMobileDrawer(false); }}
-              >
-                <MessageSquare size={18} />
+              </span>
+            </button>
+            <button
+              type="button"
+              className={`ts-dash-drawer-link ${activeTab === 'reviews' ? 'active' : ''}`}
+              onClick={() => { setActiveTab('reviews'); closeDrawer(); }}
+            >
+              <span className="ts-dash-drawer-link-left">
+                <MessageSquare size={17} aria-hidden="true" />
                 <span>My Reviews</span>
-                {reviews.length > 0 && <span className="ts-drawer-badge">{reviews.length}</span>}
-              </button>
-
-              <div className="ts-drawer-section-title">ACCOUNT &amp; SUPPORT</div>
-              <button 
-                type="button"
-                className={`ts-drawer-link ${activeTab === 'profile' || activeTab === 'settings' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('profile'); setShowMobileDrawer(false); }}
-              >
-                <Settings size={18} />
+              </span>
+              {reviews.length > 0 && <span className="ts-dash-tab-badge">{reviews.length}</span>}
+            </button>
+            <button
+              type="button"
+              className={`ts-dash-drawer-link ${activeTab === 'profile' || activeTab === 'settings' ? 'active' : ''}`}
+              onClick={() => { setActiveTab('profile'); closeDrawer(); }}
+            >
+              <span className="ts-dash-drawer-link-left">
+                <Settings size={17} aria-hidden="true" />
                 <span>Account &amp; Profile</span>
-              </button>
-
-              <button 
-                type="button"
-                className="ts-drawer-link"
-                onClick={() => { setShowMobileDrawer(false); navigate('/support'); }}
-              >
-                <HelpCircle size={18} />
+              </span>
+            </button>
+            <button
+              type="button"
+              className="ts-dash-drawer-link"
+              onClick={() => { closeDrawer(); navigate('/support'); }}
+            >
+              <span className="ts-dash-drawer-link-left">
+                <HelpCircle size={17} aria-hidden="true" />
                 <span>Help &amp; FAQs</span>
-              </button>
-
-              <button 
-                type="button"
-                className="ts-drawer-link"
-                onClick={() => { setShowMobileDrawer(false); navigate('/'); }}
-              >
-                <ExternalLink size={18} />
+              </span>
+            </button>
+            <button
+              type="button"
+              className="ts-dash-drawer-link"
+              onClick={() => { closeDrawer(); navigate('/'); }}
+            >
+              <span className="ts-dash-drawer-link-left">
+                <ExternalLink size={17} aria-hidden="true" />
                 <span>TravelSphere Home</span>
-              </button>
-            </nav>
-
-            <div className="ts-drawer-footer">
-              <button 
-                type="button" 
-                className="ts-drawer-logout-btn"
-                onClick={() => { setShowMobileDrawer(false); handleLogout(); }}
-              >
-                <LogOut size={16} /> Sign Out Account
-              </button>
-            </div>
-          </aside>
-        </div>,
-        document.body
-      )}
+              </span>
+            </button>
+          </>
+        )}
+      />
 
       {/* 2. BODY LAYOUT (SIDEBAR + MAIN CONTENT) */}
       <div className="ts-dashboard-body">
@@ -6265,9 +6038,8 @@ const CustomerDashboard = () => {
 
           <button 
             type="button" 
-            className={`ts-bottom-nav-item ts-drawer-trigger ${showMobileDrawer ? 'active' : ''}`}
-            onClick={() => setShowMobileDrawer(prev => !prev)}
-            aria-expanded={showMobileDrawer}
+            className="ts-bottom-nav-item ts-drawer-trigger"
+            onClick={() => window.dispatchEvent(new Event('ts:toggle-dash-drawer'))}
             aria-label="More options and account menu"
           >
             <Menu size={20} />

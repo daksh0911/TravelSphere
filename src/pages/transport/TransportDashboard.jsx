@@ -23,6 +23,7 @@ import { removeRecordById } from '../../utils/recordOperations';
 import dashboardService from '../../services/dashboardDataService';
 import SmartImage from '../../components/common/SmartImage';
 import DashboardNavbar from '../../components/common/DashboardNavbar';
+import useBodyScrollLock from '../../hooks/useBodyScrollLock';
 import './TransportDashboard.css';
 
 const transportImageForType = (type) => ({
@@ -236,17 +237,16 @@ const TransportDashboard = () => {
     };
   };
 
-  // Escape key & body scroll lock for service modal
+  useBodyScrollLock(showServiceModal);
+
+  // Escape key for service modal
   useEffect(() => {
     if (!showServiceModal) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     const onKeyDown = (e) => {
       if (e.key === 'Escape') setShowServiceModal(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [showServiceModal]);

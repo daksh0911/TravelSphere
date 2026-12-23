@@ -140,20 +140,6 @@
   flex-shrink: 0;
 }
 
-.ts-top-nav .ts-currency-switcher {
-  height: 36px;
-  padding: 0 0.65rem !important;
-  border-radius: 999px !important;
-  background: transparent !important;
-  border: 1px solid rgba(41, 37, 36, 0.1) !important;
-  box-shadow: none;
-}
-
-.ts-top-nav .ts-currency-switcher select {
-  font-size: 0.78rem !important;
-  font-weight: 700 !important;
-}
-
 .ts-search-pill {
   display: flex;
   align-items: center;
@@ -1818,15 +1804,6 @@ body:has(> .ts-mobile-drawer-portal, > .ts-modal-backdrop) {
     height: 28px;
     font-size: 0.84rem;
     border-radius: 8px;
-  }
-
-  .ts-top-nav .ts-currency-switcher {
-    height: 38px;
-    padding: 0 0.6rem !important;
-  }
-
-  .ts-top-nav .ts-currency-switcher select {
-    font-size: 0.8rem !important;
   }
 
   .ts-notif-btn {

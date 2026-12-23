@@ -32,6 +32,7 @@ import dashboardService from '../../services/dashboardDataService';
 import { generateBookingPDF } from '../../utils/pdfVoucher';
 import SmartImage from '../../components/common/SmartImage';
 import DashboardNavbar from '../../components/common/DashboardNavbar';
+import useBodyScrollLock from '../../hooks/useBodyScrollLock';
 import './HotelDashboard.css';
 
 const HotelDashboard = () => {
@@ -98,15 +99,7 @@ const HotelDashboard = () => {
   // Payout request state
   const [payoutRequested, setPayoutRequested] = useState(false);
 
-  // Lock background page scroll while any modal is open
-  useEffect(() => {
-    if (!showHotelModal && !showRoomModal) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [showHotelModal, showRoomModal]);
+  useBodyScrollLock(showHotelModal || showRoomModal);
 
   const loadHotelData = async () => {
     try {
