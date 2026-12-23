@@ -22,6 +22,7 @@ import {
   Lock,
   UserCheck,
   Check,
+  X,
   Sparkles,
   ArrowRight
 } from 'lucide-react';
@@ -32,6 +33,7 @@ import { removeRecordById } from '../../utils/recordOperations';
 import dashboardService from '../../services/dashboardDataService';
 import { generateBookingPDF } from '../../utils/pdfVoucher';
 import SmartImage from '../../components/common/SmartImage';
+import DashboardNav from '../../components/common/DashboardNav';
 import CurrencySwitcher from '../../components/common/CurrencySwitcher';
 import './HotelDashboard.css';
 
@@ -367,9 +369,9 @@ const HotelDashboard = () => {
   return (
     <div className="hotel-dashboard-container">
       {/* Top Banner Bar */}
-      <header className="hotel-header">
-        <div className="hotel-header-content">
-          <div className="hotel-title-badge">
+      <header className="hotel-header dashboard-header">
+        <div className="hotel-header-content dashboard-header-content">
+          <div className="hotel-title-badge dashboard-title">
             <Building size={28} className="hotel-logo-icon" aria-hidden="true" />
             <div>
               <h1>{hotelInfo.name || 'Aman Kyoto Luxury Pavilions'}</h1>
@@ -377,12 +379,12 @@ const HotelDashboard = () => {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+          <div className="dashboard-tools">
             <CurrencySwitcher variant="dark" />
             {/* Notifications Bell */}
-            <div style={{ position: 'relative' }}>
-              <button 
-                type="button" 
+            <div className="dashboard-alerts">
+              <button
+                type="button"
                 className="hotel-bell-btn" 
                 onClick={() => setShowNotifications(!showNotifications)}
                 title="Notifications"
@@ -423,19 +425,19 @@ const HotelDashboard = () => {
             </div>
 
             {/* Manager Avatar Profile Pill */}
-            <div className="hotel-user-profile">
-              <div className="hotel-avatar">
+            <div className="hotel-user-profile dashboard-profile">
+              <div className="hotel-avatar dashboard-avatar">
                 {managerProfile.avatarUrl ? (
                   <SmartImage src={managerProfile.avatarUrl} alt="Manager" fallback="/guide-avatar.svg" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
                 ) : (
                   managerProfile.fullName?.charAt(0) || 'K'
                 )}
               </div>
-              <div className="hotel-info">
+              <div className="hotel-info dashboard-identity">
                 <span className="hotel-name">{managerProfile.fullName}</span>
                 <span className="hotel-role-tag">{managerProfile.title}</span>
               </div>
-              <button className="hotel-logout-btn" onClick={() => { logout(); navigate('/login'); }}>
+              <button className="hotel-logout-btn dashboard-logout" onClick={() => { logout(); navigate('/login'); }}>
                 <LogOut size={15} /> Logout
               </button>
             </div>
@@ -450,26 +452,20 @@ const HotelDashboard = () => {
       )}
 
       {/* Main Tabs Navigation */}
-      <nav className="hotel-tabs-bar" aria-label="Hotel portal sections">
-        <button className={`tab-btn ${activeTab === 'overview' ? 'active' : ''}`} onClick={() => setActiveTab('overview')}>
-          <Sparkles size={17} /> Overview & Analytics
-        </button>
-        <button className={`tab-btn ${activeTab === 'hotel' ? 'active' : ''}`} onClick={() => setActiveTab('hotel')}>
-          <Building size={17} /> Hotel Profile & Facilities
-        </button>
-        <button className={`tab-btn ${activeTab === 'rooms' ? 'active' : ''}`} onClick={() => setActiveTab('rooms')}>
-          <Bed size={17} /> Room Suites & Inventory ({rooms.length})
-        </button>
-        <button className={`tab-btn ${activeTab === 'reservations' ? 'active' : ''}`} onClick={() => setActiveTab('reservations')}>
-          <Calendar size={17} /> Guest Reservations ({reservations.length})
-        </button>
-        <button className={`tab-btn ${activeTab === 'revenue' ? 'active' : ''}`} onClick={() => setActiveTab('revenue')}>
-          <DollarSign size={17} /> Financials & Payouts
-        </button>
-        <button className={`tab-btn ${activeTab === 'profile' ? 'active' : ''}`} onClick={() => setActiveTab('profile')}>
-          <UserCheck size={17} /> Manager Profile
-        </button>
-      </nav>
+      <DashboardNav
+        className="hotel-tabs-bar"
+        label="Hotel portal sections"
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        sections={[
+          { id: 'overview', icon: Sparkles, name: 'Overview & Analytics' },
+          { id: 'hotel', icon: Building, name: 'Hotel Profile & Facilities' },
+          { id: 'rooms', icon: Bed, name: `Room Suites & Inventory (${rooms.length})` },
+          { id: 'reservations', icon: Calendar, name: `Guest Reservations (${reservations.length})` },
+          { id: 'revenue', icon: DollarSign, name: 'Financials & Payouts' },
+          { id: 'profile', icon: UserCheck, name: 'Manager Profile' },
+        ]}
+      />
 
       <div className="hotel-content-area" role="main">
         {loading ? (
@@ -576,7 +572,7 @@ const HotelDashboard = () => {
                   </div>
 
                   <div className="hotel-table-container">
-                    <table className="hotel-table">
+                    <table className="hotel-table dashboard-records">
                       <thead>
                         <tr>
                           <th>Ref</th>
@@ -589,14 +585,19 @@ const HotelDashboard = () => {
                         </tr>
                       </thead>
                       <tbody>
+                        {reservations.length === 0 && (
+                          <tr><td colSpan="7">No recent reservations.</td></tr>
+                        )}
                         {reservations.slice(0, 4).map(res => (
                           <tr key={res.id}>
                             <td><strong>#{res.id}</strong></td>
-                            <td>{res.guestName}</td>
-                            <td>{res.roomType}</td>
-                            <td>{formatDate(res.checkIn)} → {formatDate(res.checkOut)}</td>
-                            <td><strong>{formatPrice(res.totalAmount)}</strong></td>
-                            <td><span className={`status-pill ${String(res.status).toLowerCase()}`}>{res.status}</span></td>
+                            <td data-label="Guest">{res.guestName}</td>
+                            <td data-label="Suite">{res.roomType}</td>
+                            <td data-label="Dates">
+                              <span><time dateTime={res.checkIn}>{formatDate(res.checkIn)}</time> → <time dateTime={res.checkOut}>{formatDate(res.checkOut)}</time></span>
+                            </td>
+                            <td data-label="Amount"><strong>{formatPrice(res.totalAmount)}</strong></td>
+                            <td data-label="Status"><span className={`status-pill ${String(res.status).toLowerCase()}`}>{res.status}</span></td>
                             <td>
                               <button 
                                 className="btn-table-action" 
@@ -777,7 +778,8 @@ const HotelDashboard = () => {
                     <Search size={16} />
                     <input 
                       type="text" 
-                      placeholder="Search reservations by guest name, suite, or booking ref..." 
+                      aria-label="Search reservations by guest, suite or booking reference"
+                      placeholder="Search guest, suite or reference"
                       value={reservationSearch}
                       onChange={(e) => setReservationSearch(e.target.value)}
                     />
@@ -797,7 +799,7 @@ const HotelDashboard = () => {
                 </div>
 
                 <div className="hotel-table-container">
-                  <table className="hotel-table">
+                  <table className="hotel-table dashboard-records">
                     <thead>
                       <tr>
                         <th>Reservation Ref</th>
@@ -819,13 +821,13 @@ const HotelDashboard = () => {
                         return (
                         <tr key={res.id}>
                           <td><strong>#{res.id}</strong></td>
-                          <td>{res.guestName}</td>
-                          <td>{res.roomType}</td>
-                          <td>{formatDate(res.checkIn)}</td>
-                          <td>{formatDate(res.checkOut)}</td>
-                          <td>{res.guests || 2} Guests</td>
-                          <td><strong>{formatPrice(res.totalAmount)}</strong></td>
-                          <td><span className={`status-pill ${isPending ? 'pending' : isConfirmed ? 'confirmed' : 'cancelled'}`}>{res.status}</span></td>
+                          <td data-label="Guest">{res.guestName}</td>
+                          <td data-label="Suite">{res.roomType}</td>
+                          <td data-label="Check-in">{formatDate(res.checkIn)}</td>
+                          <td data-label="Check-out">{formatDate(res.checkOut)}</td>
+                          <td data-label="Guests">{res.guests || 2} Guests</td>
+                          <td data-label="Total bill"><strong>{formatPrice(res.totalAmount)}</strong></td>
+                          <td data-label="Status"><span className={`status-pill ${isPending ? 'pending' : isConfirmed ? 'confirmed' : 'cancelled'}`}>{res.status}</span></td>
                           <td>
                             <div className="res-actions-cell">
                               {isPending ? (
@@ -935,7 +937,7 @@ const HotelDashboard = () => {
 
                 {/* Financial Ledger Table */}
                 <div className="hotel-table-container" style={{ marginTop: '1.5rem' }}>
-                  <table className="hotel-table">
+                  <table className="hotel-table dashboard-records">
                     <thead>
                       <tr>
                         <th>Transaction Ref</th>
@@ -948,6 +950,9 @@ const HotelDashboard = () => {
                       </tr>
                     </thead>
                     <tbody>
+                      {reservations.length === 0 && (
+                        <tr><td colSpan="7">No transactions yet.</td></tr>
+                      )}
                       {reservations.map(res => {
                         const normStatus = String(res.status || '').trim().toLowerCase();
                         const isCancelled = normStatus === 'cancelled' || normStatus === 'canceled';
@@ -957,11 +962,11 @@ const HotelDashboard = () => {
                         return (
                         <tr key={`txn-${res.id}`}>
                           <td><strong>#TXN-HTL-{res.id}</strong></td>
-                          <td>{res.guestName}</td>
-                          <td>{res.roomType}</td>
-                          <td><strong>{formatPrice(res.totalAmount)}</strong></td>
-                          <td>{res.paymentMethod || 'Not recorded'}</td>
-                          <td>
+                          <td data-label="Guest">{res.guestName}</td>
+                          <td data-label="Suite">{res.roomType}</td>
+                          <td data-label="Gross bill"><strong>{formatPrice(res.totalAmount)}</strong></td>
+                          <td data-label="Payment">{res.paymentMethod || 'Not recorded'}</td>
+                          <td data-label="Clearing">
                             <span className={`status-pill ${clearingClass}`}>
                               {clearingLabel}
                             </span>
@@ -1082,7 +1087,7 @@ const HotelDashboard = () => {
                           <label>New Password</label>
                           <input 
                             type="password" 
-                            placeholder="Enter new password (optional)"
+                            placeholder="Optional"
                             value={passwordData.newPassword}
                             onChange={e => setPasswordData({ ...passwordData, newPassword: e.target.value })}
                           />
@@ -1124,6 +1129,9 @@ const HotelDashboard = () => {
           <div className="hotel-modal-card" data-lenis-prevent>
             <div className="hotel-modal-header">
               <h3>{isRegisteringNewHotel ? 'Register New Hotel Property' : 'Update Hotel Profile & Details'}</h3>
+              <button type="button" aria-label="Close property editor" onClick={() => setShowHotelModal(false)}>
+                <X size={20} />
+              </button>
             </div>
             <div className="hotel-modal-body" data-lenis-prevent>
             <form onSubmit={handleSaveHotelInfo}>
@@ -1341,6 +1349,9 @@ const HotelDashboard = () => {
           <div className="hotel-modal-card" data-lenis-prevent>
             <div className="hotel-modal-header">
               <h3>{editingRoom ? 'Edit Hotel Room' : 'Add New Hotel Room'}</h3>
+              <button type="button" aria-label="Close room editor" onClick={() => setShowRoomModal(false)}>
+                <X size={20} />
+              </button>
             </div>
             <div className="hotel-modal-body" data-lenis-prevent>
             <form onSubmit={handleSaveRoom}>

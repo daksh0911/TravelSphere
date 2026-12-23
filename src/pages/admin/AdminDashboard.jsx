@@ -39,6 +39,7 @@ import { removeRecordById } from '../../utils/recordOperations';
 import dashboardService from '../../services/dashboardDataService';
 import './AdminDashboard.css';
 import SmartImage from '../../components/common/SmartImage';
+import DashboardNav from '../../components/common/DashboardNav';
 import CurrencySwitcher from '../../components/common/CurrencySwitcher';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 const AdminAnalytics = lazyWithRetry(() => import('./AdminAnalytics'));
@@ -608,9 +609,9 @@ const AdminDashboard = () => {
   return (
     <div className="admin-dashboard-container">
       {/* Top Banner Bar */}
-      <header className="admin-header">
-        <div className="admin-header-content">
-          <div className="admin-title-badge">
+      <header className="admin-header dashboard-header">
+        <div className="admin-header-content dashboard-header-content">
+          <div className="admin-title-badge dashboard-title">
             <ShieldCheck size={28} className="shield-icon" aria-hidden="true" />
             <div>
               <h1>Global TravelSphere Control Center</h1>
@@ -618,11 +619,11 @@ const AdminDashboard = () => {
             </div>
           </div>
 
-          <div className="admin-user-profile">
+          <div className="admin-user-profile dashboard-tools">
             <CurrencySwitcher variant="light" />
-            <div style={{ position: 'relative' }}>
-              <button 
-                type="button" 
+            <div className="dashboard-alerts">
+              <button
+                type="button"
                 onClick={() => setShowNotifPopover(!showNotifPopover)}
                 style={{ background: '#1e293b', border: '1px solid #334155', color: '#f8fafc', padding: '0.45rem', borderRadius: '10px', cursor: 'pointer', position: 'relative', display: 'flex', alignItems: 'center' }}
                 aria-label="System Notifications"
@@ -635,7 +636,7 @@ const AdminDashboard = () => {
               </button>
 
               {showNotifPopover && (
-                <div style={{ position: 'absolute', top: '120%', right: 0, width: '290px', background: '#ffffff', borderRadius: '12px', boxShadow: '0 10px 25px rgba(0,0,0,0.2)', border: '1px solid #e2e8f0', zIndex: 99999, overflow: 'hidden' }}>
+                <div className="admin-notifications-dropdown" style={{ position: 'absolute', top: '120%', right: 0, width: '290px', background: '#ffffff', borderRadius: '12px', boxShadow: '0 10px 25px rgba(0,0,0,0.2)', border: '1px solid #e2e8f0', zIndex: 99999, overflow: 'hidden' }}>
                   <div style={{ padding: '0.75rem 1rem', background: '#0f172a', color: '#fff', fontSize: '0.85rem', fontWeight: 800, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span>System Alerts</span>
                     <span style={{ fontSize: '0.7rem', color: '#38bdf8' }}>3 Unread</span>
@@ -658,17 +659,17 @@ const AdminDashboard = () => {
               )}
             </div>
 
-            <div className="admin-avatar">
+            <div className="admin-avatar dashboard-avatar">
               <SmartImage src={adminProfile.photoUrl || '/guide-avatar.svg'} alt="Admin" fallback="/guide-avatar.svg" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
             </div>
-            <div className="admin-info">
+            <div className="admin-info dashboard-identity">
               <span className="admin-name">{adminProfile.name || 'Administrator'}</span>
               <span className="admin-role-tag">Super Admin</span>
               <span style={{ fontSize: '11px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '3px' }}>
                 <Clock size={11} /> Last Login: {formatDisplayDate(adminProfile.lastLogin, 'Not recorded')}
               </span>
             </div>
-            <button className="admin-logout-btn" onClick={() => { logout(); navigate('/login'); }}>
+            <button className="admin-logout-btn dashboard-logout" onClick={() => { logout(); navigate('/login'); }}>
               <LogOut size={16} /> Logout
             </button>
           </div>
@@ -682,44 +683,26 @@ const AdminDashboard = () => {
       )}
 
       {/* Main Dashboard Navigation Tabs */}
-      <nav className="admin-tabs-bar" aria-label="Admin portal sections">
-        <button className={`tab-btn ${activeTab === 'overview' ? 'active' : ''}`} onClick={() => setActiveTab('overview')}>
-          <BarChart3 size={18} /> System Analytics
-        </button>
-        <button className={`tab-btn ${activeTab === 'users' ? 'active' : ''}`} onClick={() => setActiveTab('users')}>
-          <Users size={18} /> Account Management
-        </button>
-        <button className={`tab-btn ${activeTab === 'approvals' ? 'active' : ''}`} onClick={() => setActiveTab('approvals')}>
-          <UserCheck size={18} /> Provider Approvals {pendingProviders.length > 0 && <span className="tab-badge">{pendingProviders.length}</span>}
-        </button>
-        <button className={`tab-btn ${activeTab === 'destinations' ? 'active' : ''}`} onClick={() => setActiveTab('destinations')}>
-          <MapPin size={18} /> Destinations ({data.destinations?.length || 0})
-        </button>
-        <button className={`tab-btn ${activeTab === 'packages' ? 'active' : ''}`} onClick={() => setActiveTab('packages')}>
-          <Package size={18} /> Packages & Pricing
-        </button>
-        <button className={`tab-btn ${activeTab === 'coupons' ? 'active' : ''}`} onClick={() => setActiveTab('coupons')}>
-          <Tag size={18} /> Coupons ({data.coupons?.length || 0})
-        </button>
-        <button className={`tab-btn ${activeTab === 'faqs' ? 'active' : ''}`} onClick={() => setActiveTab('faqs')}>
-          <HelpCircle size={18} /> FAQs ({data.faqs?.length || 0})
-        </button>
-        <button className={`tab-btn ${activeTab === 'reviews' ? 'active' : ''}`} onClick={() => setActiveTab('reviews')}>
-          <Star size={18} /> Reviews ({data.reviews?.length || 0})
-        </button>
-        <button className={`tab-btn ${activeTab === 'bookings' ? 'active' : ''}`} onClick={() => setActiveTab('bookings')}>
-          <FileText size={18} /> Bookings & Revenue
-        </button>
-        <button className={`tab-btn ${activeTab === 'complaints' ? 'active' : ''}`} onClick={() => setActiveTab('complaints')}>
-          <MessageSquare size={18} /> Complaints {data.complaints.filter(c => c.status !== 'Resolved').length > 0 && <span className="tab-badge alert">{data.complaints.filter(c => c.status !== 'Resolved').length}</span>}
-        </button>
-        <button className={`tab-btn ${activeTab === 'contacts' ? 'active' : ''}`} onClick={() => setActiveTab('contacts')}>
-          <Mail size={18} /> Contact Messages {data.contactMessages?.filter(c => !c.is_read).length > 0 && <span className="tab-badge alert">{data.contactMessages.filter(c => !c.is_read).length}</span>}
-        </button>
-        <button className={`tab-btn ${activeTab === 'profile' ? 'active' : ''}`} onClick={() => setActiveTab('profile')}>
-          <UserCog size={18} /> Admin Profile
-        </button>
-      </nav>
+      <DashboardNav
+        className="admin-tabs-bar"
+        label="Admin portal sections"
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        sections={[
+          { id: 'overview', icon: BarChart3, name: 'System Analytics' },
+          { id: 'users', icon: Users, name: 'Account Management' },
+          { id: 'approvals', icon: UserCheck, name: 'Provider Approvals', badge: pendingProviders.length },
+          { id: 'destinations', icon: MapPin, name: `Destinations (${data.destinations?.length || 0})` },
+          { id: 'packages', icon: Package, name: 'Packages & Pricing' },
+          { id: 'coupons', icon: Tag, name: `Coupons (${data.coupons?.length || 0})` },
+          { id: 'faqs', icon: HelpCircle, name: `FAQs (${data.faqs?.length || 0})` },
+          { id: 'reviews', icon: Star, name: `Reviews (${data.reviews?.length || 0})` },
+          { id: 'bookings', icon: FileText, name: 'Bookings & Revenue' },
+          { id: 'complaints', icon: MessageSquare, name: 'Complaints', badge: data.complaints.filter(c => c.status !== 'Resolved').length, alert: true },
+          { id: 'contacts', icon: Mail, name: 'Contact Messages', badge: data.contactMessages?.filter(c => !c.is_read).length, alert: true },
+          { id: 'profile', icon: UserCog, name: 'Admin Profile' },
+        ]}
+      />
 
       <div className="admin-content-area" role="main">
         {loading ? (
@@ -746,7 +729,7 @@ const AdminDashboard = () => {
                     <div className="kpi-icon"><Users size={24} /></div>
                     <div className="kpi-body">
                       <span className="kpi-label">Registered Accounts</span>
-                      <h3 className="kpi-value">{data.stats.totalUsers} Accounts</h3>
+                      <h3 className="kpi-value">{data.stats.totalUsers}<span> Accounts</span></h3>
                       <span className="kpi-trend blue">{pendingProviders.length} Provider Pending Approvals</span>
                     </div>
                   </div>
@@ -755,7 +738,7 @@ const AdminDashboard = () => {
                     <div className="kpi-icon"><Package size={24} /></div>
                     <div className="kpi-body">
                       <span className="kpi-label">Active Tour Packages</span>
-                      <h3 className="kpi-value">{data.stats.activePackages} Packages</h3>
+                      <h3 className="kpi-value">{data.stats.activePackages}<span> Packages</span></h3>
                       <span className="kpi-trend green">Across {activeDestinationCountries} countries</span>
                     </div>
                   </div>
@@ -764,7 +747,7 @@ const AdminDashboard = () => {
                     <div className="kpi-icon"><AlertCircle size={24} /></div>
                     <div className="kpi-body">
                       <span className="kpi-label">Open Support Tickets</span>
-                      <h3 className="kpi-value">{data.stats.openComplaints} Complaints</h3>
+                      <h3 className="kpi-value">{data.stats.openComplaints}<span> Complaints</span></h3>
                       <span className="kpi-trend amber">Action Required</span>
                     </div>
                   </div>
@@ -836,7 +819,8 @@ const AdminDashboard = () => {
                     <Search size={18} />
                     <input 
                       type="text" 
-                      placeholder="Search accounts by name or email..." 
+                      aria-label="Search accounts by name or email"
+                      placeholder="Search by name or email"
                       value={userSearchQuery}
                       onChange={e => setUserSearchQuery(e.target.value)}
                     />
@@ -856,7 +840,7 @@ const AdminDashboard = () => {
                 </div>
 
                 <div className="admin-table-container">
-                  <table className="admin-table">
+                  <table className="admin-table dashboard-records">
                     <thead>
                       <tr>
                         <th>ID</th>
@@ -871,26 +855,26 @@ const AdminDashboard = () => {
                     <tbody>
                       {filteredUsers.map(u => (
                         <tr key={u.id}>
-                          <td>#{u.id}</td>
-                          <td>
+                          <td data-label="User ID">#{u.id}</td>
+                          <td data-label="User">
                             <div className="table-user">
                               <span className="user-name-text">{u.name}</span>
                               <span className="user-email-text">{u.email}</span>
                             </div>
                           </td>
-                          <td>
+                          <td data-label="Role">
                             <span className={`role-pill ${u.role.toLowerCase()}`}>
                               {u.role.replace('_', ' ')}
                             </span>
                           </td>
-                          <td>{u.phone}</td>
-                          <td>
+                          <td data-label="Phone">{u.phone}</td>
+                          <td data-label="Status">
                             <span className={`status-badge ${u.status.toLowerCase()}`}>
                               {u.status}
                             </span>
                           </td>
-                          <td>{formatDisplayDate(u.created_at)}</td>
-                          <td>
+                          <td data-label="Created">{formatDisplayDate(u.created_at)}</td>
+                          <td data-label="Actions">
                             <button
                               className={`toggle-status-btn ${u.status === 'ACTIVE' ? 'deactivate' : 'activate'}`}
                               disabled={Boolean(busyUserIds[u.id])}
@@ -975,7 +959,7 @@ const AdminDashboard = () => {
                   </button>
                 </div>
 
-                <div className="destinations-admin-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1.25rem', marginTop: '1.5rem' }}>
+                <div className="destinations-admin-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '1.25rem', marginTop: '1.5rem' }}>
                   {(data.destinations || []).map(dest => (
                     <div key={dest.id} className="admin-dest-card" style={{ background: '#fff', borderRadius: '12px', overflow: 'hidden', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
                       <div style={{ height: '160px', position: 'relative', overflow: 'hidden', background: '#ebe6de' }}>
@@ -991,7 +975,7 @@ const AdminDashboard = () => {
                         </span>
                       </div>
                       <div style={{ padding: '1rem' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
                           <h4 style={{ margin: 0, fontSize: '1.1rem', color: '#1e293b' }}>{dest.name}</h4>
                           <span style={{ fontWeight: 700, color: '#a3704c', fontSize: '0.88rem' }}>From {formatPrice(dest.price || 1200)}</span>
                         </div>
@@ -1001,7 +985,7 @@ const AdminDashboard = () => {
                             <Clock size={12} style={{ display: 'inline', marginRight: '4px' }} /> Best Season: {dest.best_time_to_visit}
                           </p>
                         )}
-                        <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem' }}>
                           <button
                             type="button"
                             onClick={() => handleToggleDestActive(dest.id)}
@@ -1124,7 +1108,7 @@ const AdminDashboard = () => {
                 </div>
 
                 <div className="admin-table-container" style={{ marginTop: '1.5rem' }}>
-                  <table className="admin-table">
+                  <table className="admin-table dashboard-records">
                     <thead>
                       <tr>
                         <th>Coupon Code</th>
@@ -1140,18 +1124,18 @@ const AdminDashboard = () => {
                     <tbody>
                       {(data.coupons || []).map(coupon => (
                         <tr key={coupon.id}>
-                          <td><strong><Tag size={13} style={{ display: 'inline', marginRight: '4px' }} />{coupon.code}</strong></td>
-                          <td style={{ textTransform: 'capitalize' }}>{coupon.discount_type}</td>
-                          <td><strong>{coupon.discount_type === 'percentage' ? `${coupon.discount_value}%` : formatPrice(coupon.discount_value)}</strong></td>
-                          <td>{formatPrice(coupon.min_amount)}</td>
-                          <td>{coupon.used_count || 0} / {coupon.max_uses} uses</td>
-                          <td>{formatDisplayDate(coupon.expires_at)}</td>
-                          <td>
+                          <td data-label="Coupon"><strong><Tag size={13} style={{ display: 'inline', marginRight: '4px' }} />{coupon.code}</strong></td>
+                          <td data-label="Type" style={{ textTransform: 'capitalize' }}>{coupon.discount_type}</td>
+                          <td data-label="Discount"><strong>{coupon.discount_type === 'percentage' ? `${coupon.discount_value}%` : formatPrice(coupon.discount_value)}</strong></td>
+                          <td data-label="Min. order">{formatPrice(coupon.min_amount)}</td>
+                          <td data-label="Usage">{coupon.used_count || 0} / {coupon.max_uses} uses</td>
+                          <td data-label="Expiry">{formatDisplayDate(coupon.expires_at)}</td>
+                          <td data-label="Status">
                             <span className={`status-badge ${coupon.is_active ? 'active' : 'inactive'}`}>
                               {coupon.is_active ? 'ACTIVE' : 'EXPIRED'}
                             </span>
                           </td>
-                          <td>
+                          <td data-label="Actions">
                             <button 
                               onClick={() => handleDeleteCoupon(coupon.id)}
                               style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', padding: '0.35rem 0.65rem', borderRadius: '6px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', cursor: 'pointer', fontSize: '0.8rem', fontWeight: '600' }}
@@ -1262,7 +1246,7 @@ const AdminDashboard = () => {
                       </button>
                     </div>
                   ) : (
-                  <table className="admin-table">
+                  <table className="admin-table dashboard-records">
                     <thead>
                       <tr>
                         <th>Traveler</th>
@@ -1275,13 +1259,13 @@ const AdminDashboard = () => {
                     <tbody>
                       {(data.reviews || []).map(review => (
                         <tr key={review.id}>
-                          <td><strong>{review.userName || review.customerName || 'Traveler'}</strong></td>
-                          <td>
+                          <td data-label="Traveler"><strong>{review.userName || review.customerName || 'Traveler'}</strong></td>
+                          <td data-label="Rating">
                             <span style={{ color: '#eab308', fontWeight: '700', whiteSpace: 'nowrap' }}>★ {review.rating} / 5</span>
                           </td>
-                          <td style={{ maxWidth: '400px', fontSize: '0.88rem', color: '#334155' }}>&quot;{review.comment}&quot;</td>
-                          <td style={{ color: '#64748b', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>{formatDisplayDate(review.created_at, 'Recent')}</td>
-                          <td>
+                          <td data-label="Feedback" style={{ maxWidth: '400px', fontSize: '0.88rem', color: '#334155' }}>&quot;{review.comment}&quot;</td>
+                          <td data-label="Date" style={{ color: '#64748b', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>{formatDisplayDate(review.created_at, 'Recent')}</td>
+                          <td data-label="Actions">
                             <button
                               onClick={() => handleDeleteReview(review.id)}
                               style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', padding: '0.35rem 0.65rem', borderRadius: '6px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', cursor: 'pointer', fontSize: '0.8rem', fontWeight: '600' }}
@@ -1345,7 +1329,8 @@ const AdminDashboard = () => {
                     <Search size={18} />
                     <input
                       type="text"
-                      placeholder="Search bookings by ID, customer, or service..."
+                      aria-label="Search bookings by ID, customer, or service"
+                      placeholder="ID, customer or service"
                       value={bookingsSearch}
                       onChange={e => setBookingsSearch(e.target.value)}
                     />
@@ -1362,7 +1347,7 @@ const AdminDashboard = () => {
                 </div>
 
                 <div className="admin-table-container">
-                  <table className="admin-table">
+                  <table className="admin-table dashboard-records">
                     <thead>
                       <tr>
                         <th>Booking ID</th>
@@ -1383,13 +1368,13 @@ const AdminDashboard = () => {
                         </tr>
                       ) : filteredBookings.map((booking) => (
                         <tr key={booking.id}>
-                          <td><strong>#{booking.id}</strong></td>
-                          <td>{booking.customerName}</td>
-                          <td>{booking.serviceTitle}</td>
-                          <td style={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(booking.schedule)}</td>
-                          <td style={{ whiteSpace: 'nowrap' }}><strong>{formatPrice(booking.amount, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</strong></td>
-                          <td><span className={`status-badge ${String(booking.status || '').toLowerCase()}`}>{String(booking.status || 'UNKNOWN').toUpperCase()}</span></td>
-                          <td><span className={`status-tag ${String(booking.paymentStatus || '').toLowerCase().replaceAll(' ', '-')}`}>{String(booking.paymentStatus || 'PENDING').toUpperCase()}</span></td>
+                          <td data-label="Booking ID"><strong>#{booking.id}</strong></td>
+                          <td data-label="Customer">{booking.customerName}</td>
+                          <td data-label="Service">{booking.serviceTitle}</td>
+                          <td data-label="Schedule" style={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(booking.schedule)}</td>
+                          <td data-label="Total" style={{ whiteSpace: 'nowrap' }}><strong>{formatPrice(booking.amount, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</strong></td>
+                          <td data-label="Status"><span className={`status-badge ${String(booking.status || '').toLowerCase()}`}>{String(booking.status || 'UNKNOWN').toUpperCase()}</span></td>
+                          <td data-label="Payment"><span className={`status-tag ${String(booking.paymentStatus || '').toLowerCase().replaceAll(' ', '-')}`}>{String(booking.paymentStatus || 'PENDING').toUpperCase()}</span></td>
                         </tr>
                       ))}
                     </tbody>
@@ -1427,7 +1412,8 @@ const AdminDashboard = () => {
                     <Search size={18} />
                     <input
                       type="text"
-                      placeholder="Search tickets by ID, customer, or subject..."
+                      aria-label="Search tickets by ID, customer, subject or message"
+                      placeholder="ID, customer or subject"
                       value={complaintSearch}
                       onChange={e => setComplaintSearch(e.target.value)}
                     />
@@ -1472,7 +1458,8 @@ const AdminDashboard = () => {
                           <div className="cmp-reply-form">
                             <input
                               type="text"
-                              placeholder="Write admin resolution response..."
+                              aria-label={`Resolution for ${cmp.subject}`}
+                              placeholder="Write a resolution"
                               value={selectedComplaint === cmp.id ? replyText : ''}
                               onChange={e => { setSelectedComplaint(cmp.id); setReplyText(e.target.value); }}
                             />
@@ -1520,7 +1507,8 @@ const AdminDashboard = () => {
                     <Search size={18} />
                     <input
                       type="text"
-                      placeholder="Search messages by sender, email, or subject..."
+                      aria-label="Search messages by sender, email, subject or message"
+                      placeholder="Sender, email or subject"
                       value={contactSearch}
                       onChange={e => setContactSearch(e.target.value)}
                     />
@@ -1594,12 +1582,13 @@ const AdminDashboard = () => {
                             </div>
                           )}
 
-                          <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap' }}>
+                          <div className="admin-contact-actions" style={{ marginTop: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap' }}>
                             <div style={{ flex: '1 1 240px', minWidth: 0, width: '100%' }}>
                               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                                 <input
                                   type="text"
-                                  placeholder={`Reply to ${msg.name}...`}
+                                  aria-label={`Reply to ${msg.name}`}
+                                  placeholder="Write a reply"
                                   value={selectedContact === msg.id ? contactReplyText : ''}
                                   onChange={e => { setSelectedContact(msg.id); setContactReplyText(e.target.value); if (contactReplyError) setContactReplyError(''); }}
                                   style={{ flex: '1 1 180px', minWidth: 0, padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem' }}
@@ -1641,7 +1630,7 @@ const AdminDashboard = () => {
                   <p>Manage system administrator credentials, contact information, and audit security credentials.</p>
                 </div>
 
-                <div style={{ maxWidth: '640px', background: '#fff', borderRadius: '14px', padding: '2rem', border: '1px solid #e2e8f0', boxShadow: '0 4px 16px rgba(0,0,0,0.04)', marginTop: '1.5rem' }}>
+                <div style={{ maxWidth: '640px', background: '#fff', borderRadius: '14px', padding: 'clamp(1rem, 4vw, 2rem)', border: '1px solid #e2e8f0', boxShadow: '0 4px 16px rgba(0,0,0,0.04)', marginTop: '1.5rem' }}>
                   {profileMsg && (
                     <div style={{ background: '#dcfce7', color: '#15803d', padding: '0.75rem 1rem', borderRadius: '8px', marginBottom: '1.25rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                       <CheckCircle size={18} /> {profileMsg}
@@ -1676,7 +1665,7 @@ const AdminDashboard = () => {
                       />
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                    <div className="admin-form-grid" style={{ gap: '1rem' }}>
                       <div>
                         <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>Email Address</label>
                         <input
@@ -1795,7 +1784,7 @@ const AdminDashboard = () => {
                 rows="3"
                 style={{ width: '100%', padding: '0.6rem', borderRadius: '8px', border: '1px solid #cbd5e1', marginBottom: '0.75rem' }}
               />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1rem', alignItems: 'start' }}>
+              <div className="admin-form-grid" style={{ marginBottom: '1rem', alignItems: 'start' }}>
                 <div>
                   <label htmlFor="dest-budget-input">Starting Budget ($)</label>
                   <input
@@ -1818,7 +1807,7 @@ const AdminDashboard = () => {
                     <span className="admin-field-hint">Allowed range: $50 – $50,000</span>
                   )}
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.8rem' }}>
+                <div className="admin-catalog-toggle">
                   <input
                     type="checkbox"
                     id="dest-active-check"
@@ -1854,7 +1843,7 @@ const AdminDashboard = () => {
                 placeholder="e.g. Kyoto Culture & Cherry Blossom Expedition"
                 required
               />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div className="admin-form-grid">
                 <div>
                   <label>Category</label>
                   <select 
@@ -1880,7 +1869,7 @@ const AdminDashboard = () => {
                   />
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem', marginTop: '0.75rem' }}>
+              <div className="admin-form-grid admin-form-grid-three" style={{ marginTop: '0.75rem' }}>
                 <div>
                   <label>Days</label>
                   <input 
@@ -1975,7 +1964,7 @@ const AdminDashboard = () => {
                 placeholder="e.g. FESTIVE25"
                 required
               />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div className="admin-form-grid">
                 <div>
                   <label>Discount Type</label>
                   <select
@@ -1999,7 +1988,7 @@ const AdminDashboard = () => {
                   />
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginTop: '0.75rem' }}>
+              <div className="admin-form-grid" style={{ marginTop: '0.75rem' }}>
                 <div>
                   <label>Min Order Amount ($)</label>
                   <input
@@ -2048,7 +2037,7 @@ const AdminDashboard = () => {
           <div className="admin-modal-card" data-lenis-prevent>
             <h3>{editingFaq ? 'Edit FAQ Knowledge Base Entry' : 'Add New FAQ Knowledge Base Entry'}</h3>
             <form onSubmit={handleSaveFaq}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '0.75rem' }}>
+              <div className="admin-form-grid admin-form-grid-faq">
                 <div>
                   <label>FAQ Category</label>
                   <select 

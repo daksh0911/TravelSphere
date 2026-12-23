@@ -21,6 +21,7 @@ import { useCurrency } from '../../context/useCurrency';
 import dashboardService from '../../services/dashboardDataService';
 import './GuideDashboard.css';
 import SmartImage from '../../components/common/SmartImage';
+import DashboardNav from '../../components/common/DashboardNav';
 import CurrencySwitcher from '../../components/common/CurrencySwitcher';
 
 const GuideDashboard = () => {
@@ -166,9 +167,9 @@ const GuideDashboard = () => {
   return (
     <div className="guide-dashboard-container">
       {/* Top Banner Bar */}
-      <header className="guide-header">
-        <div className="guide-header-content">
-          <div className="guide-title-badge">
+      <header className="guide-header dashboard-header">
+        <div className="guide-header-content dashboard-header-content">
+          <div className="guide-title-badge dashboard-title">
             <Award size={28} className="guide-logo-icon" aria-hidden="true" />
             <div>
               <h1>{profile.fullName || 'Marco Rossi'}</h1>
@@ -176,15 +177,15 @@ const GuideDashboard = () => {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+          <div className="dashboard-tools">
             <CurrencySwitcher variant="dark" />
-            <div className="guide-user-profile">
-              <div className="guide-avatar">TG</div>
-              <div className="guide-info">
+            <div className="guide-user-profile dashboard-profile">
+              <div className="guide-avatar dashboard-avatar">TG</div>
+              <div className="guide-info dashboard-identity">
                 <span className="guide-name">{profile.fullName || 'Marco Rossi'}</span>
                 <span className="guide-role-tag">★ {profile.rating || 4.95} Rating Guide</span>
               </div>
-              <button className="guide-logout-btn" onClick={() => { logout(); navigate('/login'); }}>
+              <button className="guide-logout-btn dashboard-logout" onClick={() => { logout(); navigate('/login'); }}>
                 <LogOut size={16} /> Logout
               </button>
             </div>
@@ -199,17 +200,17 @@ const GuideDashboard = () => {
       )}
 
       {/* Main Tabs */}
-      <nav className="guide-tabs-bar" aria-label="Tour guide portal sections">
-        <button className={`tab-btn ${activeTab === 'requests' ? 'active' : ''}`} onClick={() => setActiveTab('requests')}>
-          <UserCheck size={18} /> Customer Tour Requests {pendingRequests.length > 0 && <span className="tab-badge alert">{pendingRequests.length}</span>}
-        </button>
-        <button className={`tab-btn ${activeTab === 'schedules' ? 'active' : ''}`} onClick={() => setActiveTab('schedules')}>
-          <Calendar size={18} /> Tour Schedules & Assigned Tours ({acceptedTours.length})
-        </button>
-        <button className={`tab-btn ${activeTab === 'profile' ? 'active' : ''}`} onClick={() => setActiveTab('profile')}>
-          <Award size={18} /> Guide Profile & Availability Status
-        </button>
-      </nav>
+      <DashboardNav
+        className="guide-tabs-bar"
+        label="Tour guide portal sections"
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        sections={[
+          { id: 'requests', icon: UserCheck, name: 'Customer Tour Requests', badge: pendingRequests.length, alert: true },
+          { id: 'schedules', icon: Calendar, name: `Tour Schedules & Assigned Tours (${acceptedTours.length})` },
+          { id: 'profile', icon: Award, name: 'Guide Profile & Availability Status' },
+        ]}
+      />
 
       <div className="guide-content-area" role="main">
         {loading ? (
@@ -247,7 +248,10 @@ const GuideDashboard = () => {
                       <div className="req-customer-box">
                         <p><strong>Customer:</strong> {req.customerName}</p>
                         <p><Phone size={13} /> {req.phone || 'Not provided'}</p>
-                        <p><strong>Date:</strong> {req.requestDate} • <strong>Guests:</strong> {req.guests} Persons</p>
+                        <p className="req-date-guests">
+                          <span><strong>Date:</strong> {req.requestDate}</span>
+                          <span><strong>Guests:</strong> {req.guests} Persons</span>
+                        </p>
                         {req.specialNotes && (
                           <p><strong>Special Request:</strong> &quot;{req.specialNotes}&quot;</p>
                         )}
@@ -301,7 +305,7 @@ const GuideDashboard = () => {
                 </div>
 
                 <div className="guide-table-container">
-                  <table className="guide-table">
+                  <table className="guide-table dashboard-records">
                     <thead>
                       <tr>
                         <th>Req Ref</th>
@@ -327,18 +331,18 @@ const GuideDashboard = () => {
                         return (
                         <tr key={t.id}>
                           <td><strong>#{t.id}</strong></td>
-                          <td><strong>{t.tourName}</strong></td>
-                          <td>{t.location}</td>
-                          <td style={{ whiteSpace: 'nowrap' }}>{t.requestDate}</td>
-                          <td>
+                          <td data-label="Tour"><strong>{t.tourName}</strong></td>
+                          <td data-label="Meeting point">{t.location}</td>
+                          <td data-label="Date" className="guide-schedule-value">{t.requestDate}</td>
+                          <td data-label="Customer">
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                               <span>{t.customerName}</span>
                               <small style={{ color: '#64748b' }}>{t.phone || 'No phone'}</small>
                             </div>
                           </td>
-                          <td style={{ whiteSpace: 'nowrap' }}>{t.guests} Guests</td>
-                          <td style={{ whiteSpace: 'nowrap' }}><strong>{formatPrice(t.totalAmount)}</strong></td>
-                          <td><span className={`status-pill ${normStatus}`}>{t.status}</span></td>
+                          <td data-label="Group size" className="guide-schedule-value">{t.guests} Guests</td>
+                          <td data-label="Total fee" className="guide-schedule-value"><strong>{formatPrice(t.totalAmount)}</strong></td>
+                          <td data-label="Status"><span className={`status-pill ${normStatus}`}>{t.status}</span></td>
                           <td>
                             <div className="guide-schedule-actions">
                               <button
@@ -445,14 +449,15 @@ const GuideDashboard = () => {
                 </div>
 
                 {/* Date-by-Date Availability Calendar (PDF Table 10) */}
-                <div style={{ marginTop: '1.5rem', background: '#fff', borderRadius: '14px', padding: '1.5rem', border: '1px solid #e2e8f0', boxShadow: '0 4px 16px rgba(0,0,0,0.04)' }}>
+                <div className="guide-availability">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
                     <div>
                       <h4 style={{ margin: 0, fontSize: '1.1rem', color: '#0f172a' }}>📅 Availability Management & 14-Day Schedule</h4>
                       <p style={{ margin: '0.25rem 0 0', fontSize: '0.82rem', color: '#64748b' }}>Set your overall booking status or click any date below to toggle Available / Blocked.</p>
                     </div>
-                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <div className="guide-availability-controls">
                       <select
+                        aria-label="Availability status"
                         value={profile.status || 'Available'}
                         onChange={(e) => handleQuickAvailabilityStatus(e.target.value)}
                         style={{ padding: '0.45rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.82rem', fontWeight: 700, background: '#f8fafc', color: '#0f172a' }}
@@ -478,7 +483,7 @@ const GuideDashboard = () => {
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: '0.75rem' }}>
+                  <div className="guide-availability-days">
                     {Object.entries(dateAvailability).map(([dateStr, status]) => (
                       <button
                         key={dateStr}
@@ -515,7 +520,12 @@ const GuideDashboard = () => {
       {showProfileModal && createPortal(
         <div className="modal-overlay" data-lenis-prevent style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div className="guide-modal-card" data-lenis-prevent>
-            <h3>Update Tour Guide Profile</h3>
+            <div className="guide-modal-header">
+              <h3>Update Tour Guide Profile</h3>
+              <button type="button" aria-label="Close profile editor" onClick={() => setShowProfileModal(false)}>
+                <X size={20} />
+              </button>
+            </div>
             <form onSubmit={handleSaveProfile}>
               <div className="form-group">
                 <label>Full Name</label>
@@ -618,9 +628,9 @@ const GuideDashboard = () => {
       {selectedCustomerTour && createPortal(
         <div className="modal-overlay" data-lenis-prevent onClick={() => setSelectedCustomerTour(null)} style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div className="guide-modal-card" data-lenis-prevent onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <h3 style={{ margin: 0 }}>Customer & Tour Details</h3>
-              <button type="button" onClick={() => setSelectedCustomerTour(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}>
+            <div className="guide-modal-header">
+              <h3>Customer & Tour Details</h3>
+              <button type="button" aria-label="Close customer details" onClick={() => setSelectedCustomerTour(null)}>
                 <X size={20} />
               </button>
             </div>

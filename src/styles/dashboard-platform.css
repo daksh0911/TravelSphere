@@ -42,7 +42,7 @@
 .hotel-dashboard-container,
 .transport-dashboard-container,
 .guide-dashboard-container {
-  animation: tsFadeInScale 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: tsFadeInScale 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ts-main-content,
@@ -52,7 +52,7 @@
 .transport-content-area,
 .guide-content-area,
 .tab-pane {
-  animation: tsFadeInUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: tsFadeInUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* 3. Luxury Motion & Micro-Interactions for Customer Dashboard */
@@ -287,7 +287,7 @@
   z-index: 99998 !important;
   padding: 1rem !important;
   overflow-y: auto !important;
-  animation: tsFadeInScale 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: tsFadeInScale 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .agent-modal-card,
@@ -304,115 +304,371 @@
   margin: auto !important;
   max-height: 90vh !important;
   overflow-y: auto !important;
-  animation: tsFadeInUp 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: tsFadeInUp 0.26s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* ==========================================================================
-   10. Universal Responsive Arrangement Rules for All Dashboards (Mobile View)
-   Ensures seamless, unclipped, touch-friendly layouts across 320px–768px screens
-   ========================================================================== */
-@media (max-width: 768px) {
-  /* Prevent horizontal container overflow */
-  .ts-dashboard-page,
-  .admin-dashboard-container,
-  .agent-dashboard-container,
-  .hotel-dashboard-container,
-  .transport-dashboard-container,
-  .guide-dashboard-container {
-    overflow-x: hidden;
-    max-width: 100vw;
+
+/* Staff portal headers share a compact layout on phones and small tablets. */
+.dashboard-alerts {
+  position: relative;
+}
+
+.dashboard-tools:not(.admin-user-profile, .agent-header-actions) {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.dashboard-section-picker,
+.dashboard-chat {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .dashboard-header.dashboard-header {
+    position: relative;
+    z-index: 12;
+    padding: 1rem max(0.875rem, env(safe-area-inset-right)) 0.875rem max(0.875rem, env(safe-area-inset-left));
+    box-shadow: none;
+    backdrop-filter: none;
   }
 
-  /* Universal horizontal pill navigation tabs */
-  .admin-tabs-bar,
-  .agent-tabs-bar,
-  .hotel-tabs-bar,
-  .transport-tabs-bar,
-  .guide-tabs-bar {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    padding: 0.5rem 0.85rem !important;
-    gap: 0.45rem !important;
-    width: 100% !important;
-    box-sizing: border-box !important;
+  .dashboard-header::before {
+    display: none;
   }
 
-  .admin-tabs-bar::-webkit-scrollbar,
-  .agent-tabs-bar::-webkit-scrollbar,
-  .hotel-tabs-bar::-webkit-scrollbar,
-  .transport-tabs-bar::-webkit-scrollbar,
-  .guide-tabs-bar::-webkit-scrollbar {
+  .dashboard-header .dashboard-header-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.85rem;
+    overflow-wrap: anywhere;
+  }
+
+  .dashboard-header .dashboard-title {
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .dashboard-title > :is(svg, .agent-logo-box) {
+    width: 42px;
+    height: 42px;
+    padding: 0.55rem;
+    flex-shrink: 0;
+  }
+
+  .dashboard-title > div {
+    min-width: 0;
+  }
+
+  .dashboard-header .dashboard-title :is(h1, h2) {
+    font-size: clamp(1.2rem, 5vw, 1.5rem);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .dashboard-header .dashboard-title p {
+    font-size: 0.78rem;
+    line-height: 1.4;
+  }
+
+  .dashboard-header .dashboard-tools {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: none;
+    position: relative;
+    min-width: 0;
+  }
+
+  .dashboard-tools .dashboard-profile {
+    display: contents;
+  }
+
+  .dashboard-tools .dashboard-avatar {
+    grid-area: 1 / 1;
+    width: 36px;
+    height: 36px;
+  }
+
+  .dashboard-tools .dashboard-identity {
+    grid-area: 1 / 2 / 2 / -1;
+    min-width: 0;
+  }
+
+  .dashboard-header .dashboard-identity > span:not(:first-child) {
+    text-transform: none;
+    letter-spacing: normal;
+    font-size: 0.78rem;
+  }
+
+  .dashboard-tools .ts-currency-switcher {
+    grid-column: 1 / 3;
+    justify-self: start;
+    max-width: 100%;
+    padding-block: 0 !important;
+  }
+
+  .dashboard-tools .ts-currency-switcher select {
+    min-width: 0;
+    min-height: 44px;
+    font-size: 16px !important;
+  }
+
+  .dashboard-tools .dashboard-logout {
+    grid-column: 4;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    border-radius: 12px;
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  .dashboard-tools .dashboard-alerts {
+    grid-column: 3;
+    position: static;
+  }
+
+  .dashboard-alerts > button {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .dashboard-tools .dashboard-alerts > div {
+    width: min(100%, 360px) !important;
+    top: calc(100% + 0.5rem) !important;
+    right: 0;
+    max-height: 75dvh;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    z-index: 20;
+  }
+
+  .dashboard-header .agent-branch-select-box {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    max-width: 100%;
+    padding-block: 0;
+  }
+
+  .dashboard-header .agent-branch-inner {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .dashboard-header .agent-branch-label {
+    display: none;
+  }
+
+  .dashboard-header .agent-branch-dropdown {
+    width: 100%;
+    max-width: 100%;
+    min-height: 44px;
+  }
+
+  /* A native picker keeps long section lists accessible without sideways scrolling. */
+  .dashboard-nav {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.625rem max(0.875rem, env(safe-area-inset-right)) 0.625rem max(0.875rem, env(safe-area-inset-left));
+    background: white;
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+  }
+
+  .dashboard-nav > div {
     display: none !important;
   }
 
-  .admin-tabs-bar .tab-btn,
-  .agent-tabs-bar .tab-btn,
-  .hotel-tabs-bar .tab-btn,
-  .transport-tabs-bar .tab-btn,
-  .guide-tabs-bar .tab-btn {
-    flex-shrink: 0 !important;
-    white-space: nowrap !important;
-    padding: 0.55rem 0.95rem !important;
-    font-size: 0.82rem !important;
-    min-height: 38px !important;
+  .dashboard-section-picker {
+    display: flex;
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 46px;
+    align-items: center;
+    padding: 0.5rem 0.75rem;
+    gap: 0.625rem;
+    border-radius: 12px;
+    color: #1e293b;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.3;
   }
 
-  /* Universal Responsive Table Wrapper & Cells */
-  .admin-table-container,
-  .agent-table-container,
-  .hotel-table-container,
-  .transport-table-container,
-  .guide-table-container,
-  .ts-table-section div[style*="overflow"] {
-    width: 100% !important;
-    max-width: 100% !important;
-    overflow-x: auto !important;
-    -webkit-overflow-scrolling: touch !important;
-    scrollbar-width: thin !important;
-    border-radius: 14px !important;
-    box-sizing: border-box !important;
+  .dashboard-section-picker span {
+    flex: 1;
+    overflow-wrap: anywhere;
   }
 
-  .admin-table,
-  .agent-table,
-  .hotel-table,
-  .transport-table,
-  .guide-table,
-  .ts-custom-table {
-    min-width: 620px !important;
+  .dashboard-section-picker select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    font-size: 16px;
+    cursor: pointer;
   }
 
-  /* Universal Responsive Modal Layout */
-  .agent-modal-card,
-  .hotel-modal-card,
-  .transport-modal-card,
-  .guide-modal-card,
-  .admin-modal-card {
-    width: min(94vw, 560px) !important;
-    max-width: 94vw !important;
-    max-height: 88vh !important;
-    padding: 1.35rem 1.15rem !important;
-    border-radius: 18px !important;
-    box-sizing: border-box !important;
+  .dashboard-section-picker:focus-within {
+    outline: 2px solid #0369a1;
+    outline-offset: 2px;
   }
 
-  /* Modal Form Rows */
-  .form-row-2,
-  .form-row-3 {
-    grid-template-columns: 1fr !important;
-    gap: 0.75rem !important;
+  .dashboard-chat {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    color: #fbbf24;
+    background: #0f172a;
+    border: none;
+    cursor: pointer;
   }
 
-  /* Form Inputs on Mobile (16px font-size to prevent iOS zoom) */
-  .form-group input,
-  .form-group select,
-  .form-group textarea {
-    font-size: 16px !important;
+  .dashboard-nav ~ :is(.admin-content-area, .agent-content-area, .guide-content-area, .hotel-content-area, .transport-content-area) {
+    padding: 0 max(0.875rem, env(safe-area-inset-right)) 0 max(0.875rem, env(safe-area-inset-left));
+    margin: 1rem auto;
+  }
+}
+
+@media (min-width: 580px) and (max-width: 960px) {
+  .dashboard-header .dashboard-tools {
+    grid-template-columns: 36px minmax(0, 1fr) auto auto auto;
+  }
+
+  .dashboard-tools .dashboard-identity { grid-column: 2; }
+  .dashboard-tools .ts-currency-switcher { grid-column: 3; }
+  .dashboard-tools .dashboard-alerts { grid-column: 4; }
+  .dashboard-tools .dashboard-logout { grid-column: 5; }
+}
+
+/* Dashboard dialogs share a viewport-sized overlay. Nested form bodies
+   supply their own padding and scrolling. */
+@media (max-width: 768px), (max-height: 500px) {
+  .modal-overlay {
+    padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
+             max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left)) !important;
+    overscroll-behavior: contain;
+  }
+
+  .modal-overlay :is(.agent-modal-card, .hotel-modal-card, .transport-modal-card, .guide-modal-card, .admin-modal-card) {
+    width: 100%;
+    min-width: 0;
+    max-height: 100% !important;
+    padding: 1rem;
+    border-radius: 18px;
+    overflow-wrap: anywhere;
+    overscroll-behavior: contain;
+  }
+
+  .modal-overlay :is(.agent-modal-card, .hotel-modal-card, .transport-modal-card):has(> :is(.agent-modal-body, .hotel-modal-body, .transport-modal-body)) {
+    padding: 0;
+  }
+
+  .modal-overlay :is(.modal-actions, .form-group) {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 768px) {
+  .modal-overlay :is(.form-row-2, .form-row-3) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .modal-overlay :is(input, textarea, select) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Preserve the column headings for screen readers while displaying each
+     record with its own labels and a full-width row for actions. */
+  table.dashboard-records,
+  .dashboard-records tbody,
+  .dashboard-records tr {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .dashboard-records thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .dashboard-records tbody tr {
+    padding: 0.4rem 0.85rem;
+    background: white;
+  }
+
+  .dashboard-records tr + tr {
+    border-top: 6px solid #f1f5f9;
+  }
+
+  .dashboard-records tbody td {
+    display: block;
+    padding: 0.55rem 0;
+    border: 0;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+    white-space: normal !important;
+    text-align: left;
+  }
+
+  .dashboard-records td + td {
+    border-top: 1px solid #edf0f3;
+  }
+
+  .dashboard-records td[data-label]:not([data-label="Actions"]) {
+    display: grid;
+    grid-template-columns: minmax(5.5rem, 30%) minmax(0, 1fr);
+    align-items: start;
+    gap: 0.25rem 0.75rem;
+    justify-items: start;
+  }
+
+  .dashboard-records td[data-label]:not([data-label="Actions"])::before {
+    content: attr(data-label);
+    color: #566477;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: none;
+  }
+
+  .dashboard-records td[data-label] > * {
+    grid-column: 2;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .dashboard-records td[data-label="Actions"] > button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .dashboard-records td[data-label="Actions"] > div {
+    flex-wrap: wrap;
   }
 }
 

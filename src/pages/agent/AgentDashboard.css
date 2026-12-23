@@ -181,10 +181,6 @@
 }
 
 /* Notification Bell */
-.agent-notification-wrapper {
-  position: relative;
-}
-
 .agent-bell-btn {
   width: 42px;
   height: 42px;
@@ -607,6 +603,7 @@
 .agent-kpi-meta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.6rem;
   font-size: 0.78rem;
 }
@@ -1709,6 +1706,41 @@
   white-space: nowrap;
 }
 
+.agent-plan-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.agent-payments-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0 1.75rem;
+}
+
+.agent-payments-grid > div {
+  background: #fff;
+  padding: 1.25rem;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+  font-size: 0.75rem;
+}
+
+.agent-payments-grid span:first-child {
+  color: #64748b;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.agent-payments-grid > div > div {
+  font-size: 1.6rem;
+  font-weight: 800;
+  margin-top: 4px;
+}
+
 .agent-act-btn {
   display: inline-flex;
   align-items: center;
@@ -1911,115 +1943,165 @@
   }
 
   .agent-overview-split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
-}
 
-@media (max-width: 1024px) {
-  .agent-kpi-grid {
+  .agent-content-area {
+    overflow-wrap: anywhere;
+  }
+
+  .agent-kpi-grid,
+  .agent-payments-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .agent-booking-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(max-content, 1fr));
   }
 }
 
 @media (max-width: 768px) {
-  .agent-header {
-    padding: 1.15rem 1rem;
-  }
 
-  .agent-header-content {
+  .agent-content-area .pane-header-row {
     flex-direction: column;
     align-items: stretch;
-    gap: 1rem;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
   }
 
-  .agent-title-badge {
-    gap: 0.85rem;
-  }
-
-  .agent-title-row h2 {
+  .agent-content-area .pane-header-row h3 {
     font-size: 1.35rem;
+    line-height: 1.25;
+  }
+
+  .agent-content-area :is(.btn-create-pkg, .btn-payout-primary, .btn-save-profile, .btn-send-reply) {
+    width: 100%;
+    justify-content: center;
+    white-space: normal;
+    padding-inline: 0.75rem;
+  }
+
+  .agent-kpi-grid,
+  .agent-payments-grid,
+  .agent-shortcuts-grid {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
   }
 
   .agent-header-actions {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.75rem;
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.5rem !important;
+    align-items: center;
   }
 
   .agent-branch-select-box {
+    max-width: 100% !important;
     width: 100%;
+    min-width: 0;
+  }
+
+  .agent-profile-pill {
+    grid-column: 1 / -1;
+    width: 100%;
+    border-radius: 14px !important;
+    justify-content: space-between;
+    padding: 0.5rem 0.85rem !important;
+  }
+
+  .agent-kpi-grid,
+  .agent-payments-grid,
+  .agent-quick-shortcuts-panel,
+  .agent-overview-card .escrow-payout-cta {
+    margin-bottom: 1rem;
+  }
+
+  .agent-kpi-card,
+  .agent-payments-grid > div {
+    padding: 0.75rem;
     justify-content: flex-start;
   }
 
-  .agent-branch-inner {
-    flex: 1;
-  }
-
-  .agent-branch-dropdown {
-    width: 100%;
-  }
-
-  .agent-notification-wrapper {
-    position: static;
-  }
-
-  .agent-notifications-dropdown {
-    width: 92%;
-    left: 4%;
-    right: 4%;
-    top: 60px;
-  }
-
-  .agent-user-profile {
-    width: 100%;
-    justify-content: space-between;
-    box-sizing: border-box;
-  }
-
-  .agent-tabs-bar {
-    padding: 0.5rem 1rem;
+  .agent-kpi-header {
+    flex-direction: column-reverse;
+    align-items: flex-start;
     gap: 0.5rem;
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    margin: 1rem auto 0;
+    margin-bottom: 0.35rem;
   }
 
-  .agent-tabs-bar::-webkit-scrollbar {
-    display: none;
+  .agent-kpi-icon-wrap {
+    width: 36px;
+    height: 36px;
   }
 
-  .agent-tabs-bar .tab-btn {
-    padding: 0.6rem 1rem;
-    font-size: 0.84rem;
-    flex-shrink: 0 !important;
-    white-space: nowrap !important;
+  .agent-kpi-title,
+  .agent-payments-grid span:first-child {
+    display: block;
+    font-size: 0.7rem;
+    line-height: 1.35;
+    letter-spacing: 0.025em;
+    min-height: 2.7em;
   }
 
-  .agent-content-area {
-    padding: 0 1rem 80px;
-    margin: 1.25rem auto;
+  .agent-kpi-value,
+  .agent-payments-grid > div > div {
+    font-size: clamp(1.05rem, 4.7vw, 1.45rem);
   }
 
-  .agent-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 0.75rem;
+  .agent-kpi-meta {
+    gap: 0.35rem;
+    line-height: 1.35;
   }
 
-  .agent-kpi-card {
+  .agent-quick-shortcuts-panel,
+  .agent-overview-card,
+  .agent-content-area :is(.agent-card-body, .inquiry-card, .itinerary-card, .profile-section-card) {
     padding: 1rem;
   }
 
-  .agent-kpi-value {
-    font-size: 1.45rem;
+  .agent-shortcut-btn {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-content: start;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    line-height: 1.35;
   }
 
-  .agent-packages-grid,
-  .inquiries-grid {
-    grid-template-columns: 1fr;
-    gap: 1.25rem;
+  .agent-shortcut-btn div {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .agent-shortcut-btn strong {
+    font-size: 0.85rem;
+  }
+
+  .agent-content-area :is(.agent-packages-grid, .inquiries-grid) {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+    gap: 1rem;
+  }
+
+  .agent-content-area :is(.overview-card-header, .ops-credential-row, .mini-inquiry-footer, .duration-capacity-row, .card-footer-row) {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .agent-content-area .action-btn-group button {
+    min-width: 44px;
+  }
+
+  .agent-ops-credentials,
+  .agent-content-area .timeline-day-row {
+    padding: 0.75rem;
+    gap: 0.65rem;
+  }
+
+  .agent-overview-card .escrow-payout-cta p {
+    margin-bottom: 0.65rem;
+    font-size: 0.88rem;
   }
 
   .agent-filter-bar {
@@ -2029,34 +2111,87 @@
 
   .agent-search-box {
     max-width: 100%;
+    padding: 0.15rem 0.85rem;
   }
 
-  .form-grid-2,
-  .form-grid-3,
-  .form-row-2,
-  .form-row-3 {
-    grid-template-columns: 1fr;
+  .agent-search-box input,
+  .agent-profile-layout .form-group,
+  .agent-modal-card .form-group {
+    min-width: 0;
   }
 
-  .profile-avatar-row {
+  .agent-filter-pills {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .agent-filter-pills:has(> :last-child:nth-child(3)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .agent-filter-pills .filter-pill-btn {
+    padding-inline: 0.4rem;
+  }
+
+  .agent-profile-layout :is(.form-grid-2, .form-grid-3) {
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+    gap: 0;
+  }
+
+  .agent-profile-layout .profile-avatar-row {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
     gap: 1rem;
   }
 
-  .agent-table-container {
+  .agent-plan-actions,
+  .agent-booking-actions {
+    display: grid;
     width: 100%;
-    overflow-x: auto !important;
-    -webkit-overflow-scrolling: touch;
-    display: block;
-    border-radius: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .agent-table {
-    min-width: 650px;
+  .agent-plan-actions > *,
+  .agent-booking-actions .agent-act-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: normal;
+    padding: 0.4rem;
+    text-align: center;
+    gap: 0.3rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
   }
 
-  .agent-data-table {
-    min-width: 700px;
+  .agent-plan-actions .btn-confirm-action {
+    color: #065f46;
+    background: #ecfdf5;
+    border-color: #6ee7b7;
+  }
+
+  .agent-plan-actions button:disabled {
+    opacity: 0.5;
+  }
+
+  .agent-modal-header,
+  .agent-modal-body {
+    padding: 1rem;
+  }
+
+  .agent-modal-card h3 {
+    font-size: 1.2rem;
+    line-height: 1.3;
+  }
+
+  .agent-modal-card > h3 {
+    margin-bottom: 1rem;
+  }
+
+  .agent-modal-card :is(.form-row-2, .form-row-3) .form-group:not(:last-child) {
+    margin-bottom: 0;
   }
 }

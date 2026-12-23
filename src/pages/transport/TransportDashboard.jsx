@@ -23,6 +23,7 @@ import { formatDate } from '../../utils/dateFormat';
 import { removeRecordById } from '../../utils/recordOperations';
 import dashboardService from '../../services/dashboardDataService';
 import SmartImage from '../../components/common/SmartImage';
+import DashboardNav from '../../components/common/DashboardNav';
 import CurrencySwitcher from '../../components/common/CurrencySwitcher';
 import './TransportDashboard.css';
 
@@ -368,9 +369,9 @@ const TransportDashboard = () => {
   return (
     <div className="transport-dashboard-container">
       {/* Top Banner Bar */}
-      <header className="transport-header">
-        <div className="transport-header-content">
-          <div className="transport-title-badge">
+      <header className="transport-header dashboard-header">
+        <div className="transport-header-content dashboard-header-content">
+          <div className="transport-title-badge dashboard-title">
             <Navigation size={28} className="transport-logo-icon" aria-hidden="true" />
             <div>
               <h1>{companyProfile.companyName || user?.company || 'Transport Provider'}</h1>
@@ -378,15 +379,15 @@ const TransportDashboard = () => {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+          <div className="dashboard-tools">
             <CurrencySwitcher variant="dark" />
-            <div className="transport-user-profile">
-              <div className="transport-avatar">{(user?.name || companyProfile.companyName || 'TP').split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</div>
-              <div className="transport-info">
+            <div className="transport-user-profile dashboard-profile">
+              <div className="transport-avatar dashboard-avatar">{(user?.name || companyProfile.companyName || 'TP').split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</div>
+              <div className="transport-info dashboard-identity">
                 <span className="transport-name">{user?.name || 'Michael Chang'}</span>
                 <span className="transport-role-tag">Transport Operator Manager</span>
               </div>
-              <button className="transport-logout-btn" onClick={() => { logout(); navigate('/login'); }}>
+              <button className="transport-logout-btn dashboard-logout" onClick={() => { logout(); navigate('/login'); }}>
                 <LogOut size={16} /> Logout
               </button>
             </div>
@@ -401,20 +402,18 @@ const TransportDashboard = () => {
       )}
 
       {/* Main Tabs */}
-      <nav className="transport-tabs-bar" aria-label="Transport portal sections">
-        <button className={`tab-btn ${activeTab === 'services' ? 'active' : ''}`} onClick={() => setActiveTab('services')}>
-          <Navigation size={18} /> Transport Routes & Fleet ({services.length})
-        </button>
-        <button className={`tab-btn ${activeTab === 'schedules' ? 'active' : ''}`} onClick={() => setActiveTab('schedules')}>
-          <Clock size={18} /> Schedules & Departure Times
-        </button>
-        <button className={`tab-btn ${activeTab === 'bookings' ? 'active' : ''}`} onClick={() => setActiveTab('bookings')}>
-          <Users size={18} /> Passenger Reservations ({bookings.length})
-        </button>
-        <button className={`tab-btn ${activeTab === 'company' ? 'active' : ''}`} onClick={() => setActiveTab('company')}>
-          <Building2 size={18} /> Company Profile
-        </button>
-      </nav>
+      <DashboardNav
+        className="transport-tabs-bar"
+        label="Transport portal sections"
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        sections={[
+          { id: 'services', icon: Navigation, name: `Transport Routes & Fleet (${services.length})` },
+          { id: 'schedules', icon: Clock, name: 'Schedules & Departure Times' },
+          { id: 'bookings', icon: Users, name: `Passenger Reservations (${bookings.length})` },
+          { id: 'company', icon: Building2, name: 'Company Profile' },
+        ]}
+      />
 
       <div className="transport-content-area" role="main">
         {loading ? (
@@ -492,7 +491,7 @@ const TransportDashboard = () => {
                                 <span className="time-text">{svc.airConditioning === 'No' ? 'Non-AC' : 'AC'} · {svc.driverIncluded === 'No' ? 'Self-Drive' : 'With Driver'}</span>
                               </div>
                             )}
-                            <div className="route-point align-right">
+                            <div className="route-point align-right car-availability">
                               <span className="point-label">AVAILABILITY</span>
                               <strong>{svc.travelDate ? `${svc.travelDate}${svc.availableUntil ? ` to ${svc.availableUntil}` : ''}` : 'Available Daily'}</strong>
                               {!svc.destination && (
@@ -637,7 +636,7 @@ const TransportDashboard = () => {
                 </div>
 
                 <div className="transport-table-container">
-                  <table className="transport-table">
+                  <table className="transport-table dashboard-records">
                     <thead>
                       <tr>
                         <th>Ticket ID</th>
@@ -658,12 +657,12 @@ const TransportDashboard = () => {
                         return (
                         <tr key={b.id}>
                           <td><strong>{String(b.id).startsWith('#') ? b.id : `#${b.id}`}</strong></td>
-                          <td>{b.passengerName}</td>
-                          <td>{b.serviceTitle}</td>
-                          <td style={{ whiteSpace: 'nowrap' }}>{formatDate(b.travelDate)}</td>
-                          <td><span className="seat-badge" style={{ whiteSpace: 'nowrap' }}>{b.seatNumbers}</span></td>
-                          <td style={{ whiteSpace: 'nowrap' }}><strong>{formatPrice(b.totalAmount)}</strong></td>
-                          <td><span className={`status-pill ${normStatus}`}>{b.status}</span></td>
+                          <td data-label="Passenger">{b.passengerName}</td>
+                          <td data-label="Service">{b.serviceTitle}</td>
+                          <td data-label="Travel date" className="ticket-value">{formatDate(b.travelDate)}</td>
+                          <td data-label="Seats"><span className="seat-badge">{b.seatNumbers}</span></td>
+                          <td data-label="Fare paid" className="ticket-value"><strong>{formatPrice(b.totalAmount)}</strong></td>
+                          <td data-label="Status"><span className={`status-pill ${normStatus}`}>{b.status}</span></td>
                           <td>
                             <div className="transport-res-actions">
                               {isPending ? (
@@ -698,7 +697,7 @@ const TransportDashboard = () => {
                   </div>
                 </div>
 
-                <div style={{ maxWidth: '720px', background: '#fff', borderRadius: '14px', padding: '2rem', border: '1px solid #e2e8f0', boxShadow: '0 4px 16px rgba(0,0,0,0.04)', marginTop: '1rem' }}>
+                <div className="transport-company-profile">
                   {companyMsg && (
                     <div style={{ background: '#dcfce7', color: '#15803d', padding: '0.75rem 1rem', borderRadius: '8px', marginBottom: '1.25rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                       <CheckCircle size={18} /> {companyMsg}
@@ -717,7 +716,7 @@ const TransportDashboard = () => {
                       />
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                    <div className="form-row-2">
                       <div>
                         <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>Operator License Number</label>
                         <input
@@ -763,7 +762,7 @@ const TransportDashboard = () => {
                       />
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                    <div className="form-row-2">
                       <div>
                         <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>Operations Email</label>
                         <input
@@ -1267,7 +1266,7 @@ const TransportDashboard = () => {
                   <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0284c7', textTransform: 'uppercase', letterSpacing: '0.04em', margin: '0.65rem 0 0.35rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.25rem' }}>
                     Rental Pricing
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
+                  <div className="form-row-3">
                     <div className="form-group">
                       <label>Price Per Day ({symbol})</label>
                       <input

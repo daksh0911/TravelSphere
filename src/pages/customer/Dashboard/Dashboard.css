@@ -369,6 +369,7 @@
 /* MAIN CONTENT AREA */
 .ts-main-content {
   flex: 1;
+  min-width: 0;
   padding: clamp(1rem, 2vw, 1.8rem) 0 clamp(3rem, 6vw, 4rem);
   max-width: 1320px;
   margin: 0 auto;
@@ -1023,11 +1024,21 @@
 }
 
 /* TRIP FEEDBACK CARD */
-.ts-star-rating-row {
+.ts-rating-stars {
   display: flex;
   gap: 0.4rem;
+}
+
+.ts-card-panel > .ts-rating-stars {
   margin: 0.75rem 0;
-  color: #f59e0b;
+}
+
+.ts-rating-stars button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  cursor: pointer;
 }
 
 .ts-textarea {
@@ -1529,6 +1540,96 @@
   border: 1px solid var(--border-light);
 }
 
+body:has(> .ts-mobile-drawer-portal, > .ts-modal-backdrop) {
+  overflow: hidden;
+}
+
+.ts-fast-booking-modal,
+.ts-modal-card {
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+.ts-field-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+}
+
+.ts-modal-actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.ts-modal-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  color: #64748b;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.ts-remove-label {
+  display: none;
+}
+
+.ts-transport-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--field-width, 180px), 1fr));
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.ts-booking-quick-actions,
+.ts-booking-filter-bar {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ts-booking-filter-bar {
+  padding-bottom: 1rem;
+}
+
+.ts-booking-quick-actions button {
+  font-size: 0.8rem;
+  padding: 0.45rem clamp(0.3rem, 1.5vw, 0.85rem);
+}
+
+@media (max-width: 1200px) {
+  .ts-main-content {
+    width: 100%;
+    padding: 0;
+    gap: 1rem;
+    overflow-wrap: anywhere;
+  }
+
+  .ts-main-grid-2col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ts-panel-header,
+  .ts-adventure-meta,
+  .ts-review-card-header,
+  .ts-review-card-footer {
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+
+  .ts-dashboard-page :is(input, select, textarea),
+  .ts-modal-backdrop :is(input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
 @media (max-width: 1200px) and (min-width: 769px) {
   .ts-dashboard-body {
     flex-direction: column;
@@ -1538,7 +1639,7 @@
 
   .ts-sidebar {
     position: sticky;
-    top: 60px;
+    top: 66px;
     z-index: 90;
     width: 100%;
     display: flex !important;
@@ -1590,10 +1691,6 @@
     box-shadow: 0 4px 14px rgba(163, 112, 76, 0.3);
   }
 
-  .ts-main-grid-2col {
-    grid-template-columns: 1fr;
-  }
-
   .ts-wishlist-cards-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1634,37 +1731,71 @@
 }
 
 @media (max-width: 768px) {
-  .ts-fast-booking-modal,
-  .ts-modal-card {
-    padding: 1.15rem !important;
-  }
-  .ts-fast-booking-modal [style*="grid-template-columns: 1fr 1fr"],
-  .ts-modal-card [style*="grid-template-columns: 1fr 1fr"],
-  .ts-dashboard-container [style*="grid-template-columns: 1fr 1fr"] {
-    grid-template-columns: 1fr !important;
-  }
   .ts-dashboard-page {
-    overflow-x: hidden !important;
-    width: 100% !important;
-    max-width: 100vw !important;
-    padding-bottom: 120px !important;
+    --dashboard-gutter: clamp(0.65rem, 3.5vw, 1rem);
+    --ts-empty-padding: 1.5rem 1rem;
   }
 
-  .ts-main-content {
-    min-width: 0 !important;
-    max-width: 100% !important;
+  .ts-dashboard-body {
+    padding: var(--dashboard-gutter);
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .ts-table-section,
+  .ts-card-panel,
+  .ts-tour-card-body,
+  .ts-adventure-body {
+    padding: var(--dashboard-gutter);
+    border-radius: 16px;
+    gap: 0.85rem;
+  }
+
+  .ts-section-title {
+    font-size: clamp(1.2rem, 5.5vw, 1.4rem);
+    line-height: 1.3;
+  }
+
+  .ts-hero-card,
+  .ts-tour-highlight-card,
+  .ts-card-panel,
+  .ts-table-section,
+  .ts-metric-box,
+  .ts-adventure-card {
+    box-shadow: 0 4px 12px rgba(41, 37, 36, 0.06);
+  }
+
+  .ts-card-panel > .ts-rating-stars,
+  .ts-rating-stars {
+    gap: 0;
+    margin: 0;
+  }
+
+  .ts-rating-stars button {
+    width: 44px;
+    min-height: 44px;
+  }
+
+  .ts-profile-user-row,
+  .ts-card-list {
+    margin-bottom: 0;
+  }
+
+  .ts-profile-user-row img {
+    flex-shrink: 0;
+  }
+
+  .ts-btn-outline,
+  .ts-btn-primary {
+    min-height: 44px;
+    white-space: normal;
+    text-align: center;
   }
 
   .ts-top-nav {
-    height: 58px;
-    padding: 0 1rem;
-    gap: 0.75rem;
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    height: 60px;
+    padding: 0 var(--dashboard-gutter);
+    gap: 0.35rem;
   }
 
   .ts-top-nav-left {
@@ -1690,9 +1821,8 @@
   }
 
   .ts-top-nav .ts-currency-switcher {
-    height: 32px;
-    padding: 0 0.5rem !important;
-    gap: 0.25rem !important;
+    height: 44px;
+    padding: 0 0.3rem !important;
   }
 
   .ts-top-nav .ts-currency-switcher svg {
@@ -1700,27 +1830,13 @@
   }
 
   .ts-top-nav .ts-currency-switcher select {
-    font-size: 0.74rem !important;
+    font-size: 0.8rem !important;
     padding-right: 0 !important;
   }
 
   .ts-notif-btn {
-    width: 32px !important;
-    height: 32px !important;
-    flex-shrink: 0;
-  }
-
-  .ts-notif-btn svg {
-    width: 16px;
-    height: 16px;
-  }
-
-  .ts-nav-links {
-    display: none !important;
-  }
-
-  .ts-search-pill {
-    display: none !important;
+    width: 44px;
+    height: 44px;
   }
 
   .ts-user-info-text,
@@ -1730,15 +1846,13 @@
 
   .ts-user-profile-btn {
     padding: 0;
-    height: 32px;
+    height: 44px;
+    width: 44px;
     border: none;
     background: transparent;
     box-shadow: none;
     gap: 0;
-    display: inline-flex !important;
-    align-items: center;
-    flex-shrink: 0;
-    width: auto;
+    justify-content: center;
   }
 
   .ts-user-avatar.smart-image,
@@ -1752,16 +1866,7 @@
   }
 
   .ts-header-right {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    flex-shrink: 0;
-    gap: 0.65rem;
-  }
-
-  .ts-dashboard-body {
-    padding: 0.85rem 0.85rem 120px !important;
-    gap: 0.85rem;
+    gap: 0.25rem;
   }
 
   .ts-sidebar {
@@ -1782,8 +1887,20 @@
     box-shadow: 0 16px 36px rgba(0, 0, 0, 0.2) !important;
   }
 
+  .ts-notif-dropdown,
+  .ts-user-menu-dropdown {
+    max-height: calc(100dvh - 140px - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+  }
+
+  .ts-notif-header {
+    flex-wrap: wrap;
+  }
+
   .ts-hero-card {
-    padding: 1.15rem 0.85rem;
+    padding: 1rem var(--dashboard-gutter);
     border-radius: 16px;
   }
 
@@ -1796,11 +1913,12 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 0.75rem;
+    margin-bottom: 1rem;
   }
 
-  .ts-hero-right-meta {
-    flex-wrap: wrap;
-    gap: 0.5rem;
+  .ts-hero-sub {
+    font-size: 0.9rem;
+    line-height: 1.45;
   }
 
   .ts-hero-actions {
@@ -1815,17 +1933,16 @@
     flex: 1;
     justify-content: center;
     text-align: center;
-    padding: 0.65rem 0.75rem;
+    padding: 0.6rem 0.35rem;
     font-size: 0.82rem;
   }
 
   .ts-metrics-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 0.65rem;
+    gap: 0.5rem;
   }
 
   .ts-metric-box {
-    padding: 0.8rem 0.65rem;
+    padding: 0.7rem 0.55rem;
     border-radius: 14px;
     gap: 0.55rem;
     min-width: 0;
@@ -1840,16 +1957,14 @@
   }
 
   .ts-metric-num {
-    font-size: 1.2rem !important;
-    line-height: 1.1;
+    font-size: 1.08rem;
+    line-height: 1.2;
+    white-space: normal;
   }
 
   .ts-metric-label {
-    font-size: 0.72rem !important;
-    white-space: normal !important;
-    line-height: 1.25 !important;
-    overflow: visible !important;
-    text-overflow: unset !important;
+    font-size: 0.75rem;
+    margin-top: 0.15rem;
   }
 
   .ts-gateway-card {
@@ -1933,8 +2048,25 @@
     font-size: 1.32rem;
   }
 
+  .ts-ref-code {
+    white-space: normal;
+  }
+
+  .ts-tour-card-body .ts-pre-trip-box {
+    margin: 0;
+    padding: 0.75rem;
+  }
+
+  .ts-checklist-grid .ts-checklist-item {
+    min-height: 44px;
+  }
+
+  .ts-checklist-grid .ts-checklist-item input {
+    flex-shrink: 0;
+    min-height: 0;
+  }
+
   .ts-details-4grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     gap: 0.45rem;
   }
 
@@ -1951,9 +2083,6 @@
 
   .ts-detail-val {
     font-size: 0.84rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .ts-voucher-download-btn,
@@ -1967,12 +2096,13 @@
   }
 
   .ts-wishlist-cards-grid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
     gap: 0.85rem;
   }
 
-  .ts-custom-table {
-    min-width: 650px;
+  .ts-fav-heart-btn {
+    width: 44px;
+    height: 44px;
   }
 
   .mmt-category-bar {
@@ -2005,6 +2135,7 @@
   .mmt-search-input-wrap {
     width: 100%;
     min-width: 0;
+    padding: 0 0.75rem;
   }
 
   .mmt-sort-wrap {
@@ -2012,8 +2143,9 @@
     justify-content: space-between;
   }
 
-  .ts-main-grid-2col {
-    grid-template-columns: 1fr !important;
+  .mmt-sort-select {
+    flex: 1;
+    padding-inline: 0.6rem;
   }
 
   .ts-hero-tour-actions {
@@ -2049,7 +2181,6 @@
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
-    overflow: hidden;
     box-sizing: border-box;
     width: 100%;
   }
@@ -2090,15 +2221,14 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    min-width: 0 !important;
-    overflow: hidden !important;
+    min-width: 0;
   }
 
   .ts-card-info-label {
     font-size: 0.65rem;
     font-weight: 700;
     text-transform: uppercase;
-    color: #94a3b8;
+    color: #64748b;
     letter-spacing: 0.04em;
   }
 
@@ -2106,10 +2236,7 @@
     font-size: 0.8rem;
     font-weight: 700;
     color: #334155;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    display: block !important;
+    line-height: 1.35;
   }
 
   .ts-card-actions-row {
@@ -2134,33 +2261,59 @@
     font-weight: 700;
     line-height: 1.25;
     border-radius: 10px;
-    min-height: 38px;
+    min-height: 44px;
     height: auto;
     white-space: normal;
     text-align: center;
     box-sizing: border-box;
   }
 
-  .ts-booking-quick-actions,
+  .ts-booking-quick-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .ts-booking-quick-actions .ts-btn-primary {
+    grid-column: 1 / -1;
+  }
+
   .ts-booking-filter-bar {
-    display: flex !important;
-    gap: 0.5rem !important;
-    overflow-x: auto !important;
-    scrollbar-width: none !important;
-    -webkit-overflow-scrolling: touch !important;
-    padding-bottom: 0.35rem !important;
-    flex-wrap: nowrap !important;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 0.35rem;
+    flex-wrap: nowrap;
   }
 
-  .ts-booking-quick-actions::-webkit-scrollbar,
-  .ts-booking-filter-bar::-webkit-scrollbar {
-    display: none !important;
-  }
-
-  .ts-booking-quick-actions button,
   .ts-booking-filter-bar button {
-    flex-shrink: 0 !important;
-    white-space: nowrap !important;
+    flex-shrink: 0;
+    white-space: nowrap;
+    scroll-margin-bottom: 64px;
+  }
+
+  .ts-transport-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ts-transport-fields > div {
+    padding: 0.65rem 0.8rem !important;
+    border-right: 0 !important;
+  }
+
+  .ts-transport-fields > div:not(:first-child) input {
+    padding-right: 0 !important;
+  }
+
+  .ts-transport-fields input::placeholder {
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .ts-transport-fields button {
+    width: 44px !important;
+    height: 44px !important;
   }
 
   /* Mobile Bottom Navigation Bar */
@@ -2189,7 +2342,6 @@
     justify-content: center;
     gap: 2px;
     min-height: 44px;
-    padding: 0.2rem 0.35rem;
     background: transparent;
     border: none;
     color: #64748b;
@@ -2248,12 +2400,60 @@
   }
 }
 
+@media (max-width: 540px) {
+  .ts-modal-actions,
+  .ts-phone-input-wrap {
+    flex-direction: column;
+  }
+
+  .ts-phone-input-wrap .ts-country-dropdown {
+    width: 100%;
+  }
+
+  .ts-metric-box {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: start;
+    gap: 0.3rem;
+  }
+
+  .ts-metric-box > div:last-child {
+    display: contents;
+  }
+
+  .ts-metric-label {
+    grid-column: 1 / -1;
+  }
+
+  .ts-metric-num {
+    font-size: clamp(0.9rem, 4vw, 1.05rem);
+  }
+
+  .ts-metric-icon-wrap {
+    width: 28px;
+    height: 28px;
+    font-size: 0.9rem;
+  }
+
+  .ts-transport-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ts-transport-fields > div + div {
+    border-top: 1px solid #e2e8f0;
+  }
+
+  .ts-transport-fields button {
+    transform: translateY(-50%) rotate(90deg) !important;
+  }
+}
+
 @media (max-width: 440px) {
   .ts-route-sep {
     display: none;
   }
   .ts-details-4grid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .ts-detail-box {
@@ -2268,8 +2468,44 @@
     font-size: 0.92rem;
   }
 
-  .ts-top-nav .ts-currency-switcher select {
-    max-width: 64px;
+  .ts-hero-actions {
+    align-items: stretch;
+  }
+
+  .ts-plan-actions,
+  .ts-adventure-meta > div:last-child {
+    width: 100%;
+  }
+
+  .ts-plan-actions button {
+    flex: 1 1 100%;
+  }
+
+  .ts-adventure-meta :is(a, button) {
+    flex: 1;
+    min-width: 44px;
+  }
+
+  .ts-remove-label {
+    display: inline;
+  }
+}
+
+@media (max-width: 360px) {
+  .ts-logo-icon {
+    display: none;
+  }
+
+  .ts-stepper-wrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ts-step-item {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+    font-size: 0.8rem;
   }
 }
 
@@ -2285,13 +2521,6 @@
 
 .ts-mobile-bottom-bar {
   display: none;
-}
-
-.ts-booking-quick-actions,
-.ts-booking-filter-bar {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
 }
 
 /* -------------------------------------------------------------
@@ -2349,6 +2578,10 @@
   min-width: 0;
 }
 
+.ts-drawer-user > div {
+  min-width: 0;
+}
+
 .ts-drawer-avatar {
   width: 44px;
   height: 44px;
@@ -2380,8 +2613,8 @@
 .ts-drawer-close-btn {
   background: rgba(0, 0, 0, 0.05);
   border: none;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   border-radius: 8px;
   display: flex;
   align-items: center;
@@ -2415,6 +2648,7 @@
 .ts-drawer-nav {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   padding: 0.5rem 0.75rem;
   display: flex;
@@ -2467,6 +2701,7 @@
 
 .ts-drawer-footer {
   padding: 1rem 1.15rem;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border-light, #e2e8f0);
   background: #f8fafc;
 }
@@ -2639,6 +2874,7 @@
 
 .ts-phone-number-field {
   flex: 1;
+  min-width: 0;
   padding: 0.7rem 0.9rem;
   border-radius: 10px;
   border: 1px solid var(--border-light, #cbd5e1);
@@ -2775,6 +3011,15 @@
 .ts-user-menu-dropdown {
   right: 0 !important;
   left: auto !important;
+}
+
+@media (min-width: 769px) and (max-height: 520px) {
+  .ts-notif-dropdown,
+  .ts-user-menu-dropdown {
+    max-height: calc(100dvh - 84px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }
 
 .ts-sidebar-item:focus {

@@ -328,7 +328,7 @@ const FastBookingModal = ({ type: modalConfig, onClose, onConfirm, formatPrice, 
 
   return createPortal(
     <div className="ts-modal-backdrop" onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(6px)', zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-      <div className="ts-fast-booking-modal" onClick={e => e.stopPropagation()} style={{ background: '#ffffff', borderRadius: '18px', width: '100%', maxWidth: '540px', padding: '1.75rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', maxHeight: '90vh', overflowY: 'auto' }}>
+      <div className="ts-fast-booking-modal" onClick={e => e.stopPropagation()} style={{ background: '#ffffff', borderRadius: '18px', width: '100%', maxWidth: '540px', padding: 'clamp(1rem, 4vw, 1.75rem)', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.75rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <div style={{ width: 36, height: 36, borderRadius: '10px', background: isFlight ? '#e0f2fe' : isTrain ? '#fef3c7' : isBus ? '#dcfce7' : '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isFlight ? '#0284c7' : isTrain ? '#d97706' : isBus ? '#16a34a' : '#334155' }}>
@@ -344,7 +344,7 @@ const FastBookingModal = ({ type: modalConfig, onClose, onConfirm, formatPrice, 
               <small style={{ color: '#64748b' }}>Instant Confirmation · Saved to your Dashboard</small>
             </div>
           </div>
-          <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}>
+          <button type="button" aria-label="Close booking" className="ts-modal-close" onClick={onClose}>
             <X size={20} />
           </button>
         </div>
@@ -389,7 +389,7 @@ const FastBookingModal = ({ type: modalConfig, onClose, onConfirm, formatPrice, 
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div className="ts-field-pair">
                 <div>
                   <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Departure / Pickup</label>
                   <input 
@@ -414,7 +414,7 @@ const FastBookingModal = ({ type: modalConfig, onClose, onConfirm, formatPrice, 
             </>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+          <div className="ts-field-pair">
             {!isLockedFlight && (
               <div>
                 <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Travel Date</label>
@@ -479,7 +479,7 @@ const FastBookingModal = ({ type: modalConfig, onClose, onConfirm, formatPrice, 
           </div>
 
           {!isLockedFlight && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+          <div className="ts-field-pair">
               <div>
                 <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>
                   {isFlight ? 'Cabin Class' : 'Class / Cabin / Seat'}
@@ -517,7 +517,7 @@ const FastBookingModal = ({ type: modalConfig, onClose, onConfirm, formatPrice, 
           </div>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+          <div className="ts-field-pair">
             <div>
               <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>
                 {isCar ? 'Driver / Primary Name' : 'Primary Passenger Name'}
@@ -558,7 +558,7 @@ const FastBookingModal = ({ type: modalConfig, onClose, onConfirm, formatPrice, 
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+          <div className="ts-field-pair">
             <div>
               <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Contact Email / Phone</label>
               <input
@@ -587,7 +587,7 @@ const FastBookingModal = ({ type: modalConfig, onClose, onConfirm, formatPrice, 
             <span>Guaranteed booking confirmation with instant downloadable PDF travel voucher.</span>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
+          <div className="ts-modal-actions">
             <button type="submit" className="ts-btn-primary" style={{ flex: 1, justifyContent: 'center', padding: '0.75rem' }}>
               Proceed to Payment & Checkout ➔
             </button>
@@ -1071,6 +1071,26 @@ const loadDashboardState = async ({
   }
 };
 
+const RatingStars = ({ value, onChange, size = 20 }) => (
+  <div className="ts-rating-stars">
+    {[1, 2, 3, 4, 5].map(star => (
+      <button
+        key={star}
+        type="button"
+        aria-label={`${star} ${star === 1 ? 'star' : 'stars'}`}
+        aria-pressed={star === value}
+        onClick={() => onChange(star)}
+      >
+        <Star
+          size={size}
+          fill={star <= value ? '#f59e0b' : 'none'}
+          color={star <= value ? '#f59e0b' : '#cbd5e1'}
+        />
+      </button>
+    ))}
+  </div>
+);
+
 const CustomerDashboard = () => {
   usePageTitle('My Dashboard');
   const { user, logout } = useAuth();
@@ -1361,6 +1381,21 @@ const CustomerDashboard = () => {
     document.body.classList.add('ts-has-bottom-nav');
     return () => document.body.classList.remove('ts-has-bottom-nav');
   }, []);
+
+  // Start each mobile section at its heading, even after scrolling a long list.
+  useEffect(() => {
+    if (window.matchMedia('(max-width: 1200px)').matches) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (activeTab === 'bookings' && window.matchMedia('(max-width: 768px)').matches) {
+      document.querySelector('.ts-booking-filter-bar .active')?.scrollIntoView({
+        block: 'nearest', inline: 'center', behavior: 'instant'
+      });
+    }
+  }, [activeTab, bookingFilter]);
 
   // Outside click listener to dismiss notification bell popover and user avatar dropdown
   useEffect(() => {
@@ -2417,22 +2452,24 @@ const CustomerDashboard = () => {
           </div>
 
           <div className="ts-user-profile-wrap" style={{ position: 'relative' }}>
-            <div 
-              className="ts-user-profile-btn" 
+            <button
+              type="button"
+              className="ts-user-profile-btn"
+              aria-label="Account menu"
+              aria-expanded={showUserDropdown}
               onClick={() => setShowUserDropdown(prev => !prev)}
-              style={{ cursor: 'pointer' }}
             >
               <SmartImage 
                 src={liveUser?.avatar_url || "/destination-images/swiss-alps.webp"} 
                 alt="User Avatar" 
                 className="ts-user-avatar"
               />
-              <div className="ts-user-info-text">
+              <span className="ts-user-info-text">
                 <span className="ts-user-name">{liveUser?.name || 'Traveler'}</span>
                 <span className="ts-user-tag">Verified Member</span>
-              </div>
+              </span>
               <ChevronDown size={14} color="#64748b" className="ts-user-chevron" style={{ transform: showUserDropdown ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
-            </div>
+            </button>
 
             {showUserDropdown && (
               <div 
@@ -2551,6 +2588,18 @@ const CustomerDashboard = () => {
               </button>
 
               <div className="ts-drawer-section-title">DISCOVER &amp; COMMUNITY</div>
+              <button
+                type="button"
+                className="ts-drawer-link"
+                onClick={() => {
+                  setShowMobileDrawer(false);
+                  window.dispatchEvent(new Event('ts:open-travelmate'));
+                }}
+              >
+                <Sparkles size={18} />
+                <span>TravelMate AI</span>
+              </button>
+
               <button 
                 type="button"
                 className={`ts-drawer-link ${activeTab === 'explore' ? 'active' : ''}`}
@@ -2997,7 +3046,7 @@ const CustomerDashboard = () => {
                       </>
                     );
                   })() || (
-                    <div style={{ padding: '3rem 2rem', textTransform: 'none', textAlign: 'center' }}>
+                    <div style={{ padding: 'var(--ts-empty-padding, 3rem 2rem)', textTransform: 'none', textAlign: 'center' }}>
                       <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🗺️</div>
                       <h3 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '0.5rem', color: 'var(--color-text-dark)' }}>
                         No Active Trips Booked Yet
@@ -3006,7 +3055,7 @@ const CustomerDashboard = () => {
                         You currently have <strong>0 live bookings</strong> in your account. Explore our handcrafted tour packages and reserve your next adventure!
                       </p>
                       <Link to="/packages" className="ts-btn-primary" style={{ display: 'inline-flex', padding: '0.75rem 1.5rem', fontSize: '0.9rem' }}>
-                        Explore Tour Packages to Book ➔
+                        Explore Tour Packages ➔
                       </Link>
                     </div>
                   )}
@@ -3033,7 +3082,7 @@ const CustomerDashboard = () => {
                       <div>
                         <div style={{ fontWeight: 800, fontSize: '1.05rem' }}>{liveUser?.name || 'Traveler'}</div>
                         <div style={{ fontSize: '0.775rem', color: '#64748b' }}>{liveUser?.email || 'email@example.com'}</div>
-                        <div style={{ fontSize: '0.8rem', color: '#16a34a', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
+                        <div style={{ fontSize: '0.8rem', color: '#16a34a', fontWeight: 700, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
                           <Phone size={13} /> {userPhone} <span style={{ background: '#dcfce7', color: '#15803d', fontSize: '0.65rem', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>Verified</span>
                         </div>
                       </div>
@@ -3074,18 +3123,7 @@ const CustomerDashboard = () => {
                       Share your recent travel experiences with community travelers.
                     </p>
 
-                    <div className="ts-star-rating-row">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <Star 
-                          key={star} 
-                          size={20} 
-                          fill={star <= overviewRating ? "#f59e0b" : "none"} 
-                          color={star <= overviewRating ? "#f59e0b" : "#cbd5e1"} 
-                          onClick={() => setOverviewRating(star)}
-                          style={{ cursor: 'pointer' }}
-                        />
-                      ))}
-                    </div>
+                    <RatingStars value={overviewRating} onChange={setOverviewRating} />
 
                     <textarea 
                       className="ts-textarea" 
@@ -3387,7 +3425,7 @@ const CustomerDashboard = () => {
                                   style={{ padding: '0.4rem 0.65rem', fontSize: '0.75rem', color: '#dc2626', borderColor: '#fca5a5' }}
                                   title="Remove from Wishlist"
                                 >
-                                  <Trash2 size={13} />
+                                  <Trash2 size={13} /> <span className="ts-remove-label">Remove</span>
                                 </button>
                                 <button onClick={() => handleBookPackage(w)} className="ts-btn-primary" style={{ padding: '0.45rem 1rem', fontSize: '0.8rem' }}>
                                   Book Now
@@ -3400,7 +3438,7 @@ const CustomerDashboard = () => {
                     })}
                   </div>
                 ) : (
-                  <div style={{ background: '#ffffff', border: '1px solid var(--color-border-light)', borderRadius: '16px', padding: '2.5rem', textAlign: 'center', color: '#64748b' }}>
+                  <div style={{ background: '#ffffff', border: '1px solid var(--color-border-light)', borderRadius: '16px', padding: 'var(--ts-empty-padding, 2.5rem)', textAlign: 'center', color: '#64748b' }}>
                     <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>🧡</div>
                     <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--color-text-dark)', marginBottom: '0.2rem' }}>Your Wishlist is Empty</div>
                     <div style={{ fontSize: '0.85rem', marginBottom: '1rem' }}>Save tour packages while exploring to easily find them later!</div>
@@ -3425,26 +3463,26 @@ const CustomerDashboard = () => {
                 </div>
 
                 <div className="ts-booking-quick-actions">
-                  <button type="button" onClick={() => setShowFastBookingModal('flight')} className="ts-btn-outline" style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}>
+                  <button type="button" onClick={() => setShowFastBookingModal('flight')} className="ts-btn-outline">
                     ✈ + Book Flight
                   </button>
-                  <button type="button" onClick={() => setShowFastBookingModal('train')} className="ts-btn-outline" style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}>
+                  <button type="button" onClick={() => setShowFastBookingModal('train')} className="ts-btn-outline">
                     🚆 + Book Train
                   </button>
-                  <button type="button" onClick={() => setShowFastBookingModal('bus')} className="ts-btn-outline" style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}>
+                  <button type="button" onClick={() => setShowFastBookingModal('bus')} className="ts-btn-outline">
                     🚌 + Book Bus
                   </button>
-                  <button type="button" onClick={() => setShowFastBookingModal('car')} className="ts-btn-outline" style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}>
+                  <button type="button" onClick={() => setShowFastBookingModal('car')} className="ts-btn-outline">
                     🚗 + Book Car
                   </button>
-                  <button type="button" onClick={() => setActiveTab('explore')} className="ts-btn-primary" style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}>
+                  <button type="button" onClick={() => setActiveTab('explore')} className="ts-btn-primary">
                     🎫 + Book Tour
                   </button>
                 </div>
               </div>
 
               {/* FILTER PILLS */}
-              <div className="ts-booking-filter-bar" style={{ padding: '0 0 1rem 0' }}>
+              <div className="ts-booking-filter-bar">
                 <button
                   type="button"
                   className={`ts-filter-pill ${bookingFilter === 'all' ? 'active' : ''}`}
@@ -3588,17 +3626,17 @@ const CustomerDashboard = () => {
                 const carDepMeta = formatShortDate(carSearch.departureDate);
 
                 return (
-                  <div style={{ marginBottom: '1.75rem', background: '#ffffff', borderRadius: '18px', border: '1px solid #e2e8f0', padding: '1.25rem', boxShadow: '0 6px 24px rgba(15, 23, 42, 0.04)' }}>
+                  <div style={{ marginBottom: '1.75rem', background: '#ffffff', borderRadius: '18px', border: '1px solid #e2e8f0', padding: 'var(--dashboard-gutter, 1.25rem)', boxShadow: '0 6px 24px rgba(15, 23, 42, 0.04)' }}>
                     {bookingFilter === 'flight' && (
                       <div style={{ marginBottom: appliedFlightSearch ? '1.25rem' : 0 }}>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', border: '1px solid #e2e8f0', borderRadius: '14px', background: '#fff', overflow: 'visible', position: 'relative' }}>
+                        <div className="ts-transport-fields" style={{ '--field-width': '150px' }}>
                           {/* FROM */}
                           <div style={{ padding: '0.85rem 1rem', borderRight: '1px solid #e2e8f0', position: 'relative' }}>
                             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.2rem' }}>From</div>
                             <input
                               type="text"
                               list="ts-flight-origins"
-                              placeholder="Any Origin (e.g. New York)"
+                              placeholder="Origin airport"
                               value={flightSearch.from}
                               onChange={(e) => setFlightSearch(p => ({ ...p, from: e.target.value }))}
                               style={{ width: '100%', paddingRight: '42px', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: '0 42px 0 0' }}
@@ -3646,7 +3684,7 @@ const CustomerDashboard = () => {
                             <input
                               type="text"
                               list="ts-flight-destinations"
-                              placeholder="Any Destination (e.g. London)"
+                              placeholder="Destination airport"
                               value={flightSearch.to}
                               onChange={(e) => setFlightSearch(p => ({ ...p, to: e.target.value }))}
                               style={{ width: '100%', paddingRight: '42px', border: 'none', outline: 'none', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', background: 'transparent', padding: '0 42px 0 0' }}
@@ -3743,14 +3781,14 @@ const CustomerDashboard = () => {
 
                     {bookingFilter === 'train' && (
                       <div style={{ marginBottom: appliedTrainSearch ? '1.25rem' : 0 }}>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', border: '1px solid #e2e8f0', borderRadius: '14px', background: '#fff', overflow: 'visible', position: 'relative' }}>
+                        <div className="ts-transport-fields">
                           {/* FROM */}
                           <div style={{ padding: '0.85rem 1rem', borderRight: '1px solid #e2e8f0', position: 'relative' }}>
                             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.2rem' }}>From</div>
                             <input
                               type="text"
                               list="ts-train-origins"
-                              placeholder="Origin station / city"
+                              placeholder="Origin station"
                               value={trainSearch.from}
                               onChange={(e) => {
                                 setTrainSearch(p => ({ ...p, from: e.target.value }));
@@ -3801,7 +3839,7 @@ const CustomerDashboard = () => {
                             <input
                               type="text"
                               list="ts-train-destinations"
-                              placeholder="Destination station / city"
+                              placeholder="Destination station"
                               value={trainSearch.to}
                               onChange={(e) => {
                                 setTrainSearch(p => ({ ...p, to: e.target.value }));
@@ -3882,7 +3920,7 @@ const CustomerDashboard = () => {
 
                     {bookingFilter === 'bus' && (
                       <div style={{ marginBottom: appliedBusSearch ? '1.25rem' : 0 }}>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', border: '1px solid #e2e8f0', borderRadius: '14px', background: '#fff', overflow: 'visible', position: 'relative' }}>
+                        <div className="ts-transport-fields">
                           {/* FROM */}
                           <div style={{ padding: '0.85rem 1rem', borderRight: '1px solid #e2e8f0', position: 'relative' }}>
                             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.2rem' }}>From</div>
@@ -4021,14 +4059,14 @@ const CustomerDashboard = () => {
 
                     {bookingFilter === 'car' && (
                       <div style={{ marginBottom: appliedCarSearch ? '1.25rem' : 0 }}>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', border: '1px solid #e2e8f0', borderRadius: '14px', background: '#fff', overflow: 'visible', position: 'relative' }}>
+                        <div className="ts-transport-fields" style={{ '--field-width': '160px' }}>
                           {/* FROM */}
                           <div style={{ padding: '0.85rem 1rem', borderRight: '1px solid #e2e8f0', position: 'relative' }}>
                             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.2rem' }}>From</div>
                             <input
                               type="text"
                               list="ts-car-origins"
-                              placeholder="Pickup location / city"
+                              placeholder="Pickup location"
                               value={carSearch.from}
                               onChange={(e) => {
                                 setCarSearch(p => ({ ...p, from: e.target.value }));
@@ -4078,7 +4116,7 @@ const CustomerDashboard = () => {
                             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '0.2rem' }}>To</div>
                             <input
                               type="text"
-                              placeholder="Drop-off / destination"
+                              placeholder="Drop-off location"
                               value={carSearch.to}
                               onChange={(e) => {
                                 setCarSearch(p => ({ ...p, to: e.target.value }));
@@ -4189,7 +4227,7 @@ const CustomerDashboard = () => {
 
                     {((bookingFilter !== 'flight' && bookingFilter !== 'train' && bookingFilter !== 'bus' && bookingFilter !== 'car') || (bookingFilter === 'flight' && appliedFlightSearch) || (bookingFilter === 'train' && appliedTrainSearch) || (bookingFilter === 'bus' && appliedBusSearch) || (bookingFilter === 'car' && appliedCarSearch)) && (
                       modeServices.length > 0 ? (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '1rem' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))', gap: '1rem' }}>
                           {modeServices.map((svc) => {
                             const seatsLeft = Number(svc.seatsAvailable ?? svc.seatsTotal ?? 0);
                             const neededSeats = bookingFilter === 'flight' ? Number(appliedFlightSearch?.travellers || 1) : 1;
@@ -4667,7 +4705,7 @@ const CustomerDashboard = () => {
                   })}
                 </div>
               ) : (
-                <div style={{ background: '#ffffff', border: '1px solid var(--color-border-light)', borderRadius: '16px', padding: '3rem', textAlign: 'center', color: '#64748b' }}>
+                <div style={{ background: '#ffffff', border: '1px solid var(--color-border-light)', borderRadius: '16px', padding: 'var(--ts-empty-padding, 3rem)', textAlign: 'center', color: '#64748b' }}>
                   <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>🧡</div>
                   <div style={{ fontWeight: 700, fontSize: '1.1rem', color: 'var(--color-text-dark)', marginBottom: '0.3rem' }}>Your Wishlist is Empty</div>
                   <div style={{ fontSize: '0.875rem', marginBottom: '1.25rem' }}>Save packages while exploring to easily view and book them later!</div>
@@ -4743,7 +4781,7 @@ const CustomerDashboard = () => {
                           }}
                           required
                         >
-                          <option value="">-- Choose a completed trip, hotel, bus, train or rental to review --</option>
+                          <option value="">Choose a booking</option>
                           {bookedPackages.length > 0 ? (
                             bookedPackages.map(p => {
                               const badge = p.type === 'flight' ? '✈ Flight' : p.type === 'train' ? '🚆 Train' : p.type === 'bus' ? '🚌 Bus' : p.type === 'car' ? '🚗 Rental' : p.type === 'hotel' ? '🏨 Hotel' : '🎫 Tour';
@@ -4772,18 +4810,11 @@ const CustomerDashboard = () => {
                       <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', display: 'block', marginBottom: '0.4rem' }}>
                         Your Rating: {reviewForm.rating} of 5 Stars
                       </label>
-                      <div style={{ display: 'flex', gap: '0.35rem' }}>
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <Star 
-                            key={star} 
-                            size={26} 
-                            fill={star <= reviewForm.rating ? "#f59e0b" : "none"} 
-                            color={star <= reviewForm.rating ? "#f59e0b" : "#cbd5e1"} 
-                            onClick={() => setReviewForm(prev => ({ ...prev, rating: star }))}
-                            style={{ cursor: 'pointer', transition: 'transform 0.15s ease' }}
-                          />
-                        ))}
-                      </div>
+                      <RatingStars
+                        size={26}
+                        value={reviewForm.rating}
+                        onChange={rating => setReviewForm(prev => ({ ...prev, rating }))}
+                      />
                     </div>
 
                     {/* Comment text */}
@@ -4900,7 +4931,7 @@ const CustomerDashboard = () => {
                   ))}
                 </div>
               ) : (
-                <div style={{ background: '#ffffff', border: '1px solid var(--color-border-light)', borderRadius: '16px', padding: '3rem', textAlign: 'center', color: '#64748b' }}>
+                <div style={{ background: '#ffffff', border: '1px solid var(--color-border-light)', borderRadius: '16px', padding: 'var(--ts-empty-padding, 3rem)', textAlign: 'center', color: '#64748b' }}>
                   <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>✍️</div>
                   <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--color-text-dark)', marginBottom: '0.3rem' }}>
                     No Reviews Submitted Yet
@@ -4955,7 +4986,7 @@ const CustomerDashboard = () => {
                   <Search size={16} color="#64748b" />
                   <input 
                     type="text" 
-                    placeholder="Search package name, location or destination..." 
+                    placeholder="Search packages or cities"
                     value={pkgSearch}
                     onChange={(e) => setPkgSearch(e.target.value)}
                   />
@@ -4971,7 +5002,7 @@ const CustomerDashboard = () => {
                     onChange={(e) => setSortBy(e.target.value)}
                     className="mmt-sort-select"
                   >
-                    <option value="recommended">MakeMyTrip Recommended</option>
+                    <option value="recommended">Recommended</option>
                     <option value="price-low">Price: Low to High</option>
                     <option value="price-high">Price: High to Low</option>
                     <option value="rating">Top Rated ⭐</option>
@@ -5023,7 +5054,7 @@ const CustomerDashboard = () => {
 
                   if (list.length === 0) {
                     return (
-                      <div style={{ gridColumn: '1 / -1', background: '#ffffff', border: '1px solid var(--color-border-light)', borderRadius: '16px', padding: '3rem', textAlign: 'center', color: '#64748b' }}>
+                      <div style={{ gridColumn: '1 / -1', background: '#ffffff', border: '1px solid var(--color-border-light)', borderRadius: '16px', padding: 'var(--ts-empty-padding, 3rem)', textAlign: 'center', color: '#64748b' }}>
                         <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🔍</div>
                         <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--color-text-dark)', marginBottom: '0.3rem' }}>No Packages Found</div>
                         <div style={{ fontSize: '0.875rem', marginBottom: '1.25rem' }}>No holiday packages matched your search criteria or category filter.</div>
@@ -5119,9 +5150,9 @@ const CustomerDashboard = () => {
                     Create custom trip plans with destination budgets, dates, and track their preparation status.
                   </p>
                 </div>
-                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div className="ts-plan-actions" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <button className="ts-btn-primary" onClick={() => setShowAddPlanModal(true)} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <Plus size={16} /> + Add Trip Plan
+                    <Plus size={16} /> Add Trip Plan
                   </button>
                   <button className="ts-btn-outline" onClick={() => navigate('/itinerary-planner')} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                     <Sparkles size={16} /> Launch AI Trip Planner
@@ -5191,7 +5222,7 @@ const CustomerDashboard = () => {
                     Create a structured trip plan with budget, dates, and destinations or use our AI Trip Engine.
                   </p>
                   <button className="ts-btn-primary" onClick={() => setShowAddPlanModal(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <Plus size={16} /> + Add Trip Plan
+                    <Plus size={16} /> Add Trip Plan
                   </button>
                 </div>
               ) : (
@@ -5306,10 +5337,10 @@ const CustomerDashboard = () => {
 
               {/* DEDICATED SECTION: YOUR BOOKED TOUR GUIDES */}
               {guideBookings.length > 0 && (
-                <div style={{ marginBottom: '2.5rem', background: '#ffffff', borderRadius: '20px', padding: '1.75rem', border: '1px solid #e2e8f0', boxShadow: '0 8px 30px rgba(0,0,0,0.04)' }}>
+                <div style={{ marginBottom: '2.5rem', background: '#ffffff', borderRadius: '20px', padding: 'var(--dashboard-gutter, 1.75rem)', border: '1px solid #e2e8f0', boxShadow: '0 8px 30px rgba(0,0,0,0.04)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.85rem', flexWrap: 'wrap', gap: '0.75rem' }}>
                     <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                         <span style={{ fontSize: '0.725rem', fontWeight: 800, color: '#b45309', background: '#fef3c7', padding: '0.2rem 0.65rem', borderRadius: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                           RESERVATIONS SECTION
                         </span>
@@ -5326,11 +5357,11 @@ const CustomerDashboard = () => {
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.25rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: '1.25rem' }}>
                     {guideBookings.map((b) => (
                       <div key={b.booking_id || b.display_id} style={{ background: '#f8fafc', borderRadius: '16px', border: '1px solid #cbd5e1', padding: '1.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                         <div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
+                          <div className="ts-panel-header" style={{ alignItems: 'flex-start', marginBottom: '0.75rem' }}>
                             <div>
                               <span className="ts-type-badge badge-guide" style={{ marginBottom: '0.35rem', display: 'inline-block' }}>
                                 🧭 Tour Guide Reservation
@@ -5473,7 +5504,7 @@ const CustomerDashboard = () => {
               </div>
 
               {/* REGISTERED PROFILE SUMMARY BANNER */}
-              <div style={{ background: 'linear-gradient(135deg, #1e293b, #0f172a)', color: '#ffffff', padding: '1.25rem 1.5rem', borderRadius: '16px', marginBottom: '1.5rem', boxShadow: '0 8px 24px rgba(15,23,42,0.15)' }}>
+              <div style={{ background: 'linear-gradient(135deg, #1e293b, #0f172a)', color: '#ffffff', padding: 'var(--dashboard-gutter, 1.25rem 1.5rem)', borderRadius: '16px', marginBottom: '1.5rem', boxShadow: '0 8px 24px rgba(15,23,42,0.15)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
                   <span style={{ fontSize: '0.75rem', fontWeight: 800, letterSpacing: '0.08em', color: '#38bdf8', textTransform: 'uppercase' }}>REGISTERED ACCOUNT PROFILE</span>
                   <span style={{ background: '#10b981', color: '#ffffff', fontSize: '0.7rem', fontWeight: 800, padding: '0.2rem 0.6rem', borderRadius: '999px' }}>ACTIVE</span>
@@ -5489,7 +5520,7 @@ const CustomerDashboard = () => {
                   </div>
                   <div>
                     <div style={{ fontSize: '0.725rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>Registered Phone Number</div>
-                    <div style={{ fontSize: '1rem', fontWeight: 800, color: '#4ade80', marginTop: '0.15rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <div style={{ fontSize: '1rem', fontWeight: 800, color: '#4ade80', marginTop: '0.15rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem' }}>
                       <Phone size={15} /> {userPhone}
                       <span style={{ background: 'rgba(74, 222, 128, 0.2)', color: '#4ade80', fontSize: '0.65rem', padding: '0.1rem 0.4rem', borderRadius: '4px', fontWeight: 700 }}>Verified</span>
                     </div>
@@ -5605,7 +5636,7 @@ const CustomerDashboard = () => {
                             style={{ flex: 1, minWidth: '160px', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
                             value={profileData.avatar_url || ''}
                             onChange={e => setProfileData(prev => ({ ...prev, avatar_url: e.target.value }))}
-                            placeholder="Or paste image URL / pick preset"
+                            placeholder="Or paste an image URL"
                           />
                         </div>
                         <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -5846,14 +5877,14 @@ const CustomerDashboard = () => {
                   </p>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem', alignItems: 'start' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '1.5rem', alignItems: 'start' }}>
                   {/* FAQ LIST */}
                   <div style={{ background: '#ffffff', borderRadius: '18px', border: '1px solid #e2e8f0', padding: '1.25rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.55rem 0.85rem', marginBottom: '0.9rem' }}>
                       <Search size={16} color="#64748b" />
                       <input
                         type="text"
-                        placeholder="Search FAQs (bookings, flights, invoices, coupons...)"
+                        placeholder="Search FAQs"
                         value={helpQuery}
                         onChange={(e) => setHelpQuery(e.target.value)}
                         style={{ border: 'none', outline: 'none', background: 'transparent', width: '100%', fontSize: '0.86rem', color: '#0f172a' }}
@@ -6061,10 +6092,10 @@ const CustomerDashboard = () => {
 
         {showAddPlanModal && createPortal(
           <div className="ts-modal-backdrop" onClick={() => setShowAddPlanModal(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(6px)', zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-            <div className="ts-modal-card" onClick={e => e.stopPropagation()} style={{ background: '#ffffff', borderRadius: '18px', width: '100%', maxWidth: '520px', padding: '1.75rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)' }}>
+            <div className="ts-modal-card" onClick={e => e.stopPropagation()} style={{ background: '#ffffff', borderRadius: '18px', width: '100%', maxWidth: '520px', padding: 'clamp(1rem, 4vw, 1.75rem)', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.75rem' }}>
                 <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#0f172a', fontWeight: 800 }}>Create New Trip Plan</h3>
-                <button type="button" onClick={() => setShowAddPlanModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}>
+                <button type="button" aria-label="Close trip plan" className="ts-modal-close" onClick={() => setShowAddPlanModal(false)}>
                   <X size={20} />
                 </button>
               </div>
@@ -6094,7 +6125,7 @@ const CustomerDashboard = () => {
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="ts-field-pair">
                   <div>
                     <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Start Date</label>
                     <input 
@@ -6119,7 +6150,7 @@ const CustomerDashboard = () => {
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="ts-field-pair">
                   <div>
                     <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Target Budget ($)</label>
                     <input 
@@ -6157,7 +6188,7 @@ const CustomerDashboard = () => {
                   />
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
+                <div className="ts-modal-actions">
                   <button type="submit" className="ts-btn-primary" style={{ flex: 1, justifyContent: 'center', padding: '0.75rem' }}>
                     Save Trip Plan ➔
                   </button>

@@ -37,6 +37,7 @@ import { removeRecordById } from '../../utils/recordOperations';
 import dashboardService from '../../services/dashboardDataService';
 import { generateBookingPDF } from '../../utils/pdfVoucher';
 import SmartImage from '../../components/common/SmartImage';
+import DashboardNav from '../../components/common/DashboardNav';
 import CurrencySwitcher from '../../components/common/CurrencySwitcher';
 import './AgentDashboard.css';
 
@@ -633,9 +634,9 @@ const AgentDashboard = () => {
   return (
     <div className="agent-dashboard-container">
       {/* 1. TOP HEADER & NAVIGATION BAR */}
-      <div className="agent-header">
-        <div className="agent-header-content">
-          <div className="agent-title-badge">
+      <div className="agent-header dashboard-header">
+        <div className="agent-header-content dashboard-header-content">
+          <div className="agent-title-badge dashboard-title">
             <div className="agent-logo-box">
               <Compass size={28} className="agent-logo-icon" />
             </div>
@@ -652,7 +653,7 @@ const AgentDashboard = () => {
             </div>
           </div>
 
-          <div className="agent-header-actions">
+          <div className="agent-header-actions dashboard-tools">
             <CurrencySwitcher variant="dark" />
             {/* Branch Selector Pill */}
             <div className="agent-branch-select-box">
@@ -663,6 +664,7 @@ const AgentDashboard = () => {
                   value={selectedBranch} 
                   onChange={e => setSelectedBranch(e.target.value)}
                   className="agent-branch-dropdown"
+                  aria-label="Branch hub"
                 >
                   <option value="New York Global Flagship">New York Flagship (#AGT-8829-NY)</option>
                   <option value="London European Operations">London Operations (#AGT-8829-LDN)</option>
@@ -673,7 +675,7 @@ const AgentDashboard = () => {
             </div>
 
             {/* Notification Bell */}
-            <div className="agent-notification-wrapper">
+            <div className="dashboard-alerts">
               <button 
                 type="button" 
                 className="agent-bell-btn"
@@ -715,21 +717,21 @@ const AgentDashboard = () => {
             </div>
 
             {/* Agent Profile Pill */}
-            <div className="agent-user-profile">
-              <div className="agent-avatar">
+            <div className="agent-user-profile dashboard-profile">
+              <div className="agent-avatar dashboard-avatar">
                 <SmartImage
                   src={agentProfile.avatarUrl || '/guide-avatar.svg'}
                   alt={agentProfile.fullName || 'Agent'}
                   fallback="/guide-avatar.svg"
                 />
               </div>
-              <div className="agent-info">
+              <div className="agent-info dashboard-identity">
                 <span className="agent-name">{agentProfile.fullName}</span>
                 <span className="agent-role-tag">{agentProfile.title}</span>
                 <span className="agent-role-tag">Last login: {formatDate(agentProfile.lastLogin) || 'Not recorded'}</span>
               </div>
               <button 
-                className="agent-logout-btn" 
+                className="agent-logout-btn dashboard-logout"
                 onClick={() => { logout(); navigate('/login'); }}
                 title="Sign out of Agent Portal"
               >
@@ -747,34 +749,22 @@ const AgentDashboard = () => {
       )}
 
       {/* 2. REORDERED & POLISHED DASHBOARD TABS BAR */}
-      <div className="agent-tabs-bar">
-        <button className={`tab-btn ${activeTab === 'overview' ? 'active' : ''}`} onClick={() => setActiveTab('overview')}>
-          <TrendingUp size={17} /> Overview & Analytics
-        </button>
-        <button className={`tab-btn ${activeTab === 'packages' ? 'active' : ''}`} onClick={() => setActiveTab('packages')}>
-          <Package size={17} /> Tour Packages Catalog ({packages.length})
-        </button>
-        <button className={`tab-btn ${activeTab === 'itineraries' ? 'active' : ''}`} onClick={() => setActiveTab('itineraries')}>
-          <Calendar size={17} /> Itineraries & Schedules
-        </button>
-        <button className={`tab-btn ${activeTab === 'bookings' ? 'active' : ''}`} onClick={() => setActiveTab('bookings')}>
-          <Users size={17} /> Customer Bookings ({bookings.length})
-          {pendingBookingsCount > 0 && <span className="tab-badge alert">{pendingBookingsCount}</span>}
-        </button>
-        <button className={`tab-btn ${activeTab === 'inquiries' ? 'active' : ''}`} onClick={() => setActiveTab('inquiries')}>
-          <MessageSquare size={17} /> Customer Inquiries 
-          {pendingInquiriesCount > 0 && <span className="tab-badge alert">{pendingInquiriesCount}</span>}
-        </button>
-        <button className={`tab-btn ${activeTab === 'tripplans' ? 'active' : ''}`} onClick={() => setActiveTab('tripplans')}>
-          <Compass size={17} /> Custom Trip Plans ({tripPlans.length})
-        </button>
-        <button className={`tab-btn ${activeTab === 'payments' ? 'active' : ''}`} onClick={() => setActiveTab('payments')}>
-          <CreditCard size={17} /> Payments &amp; Held Funds
-        </button>
-        <button className={`tab-btn ${activeTab === 'profile' ? 'active' : ''}`} onClick={() => setActiveTab('profile')}>
-          <Building2 size={17} /> Agency Info &amp; Profile
-        </button>
-      </div>
+      <DashboardNav
+        className="agent-tabs-bar"
+        label="Agent portal sections"
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        sections={[
+          { id: 'overview', icon: TrendingUp, name: 'Overview & Analytics' },
+          { id: 'packages', icon: Package, name: `Tour Packages Catalog (${packages.length})` },
+          { id: 'itineraries', icon: Calendar, name: 'Itineraries & Schedules' },
+          { id: 'bookings', icon: Users, name: `Customer Bookings (${bookings.length})`, badge: pendingBookingsCount, alert: true },
+          { id: 'inquiries', icon: MessageSquare, name: 'Customer Inquiries', badge: pendingInquiriesCount, alert: true },
+          { id: 'tripplans', icon: Compass, name: `Custom Trip Plans (${tripPlans.length})` },
+          { id: 'payments', icon: CreditCard, name: 'Payments & Held Funds' },
+          { id: 'profile', icon: Building2, name: 'Agency Info & Profile' },
+        ]}
+      />
 
       <div className="agent-content-area">
         {loading ? (
@@ -928,7 +918,7 @@ const AgentDashboard = () => {
                     </div>
 
                     <div className="agent-table-container">
-                      <table className="agent-table">
+                      <table className="agent-table dashboard-records">
                         <thead>
                           <tr>
                             <th>Ref</th>
@@ -942,16 +932,16 @@ const AgentDashboard = () => {
                         <tbody>
                           {bookings.slice(0, 4).map(b => (
                             <tr key={b.id}>
-                              <td><strong>{String(b.id).startsWith('#') ? b.id : `#${b.id}`}</strong></td>
-                              <td>{b.customerName}</td>
-                              <td>{b.packageTitle}</td>
-                              <td>{formatPrice(b.amount, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</td>
-                              <td>
+                              <td data-label="Ref"><strong>{String(b.id).startsWith('#') ? b.id : `#${b.id}`}</strong></td>
+                              <td data-label="Customer">{b.customerName}</td>
+                              <td data-label="Package">{b.packageTitle}</td>
+                              <td data-label="Amount">{formatPrice(b.amount, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</td>
+                              <td data-label="Status">
                                 <span className={`status-pill ${String(b.status || '').toLowerCase()}`}>
                                   {b.status}
                                 </span>
                               </td>
-                              <td>
+                              <td data-label="Actions">
                                 <button
                                   className="btn-action-small"
                                   onClick={() => handleUpdateBookingStatus(b.id, 'Confirmed')}
@@ -1052,7 +1042,8 @@ const AgentDashboard = () => {
                     <Search size={18} className="search-icon" />
                     <input 
                       type="text" 
-                      placeholder="Search packages by title, location, or highlight..."
+                      aria-label="Search packages by title, location or description"
+                      placeholder="Title, location or description"
                       value={pkgSearch}
                       onChange={e => setPkgSearch(e.target.value)}
                     />
@@ -1198,7 +1189,8 @@ const AgentDashboard = () => {
                     <Search size={18} className="search-icon" />
                     <input 
                       type="text" 
-                      placeholder="Search bookings by ref #, guest name, or tour package..."
+                      aria-label="Search bookings by reference, guest name or package"
+                      placeholder="Ref, guest or package"
                       value={bookingSearch}
                       onChange={e => setBookingSearch(e.target.value)}
                     />
@@ -1219,7 +1211,7 @@ const AgentDashboard = () => {
                 </div>
 
                 <div className="agent-table-container">
-                  <table className="agent-table">
+                  <table className="agent-table dashboard-records">
                     <thead>
                       <tr>
                         <th>Booking Ref</th>
@@ -1242,18 +1234,18 @@ const AgentDashboard = () => {
                       ) : (
                         filteredBookings.map(b => (
                           <tr key={b.id}>
-                            <td><strong>{String(b.id).startsWith('#') ? b.id : `#${b.id}`}</strong></td>
-                            <td>{b.customerName}</td>
-                            <td>{b.packageTitle}</td>
-                            <td>{formatDate(b.schedule)}</td>
-                            <td>{b.guests} Guests</td>
-                            <td>{formatPrice(b.amount, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</td>
-                            <td>
+                            <td data-label="Booking ref"><strong>{String(b.id).startsWith('#') ? b.id : `#${b.id}`}</strong></td>
+                            <td data-label="Customer">{b.customerName}</td>
+                            <td data-label="Package">{b.packageTitle}</td>
+                            <td data-label="Travel dates">{formatDate(b.schedule)}</td>
+                            <td data-label="Guests">{b.guests} Guests</td>
+                            <td data-label="Revenue">{formatPrice(b.amount, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</td>
+                            <td data-label="Status">
                               <span className={`status-pill ${String(b.status || '').toLowerCase()}`}>
                                 {b.status}
                               </span>
                             </td>
-                            <td>
+                            <td data-label="Actions">
                               <div className="agent-booking-actions">
                                 <button
                                   type="button"
@@ -1327,7 +1319,8 @@ const AgentDashboard = () => {
                     <Search size={18} className="search-icon" />
                     <input 
                       type="text" 
-                      placeholder="Search inquiries by customer name, tour package, or question..."
+                      aria-label="Search inquiries by customer, package or question"
+                      placeholder="Guest, package or question"
                       value={inquirySearch}
                       onChange={e => setInquirySearch(e.target.value)}
                     />
@@ -1385,7 +1378,8 @@ const AgentDashboard = () => {
                           <div className="inq-form">
                             <input 
                               type="text" 
-                              placeholder="Type agent reply to customer..."
+                              aria-label={`Reply to ${inq.customerName}`}
+                              placeholder="Write a reply"
                               value={selectedInquiry === inq.id ? replyText : ''}
                               onChange={e => { setSelectedInquiry(inq.id); setReplyText(e.target.value); }}
                             />
@@ -1435,8 +1429,8 @@ const AgentDashboard = () => {
                       const planId = plan.tplan_id || plan.id;
                       const st = String(plan.status || 'New Request');
                       return (
-                      <div key={planId} className="itinerary-card" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1.5rem', boxShadow: '0 4px 12px rgba(0,0,0,0.03)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '0.75rem' }}>
+                      <div key={planId} className="itinerary-card" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: 'clamp(1rem, 3vw, 1.5rem)', boxShadow: '0 4px 12px rgba(0,0,0,0.03)' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '0.75rem' }}>
                           <div>
                             <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                               Plan #{planId}
@@ -1455,9 +1449,7 @@ const AgentDashboard = () => {
 
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', fontSize: '0.82rem', color: '#475569', marginBottom: '0.85rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.75rem' }}>
                           <span><strong>{plan.days || 5}</strong> Days / <strong>{plan.nights || 4}</strong> Nights</span>
-                          <span>•</span>
                           <span><strong>{plan.guests || 2}</strong> Guests</span>
-                          <span>•</span>
                           <span>Budget: <strong style={{ color: '#0f172a' }}>{formatPrice(plan.budget || plan.price || 1200)}</strong></span>
                         </div>
 
@@ -1485,7 +1477,7 @@ const AgentDashboard = () => {
                           )}
                         </div>
 
-                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <div className="agent-plan-actions">
                           <button
                             type="button"
                             className="btn-cancel"
@@ -1499,7 +1491,7 @@ const AgentDashboard = () => {
                             className="agent-act-btn voucher"
                             onClick={() => handleUpdatePlanStatus(planId, 'Approved')}
                           >
-                            <Check size={13} /> Mark Approved
+                            <Check size={13} /> Approve
                           </button>
                           <button type="button" className="btn-edit-package" onClick={() => handleOpenTripPlanModal(plan)}>
                             <Edit size={14} /> Edit
@@ -1530,7 +1522,7 @@ const AgentDashboard = () => {
             {/* TAB 7: PAYMENTS & HELD FUNDS */}
             {activeTab === 'payments' && (
               <div className="tab-pane">
-                <div className="pane-header-row" style={{ alignItems: 'center' }}>
+                <div className="pane-header-row">
                   <div>
                     <h3>Payments &amp; Held Funds</h3>
                     <p>Track gross bookings, verified payments, your {agencyProfile.commission_rate}% commission, and scheduled bank payouts.</p>
@@ -1544,31 +1536,31 @@ const AgentDashboard = () => {
                   </button>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginTop: '1.25rem', marginBottom: '1.75rem' }}>
-                  <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
-                    <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Gross Bookings Volume</span>
-                    <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0f172a', marginTop: '4px' }}>{formatPrice(grossSalesVolume, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</div>
-                    <span style={{ fontSize: '0.75rem', color: '#16a34a', fontWeight: 600 }}>{confirmedBookingsCount} Confirmed Trips</span>
+                <div className="agent-payments-grid">
+                  <div>
+                    <span>Gross Bookings Volume</span>
+                    <div style={{ color: '#0f172a' }}>{formatPrice(grossSalesVolume, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</div>
+                    <span style={{ color: '#16a34a', fontWeight: 600 }}>{confirmedBookingsCount} Confirmed Trips</span>
                   </div>
-                  <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
-                    <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Agency Commission</span>
-                    <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#059669', marginTop: '4px' }}>{agencyProfile.commission_rate}%</div>
-                    <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>Standard Partner Rate</span>
+                  <div>
+                    <span>Agency Commission</span>
+                    <div style={{ color: '#059669' }}>{agencyProfile.commission_rate}%</div>
+                    <span style={{ color: '#64748b', fontWeight: 600 }}>Standard Partner Rate</span>
                   </div>
-                  <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
-                    <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Total Earned</span>
-                    <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#059669', marginTop: '4px' }}>{formatPrice(earnedCommission)}</div>
-                    <span style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600 }}>Confirmed bookings</span>
+                  <div>
+                    <span>Total Earned</span>
+                    <div style={{ color: '#059669' }}>{formatPrice(earnedCommission)}</div>
+                    <span style={{ color: '#059669', fontWeight: 600 }}>Confirmed bookings</span>
                   </div>
-                  <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
-                    <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Held Funds Balance</span>
-                    <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#d97706', marginTop: '4px' }}>{formatPrice(heldPaymentsBalance)}</div>
-                    <span style={{ fontSize: '0.75rem', color: '#d97706', fontWeight: 600 }}>Protected until trip confirmation</span>
+                  <div>
+                    <span>Held Funds Balance</span>
+                    <div style={{ color: '#d97706' }}>{formatPrice(heldPaymentsBalance)}</div>
+                    <span style={{ color: '#d97706', fontWeight: 600 }}>Protected until trip confirmation</span>
                   </div>
                 </div>
 
-                <div className="table-responsive">
-                  <table className="agent-data-table">
+                <div className="agent-table-container">
+                  <table className="agent-data-table dashboard-records">
                     <thead>
                       <tr>
                         <th>Transaction ID</th>
@@ -1585,18 +1577,18 @@ const AgentDashboard = () => {
                       {agentTransactions.length === 0 && <tr><td colSpan="8">No booking transactions are available.</td></tr>}
                       {agentTransactions.map((txn) => (
                         <tr key={txn.id}>
-                          <td><strong>{txn.id}</strong></td>
-                          <td><code>{txn.bookingRef}</code></td>
-                          <td>{txn.customerName}</td>
-                          <td>{txn.packageTitle}</td>
-                          <td><strong>{formatPrice(txn.grossAmount)}</strong></td>
-                          <td><strong style={{ color: '#059669' }}>+{formatPrice(txn.commissionAmount, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</strong></td>
-                          <td>
+                          <td data-label="Transaction"><strong>{txn.id}</strong></td>
+                          <td data-label="Booking ref"><code>{txn.bookingRef}</code></td>
+                          <td data-label="Customer">{txn.customerName}</td>
+                          <td data-label="Package">{txn.packageTitle}</td>
+                          <td data-label="Gross"><strong>{formatPrice(txn.grossAmount)}</strong></td>
+                          <td data-label={`Commission (${commissionRate}%)`}><strong style={{ color: '#059669' }}>+{formatPrice(txn.commissionAmount, { decimals: currency === 'INR' || currency === 'JPY' ? 0 : 2 })}</strong></td>
+                          <td data-label="Status">
                             <span className={`status-pill ${txn.status === 'Booked' ? 'status-active' : txn.status === 'Cancelled' ? 'status-inactive' : 'status-pending'}`}>
                               {txn.status}
                             </span>
                           </td>
-                          <td style={{ fontSize: '0.85rem', color: '#64748b' }}>{formatDate(txn.date)}</td>
+                          <td data-label="Date" style={{ fontSize: '0.85rem', color: '#64748b' }}>{formatDate(txn.date)}</td>
                         </tr>
                       ))}
                     </tbody>
