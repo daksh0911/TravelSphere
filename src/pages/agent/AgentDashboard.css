@@ -47,13 +47,13 @@
 }
 
 .agent-header-content {
-  max-width: 1380px;
+  max-width: 1440px;
   margin: 0 auto;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 1.25rem;
+  flex-wrap: nowrap;
+  gap: 1rem;
   position: relative;
   z-index: 10;
 }
@@ -61,7 +61,9 @@
 .agent-title-badge {
   display: flex;
   align-items: center;
-  gap: 1.15rem;
+  gap: 0.9rem;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .agent-logo-box {
@@ -84,58 +86,62 @@
 .agent-title-row {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
   flex-wrap: wrap;
 }
 
 .agent-title-row h2 {
   font-family: var(--font-family-heading, 'Playfair Display', Georgia, serif);
-  font-size: 1.6rem;
+  font-size: 1.35rem;
   font-weight: 700;
   color: #ffffff;
   letter-spacing: -0.01em;
   margin: 0;
+  line-height: 1.2;
 }
 
 .agent-license-badge {
   background: rgba(16, 185, 129, 0.2);
   color: #a7f3d0;
   border: 1px solid rgba(16, 185, 129, 0.35);
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  padding: 0.2rem 0.65rem;
+  padding: 0.18rem 0.55rem;
   border-radius: 9999px;
   letter-spacing: 0.03em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .agent-header-subtitle {
   color: #a7f3d0;
-  font-size: 0.88rem;
+  font-size: 0.82rem;
   letter-spacing: 0.02em;
   font-weight: 500;
-  margin: 0.25rem 0 0;
+  margin: 0.2rem 0 0;
 }
 
 /* Header Right Actions */
 .agent-header-actions {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  flex-wrap: wrap;
+  gap: 0.65rem;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 /* Branch Selector Pill */
 .agent-branch-select-box {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.45rem;
   background: rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(10px);
-  padding: 0.45rem 0.95rem;
+  padding: 0.4rem 0.75rem;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  max-width: 215px;
 }
 
 .agent-branch-icon {
@@ -164,7 +170,9 @@
   font-size: 12px;
   cursor: pointer;
   outline: none;
-  padding-right: 0.5rem;
+  padding-right: 0.25rem;
+  max-width: 165px;
+  text-overflow: ellipsis;
 }
 
 .agent-branch-dropdown option {
@@ -1887,6 +1895,11 @@
 
 /* 12. RESPONSIVE FOR MOBILE AND LAPTOP */
 @media (max-width: 1024px) {
+  .agent-header-content,
+  .agent-header-actions {
+    flex-wrap: wrap;
+  }
+
   .agent-overview-split {
     grid-template-columns: 1fr;
   }
