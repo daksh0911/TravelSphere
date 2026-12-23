@@ -40,6 +40,24 @@ INSERT INTO hotels (hotel_id, destination_id, name, description, address, image_
 (4, 4, 'Victoria-Jungfrau Grand Hotel & Spa', 'Historic Swiss palace hotel with panoramic mountain views of the Jungfrau.', 'Hoheweg 41, 3800 Interlaken, Switzerland', '/hotel-images/victoria-jungfrau.jpg', 490.00, 490.00, 5, 4.9, '["5500m2 Spa", "Alpine Sauna", "Tennis Courts", "Gourmet Restaurant", "Ski Valet"]', 1),
 (5, 7, 'Hotel Lutetia Paris Palace', 'Legendary Left Bank palace hotel in Saint-Germain-des-Pres.', '45 Boulevard Raspail, 75006 Paris, France', '/hotel-images/lutetia-paris.webp', 650.00, 650.00, 5, 4.9, '["Michelin Dining", "Akasha Spa", "Butler", "Luxury Suites"]', 1);
 
+-- 4b. Table: Hotel Room Types (idempotent seed, 3 room types per hotel)
+INSERT IGNORE INTO hotel_room_types (room_type_id, hotel_id, room_type, nightly_price, guest_capacity, total_rooms, is_active) VALUES
+(1, 1, 'Standard Forest Pavilion', 450.00, 2, 8, 1),
+(2, 1, 'Deluxe Onsen Suite', 680.00, 3, 5, 1),
+(3, 1, 'Imperial Garden Villa', 980.00, 4, 2, 1),
+(4, 2, 'Classic Caldera Room', 520.00, 2, 6, 1),
+(5, 2, 'Deluxe Infinity Pool Suite', 790.00, 3, 4, 1),
+(6, 2, 'Honeymoon Cliffside Villa', 1150.00, 2, 2, 1),
+(7, 3, 'Rainforest Tent Suite', 380.00, 2, 8, 1),
+(8, 3, 'Deluxe Terrace Pavilion', 540.00, 3, 5, 1),
+(9, 3, 'Royal Two-Bedroom Lodge', 890.00, 4, 2, 1),
+(10, 4, 'Alpine Classic Room', 490.00, 2, 10, 1),
+(11, 4, 'Deluxe Jungfrau View Suite', 720.00, 3, 6, 1),
+(12, 4, 'Belvedere Penthouse Suite', 1120.00, 4, 2, 1),
+(13, 5, 'Superior Left Bank Room', 650.00, 2, 10, 1),
+(14, 5, 'Deluxe Eiffel View Suite', 960.00, 3, 6, 1),
+(15, 5, 'Signature Palace Suite', 1480.00, 4, 2, 1);
+
 -- 5. Table: Hotel_managers
 INSERT INTO hotel_managers (manager_id, user_id, hotel_name, hotel_license, property_type, total_rooms, city, hotel_address, rating, contact_email, contact_phone, status) VALUES
 (1, 4, 'Aman Kyoto Luxury Ryokan', 'HTL-JPN-7740', 'Luxury Ryokan', 26, 'Kyoto', '1 Okitayama Washimine-cho, Kita-ku, Kyoto, Japan', 4.92, 'hotel@travelsphere.org', '+81 75-498-5000', 'ACTIVE'),

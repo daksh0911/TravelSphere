@@ -32,7 +32,12 @@ allowed_origins = [item.strip() for item in os.environ.get(
     'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:5500,http://127.0.0.1:5500,https://travel--sphere.vercel.app'
 ).split(',') if item.strip()]
 CORS(app, origins=allowed_origins, methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], allow_headers=['Content-Type', 'Authorization', 'X-Admin-Api-Key', 'X-Requested-With'])
-AUTH_SECRET = os.environ.get('AUTH_SECRET') or secrets.token_hex(32)
+IS_PRODUCTION = bool(os.environ.get('VERCEL')) or os.environ.get('FLASK_ENV', '').strip().lower() == 'production'
+AUTH_SECRET = os.environ.get('AUTH_SECRET', '').strip()
+if not AUTH_SECRET:
+    if IS_PRODUCTION:
+        raise RuntimeError("AUTH_SECRET environment variable must be set in production.")
+    AUTH_SECRET = secrets.token_hex(32)
 app.config['SECRET_KEY'] = AUTH_SECRET
 RATE_BUCKETS = {}
 LEGACY_SEED_HASHES = {
