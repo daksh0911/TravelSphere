@@ -19,7 +19,6 @@ import {
 import { motion, useReducedMotion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import Reveal from './Reveal';
-import HeroSearchBox from './HeroSearchBox';
 import SmartImage from '../../../components/common/SmartImage';
 import ImageReveal from '../../../components/common/ImageReveal';
 import MagneticLink from '../../../components/common/MagneticLink';
@@ -191,10 +190,6 @@ export default function Home() {
             </motion.h1>
             <Reveal direction="right">
               <p className="hero-lede">Tell us the feeling. Browse curated stays, routes, packages, and AI itineraries—all in one place.</p>
-            </Reveal>
-
-            <Reveal direction="right">
-              <HeroSearchBox />
             </Reveal>
 
             <Reveal direction="right">
