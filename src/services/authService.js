@@ -30,18 +30,18 @@ const saveLocalUsers = (users) => {
 };
 
 export const BUILT_IN_DEMO_ACCOUNTS = {
-  'admin@travelsphere.org': { id: 'admin-1', name: 'Global Administrator', role: 'ADMIN', phone: '+1 555-0100', validPasswords: ['SphereAdmin@2026', 'admin@1234'] },
-  'agent@travelsphere.org': { id: 'agent-1', name: 'Sarah Jenkins', role: 'TRAVEL_AGENT', phone: '+1 555-0101', validPasswords: ['SphereAgent@2026', 'agent@1234'] },
-  'hotel@travelsphere.org': { id: 'hotel-1', name: 'Kenji Sato', role: 'HOTEL_MANAGER', phone: '+81 75-498-5000', validPasswords: ['SphereHotel@2026', 'hotel@1234'] },
-  'transport@travelsphere.org': { id: 'transport-1', name: 'Michael Chang', role: 'TRANSPORT_PROVIDER', phone: '+1 555-0102', validPasswords: ['SphereTransport@2026', 'transport@1234'] },
-  'guide@travelsphere.org': { id: 'guide-1', name: 'Marco Rossi', role: 'TOUR_GUIDE', phone: '+1 555-0199', validPasswords: ['SphereGuide@2026', 'guide@1234'] },
-  'customer@travelsphere.org': { id: 'customer-1', name: 'Alice Walker', role: 'CUSTOMER', phone: '+91 9876543210', validPasswords: ['SphereCustomer@2026', 'customer@1234'] },
-  'admin@mail.com': { id: 'admin-1', name: 'Global Administrator', role: 'ADMIN', phone: '+1 555-0100', validPasswords: ['SphereAdmin@2026', 'admin@1234'] },
-  'agent@mail.com': { id: 'agent-1', name: 'Sarah Jenkins', role: 'TRAVEL_AGENT', phone: '+1 555-0101', validPasswords: ['SphereAgent@2026', 'agent@1234'] },
-  'hotel@mail.com': { id: 'hotel-1', name: 'Kenji Sato', role: 'HOTEL_MANAGER', phone: '+81 75-498-5000', validPasswords: ['SphereHotel@2026', 'hotel@1234'] },
-  'transport@mail.com': { id: 'transport-1', name: 'Michael Chang', role: 'TRANSPORT_PROVIDER', phone: '+1 555-0102', validPasswords: ['SphereTransport@2026', 'transport@1234'] },
-  'guide@mail.com': { id: 'guide-1', name: 'Marco Rossi', role: 'TOUR_GUIDE', phone: '+1 555-0199', validPasswords: ['SphereGuide@2026', 'guide@1234'] },
-  'customer@mail.com': { id: 'customer-1', name: 'Alice Walker', role: 'CUSTOMER', phone: '+91 9876543210', validPasswords: ['SphereCustomer@2026', 'customer@1234'] }
+  'admin@mail.com': { id: 'admin-1', name: 'Global Administrator', role: 'ADMIN', phone: '+1 555-0100', validPasswords: ['admin@2026', 'SphereAdmin@2026', 'admin@1234'] },
+  'agent@mail.com': { id: 'agent-1', name: 'Sarah Jenkins', role: 'TRAVEL_AGENT', phone: '+1 555-0101', validPasswords: ['agent@2026', 'SphereAgent@2026', 'agent@1234'] },
+  'hotel@mail.com': { id: 'hotel-1', name: 'Kenji Sato', role: 'HOTEL_MANAGER', phone: '+81 75-498-5000', validPasswords: ['hotel@2026', 'SphereHotel@2026', 'hotel@1234'] },
+  'transport@mail.com': { id: 'transport-1', name: 'Michael Chang', role: 'TRANSPORT_PROVIDER', phone: '+1 555-0102', validPasswords: ['transport@2026', 'SphereTransport@2026', 'transport@1234'] },
+  'guide@mail.com': { id: 'guide-1', name: 'Marco Rossi', role: 'TOUR_GUIDE', phone: '+1 555-0199', validPasswords: ['guide@2026', 'SphereGuide@2026', 'guide@1234'] },
+  'customer@mail.com': { id: 'customer-1', name: 'Alice Walker', role: 'CUSTOMER', phone: '+91 9876543210', validPasswords: ['customer@2026', 'SphereCustomer@2026', 'customer@1234'] },
+  'admin@travelsphere.org': { id: 'admin-1', name: 'Global Administrator', role: 'ADMIN', phone: '+1 555-0100', validPasswords: ['admin@2026', 'SphereAdmin@2026', 'admin@1234'] },
+  'agent@travelsphere.org': { id: 'agent-1', name: 'Sarah Jenkins', role: 'TRAVEL_AGENT', phone: '+1 555-0101', validPasswords: ['agent@2026', 'SphereAgent@2026', 'agent@1234'] },
+  'hotel@travelsphere.org': { id: 'hotel-1', name: 'Kenji Sato', role: 'HOTEL_MANAGER', phone: '+81 75-498-5000', validPasswords: ['hotel@2026', 'SphereHotel@2026', 'hotel@1234'] },
+  'transport@travelsphere.org': { id: 'transport-1', name: 'Michael Chang', role: 'TRANSPORT_PROVIDER', phone: '+1 555-0102', validPasswords: ['transport@2026', 'SphereTransport@2026', 'transport@1234'] },
+  'guide@travelsphere.org': { id: 'guide-1', name: 'Marco Rossi', role: 'TOUR_GUIDE', phone: '+1 555-0199', validPasswords: ['guide@2026', 'SphereGuide@2026', 'guide@1234'] },
+  'customer@travelsphere.org': { id: 'customer-1', name: 'Alice Walker', role: 'CUSTOMER', phone: '+91 9876543210', validPasswords: ['customer@2026', 'SphereCustomer@2026', 'customer@1234'] }
 };
 
 export const registerUser = async (userData) => {

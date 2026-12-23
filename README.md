@@ -42,12 +42,12 @@ TravelSphere is engineered with a modular, resilient multi-tier architecture sup
 
 | Role | Default Seed Email | Password | Primary Dashboard Capabilities |
 | :--- | :--- | :--- | :--- |
-| **Super Admin** | `admin@travelsphere.org` | `SphereAdmin@2026` | System analytics, account management, provider approvals/rejections, destination CRUD, package CRUD, coupons, FAQs, reviews, audit ledgers. |
-| **Travel Agent** | `agent@travelsphere.org` | `SphereAgent@2026` | Tour package catalog creation, pricing, itinerary scheduling, booking confirmation/cancellation, customer inquiries. |
-| **Hotel Manager** | `hotel@travelsphere.org` | `SphereHotel@2026` | Room inventory, pricing, availability control, live guest reservations confirm/cancel. |
-| **Transport Provider** | `transport@travelsphere.org` | `SphereTransport@2026` | Fleet schedule management (Cars, Flights, Trains, Buses), seat availability, passenger bookings confirm/cancel. |
-| **Tour Guide** | `guide@travelsphere.org` | `SphereGuide@2026` | Guide profile & rates, customer tour request accept/reject, tour completion marking, schedule calendar. |
-| **Customer** | `customer@travelsphere.org` | `SphereCustomer@2026` | Destination explorer, AI custom itinerary planner, package/hotel/vehicle booking, multi-method payment checkout, coupon codes, PDF vouchers, ratings & reviews. |
+| **Super Admin** | `admin@mail.com` | `admin@2026` | System analytics, account management, provider approvals/rejections, destination CRUD, package CRUD, coupons, FAQs, reviews, audit ledgers. |
+| **Travel Agent** | `agent@mail.com` | `agent@2026` | Tour package catalog creation, pricing, itinerary scheduling, booking confirmation/cancellation, customer inquiries. |
+| **Hotel Manager** | `hotel@mail.com` | `hotel@2026` | Room inventory, pricing, availability control, live guest reservations confirm/cancel. |
+| **Transport Provider** | `transport@mail.com` | `transport@2026` | Fleet schedule management (Cars, Flights, Trains, Buses), seat availability, passenger bookings confirm/cancel. |
+| **Tour Guide** | `guide@mail.com` | `guide@2026` | Guide profile & rates, customer tour request accept/reject, tour completion marking, schedule calendar. |
+| **Customer** | `customer@mail.com` | `customer@2026` | Destination explorer, AI custom itinerary planner, package/hotel/vehicle booking, multi-method payment checkout, coupon codes, PDF vouchers, ratings & reviews. |
 
 ---
 

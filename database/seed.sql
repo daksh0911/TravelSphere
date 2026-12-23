@@ -8,18 +8,18 @@ USE travel_db;
 
 -- 1. Table: Admin
 INSERT INTO admin (admin_id, email, name, password, phone, avatar_url, is_active) VALUES
-(1, 'admin@travelsphere.org', 'Chief Travel Administrator', '$2b$10$Vxvfp7WbQJLtfi/jQXGRou1oJA7okR.pZDcvLu7kmVbf5/QwSK6nm', '+1 415-555-2671', 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80', 1);
+(1, 'admin@mail.com', 'Chief Travel Administrator', '$2b$10$qT34b5.MMIy/.z2PKfXcyuAF6gOVjp9JQ7t7pa/KdD/7h3E/cXb4a', '+1 415-555-2671', 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80', 1);
 
 -- 2. Table: Users - All Roles with Real Hashed Passwords
 INSERT INTO users (user_id, email, name, password, phone, country, avatar_url, role, is_active) VALUES
-(1, 'customer@travelsphere.org', 'Alice Walker', '$2b$10$MmEtpNSesiewOs/2mjhAzuunn.grzK12B6VYWbrhNWaujE2l6acXu', '+91 9876543210', 'India', 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=400&q=80', 'CUSTOMER', 1),
-(2, 'traveler@travelsphere.com', 'Rahul Sharma', '$2b$10$MmEtpNSesiewOs/2mjhAzuunn.grzK12B6VYWbrhNWaujE2l6acXu', '+91 9876543211', 'India', 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80', 'CUSTOMER', 1),
-(3, 'agent@travelsphere.org', 'Sarah Jenkins', '$2b$10$AdHFhn7vb5Mhgq9FdbWwx.g7Cfo6c4GZFkMG/J0hXobHDDpz94AhW', '+1 555-0101', 'United States', 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80', 'TRAVEL_AGENT', 1),
-(4, 'hotel@travelsphere.org', 'Kenji Sato', '$2b$10$2zMSrTXywtYD7HDq6Zg0luI88rjNWreY7JbgD.eLqrF8U38JxsTh6', '+81 75-498-5000', 'Japan', 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80', 'HOTEL_MANAGER', 1),
-(5, 'transport@travelsphere.org', 'Michael Chang', '$2b$10$vFHMcbUVFbHdW/li5/itJezh./f1fadz4ROdmnAV5zqqcFLWWXQqe', '+1 555-0102', 'United States', 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=400&q=80', 'TRANSPORT_PROVIDER', 1),
-(6, 'guide@travelsphere.org', 'Marco Rossi', '$2b$10$4oNcVU5/DcKajLUuEFXmROudUxKTbrzpWDMJE4RBA2rTSlA.GsfYq', '+1 555-0199', 'Switzerland', 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=400&q=80', 'TOUR_GUIDE', 1),
-(7, 'pending.agent@mail.com', 'David Miller', '$2b$10$AdHFhn7vb5Mhgq9FdbWwx.g7Cfo6c4GZFkMG/J0hXobHDDpz94AhW', '+1 555-0104', 'United States', 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80', 'TRAVEL_AGENT', 1),
-(8, 'pending.hotel@mail.com', 'Amira Al-Mansoor', '$2b$10$2zMSrTXywtYD7HDq6Zg0luI88rjNWreY7JbgD.eLqrF8U38JxsTh6', '+971 4-366-8888', 'United Arab Emirates', 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80', 'HOTEL_MANAGER', 1);
+(1, 'customer@mail.com', 'Alice Walker', '$2b$10$nLz/a/48bJHHT4yIng17netvRo1/L2zgUP/pMrNscPjfpHlKuv1qy', '+91 9876543210', 'India', 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=400&q=80', 'CUSTOMER', 1),
+(2, 'traveler@travelsphere.com', 'Rahul Sharma', '$2b$10$nLz/a/48bJHHT4yIng17netvRo1/L2zgUP/pMrNscPjfpHlKuv1qy', '+91 9876543211', 'India', 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80', 'CUSTOMER', 1),
+(3, 'agent@mail.com', 'Sarah Jenkins', '$2b$10$VrJnjh8Se9ZsanEl/9VRV.PI2yH1DxeJTLSPu79s1zSQOndR3GOTy', '+1 555-0101', 'United States', 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80', 'TRAVEL_AGENT', 1),
+(4, 'hotel@mail.com', 'Kenji Sato', '$2b$10$O6oK9E8g0yV6fs.WfbNcE.GOMREQPwkFMt2IIlX9P/Cs4wMW5ncwe', '+81 75-498-5000', 'Japan', 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80', 'HOTEL_MANAGER', 1),
+(5, 'transport@mail.com', 'Michael Chang', '$2b$10$nxa6pl3E6/OgjDb/V76UUu4Vp9oWUTHS8R1IYxnO61DgJ6uuLtPoW', '+1 555-0102', 'United States', 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=400&q=80', 'TRANSPORT_PROVIDER', 1),
+(6, 'guide@mail.com', 'Marco Rossi', '$2b$10$ML0Ca07GA83WC7068w6fDuoiUjAiqVW/xZOLzy5TncZ.22x3RYEYi', '+1 555-0199', 'Switzerland', 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=400&q=80', 'TOUR_GUIDE', 1),
+(7, 'pending.agent@mail.com', 'David Miller', '$2b$10$VrJnjh8Se9ZsanEl/9VRV.PI2yH1DxeJTLSPu79s1zSQOndR3GOTy', '+1 555-0104', 'United States', 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80', 'TRAVEL_AGENT', 1),
+(8, 'pending.hotel@mail.com', 'Amira Al-Mansoor', '$2b$10$O6oK9E8g0yV6fs.WfbNcE.GOMREQPwkFMt2IIlX9P/Cs4wMW5ncwe', '+971 4-366-8888', 'United Arab Emirates', 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80', 'HOTEL_MANAGER', 1);
 
 -- 3. Table: Destinations
 INSERT INTO destinations (destination_id, name, country, location, description, best_time_to_visit, image_url, price, rating, is_active) VALUES
@@ -60,7 +60,7 @@ INSERT IGNORE INTO hotel_room_types (room_type_id, hotel_id, room_type, nightly_
 
 -- 5. Table: Hotel_managers
 INSERT INTO hotel_managers (manager_id, user_id, hotel_name, hotel_license, property_type, total_rooms, city, hotel_address, rating, contact_email, contact_phone, status) VALUES
-(1, 4, 'Aman Kyoto Luxury Ryokan', 'HTL-JPN-7740', 'Luxury Ryokan', 26, 'Kyoto', '1 Okitayama Washimine-cho, Kita-ku, Kyoto, Japan', 4.92, 'hotel@travelsphere.org', '+81 75-498-5000', 'ACTIVE'),
+(1, 4, 'Aman Kyoto Luxury Ryokan', 'HTL-JPN-7740', 'Luxury Ryokan', 26, 'Kyoto', '1 Okitayama Washimine-cho, Kita-ku, Kyoto, Japan', 4.92, 'hotel@mail.com', '+81 75-498-5000', 'ACTIVE'),
 (2, 8, 'Desert Oasis Luxury Resort', 'HTL-UAE-3398', 'Resort & Spa', 120, 'Dubai', '100 Palm Jumeirah Avenue, Dubai, UAE', 4.88, 'pending.hotel@mail.com', '+971 4-366-8888', 'PENDING');
 
 -- 6. Table: Packages (Canonical IDs 1..8 aligned with Frontend Package Catalog)
@@ -83,11 +83,11 @@ INSERT INTO tour_guides (guide_id, user_id, name, bio, photo_url, image_url, loc
 
 -- 8. Table: Transport_providers
 INSERT INTO transport_providers (tprovider_id, user_id, company_name, business_license, fleet_size, vehicle_types, service_regions, rating, contact_email, contact_phone, office_address, status) VALUES
-(1, 5, 'Apex Luxury Transports & Logistics', 'TPR-2026-4410', 45, '["Executive Sedan", "SUV 7-Seater", "Luxury Coach", "Express Jet"]', '["Global Hubs", "Europe", "Asia", "Americas"]', 4.90, 'transport@travelsphere.org', '+1 555-0102', '78 Fleet Way, Newark, NJ', 'ACTIVE');
+(1, 5, 'Apex Luxury Transports & Logistics', 'TPR-2026-4410', 45, '["Executive Sedan", "SUV 7-Seater", "Luxury Coach", "Express Jet"]', '["Global Hubs", "Europe", "Asia", "Americas"]', 4.90, 'transport@mail.com', '+1 555-0102', '78 Fleet Way, Newark, NJ', 'ACTIVE');
 
 -- 9. Table: Travel_agents
 INSERT INTO travel_agents (tagent_id, user_id, agency_name, license_number, commission_rate, experience_years, destinations_covered, rating, contact_email, contact_phone, office_address, status) VALUES
-(1, 3, 'Horizon Escapes & Expeditions', 'TAG-2026-9901', 12.50, 8, '["Paris", "Kyoto", "Santorini", "Bali", "Swiss Alps"]', 4.85, 'agent@travelsphere.org', '+1 555-0101', '101 Horizon Boulevard, Suite 400, San Francisco, CA', 'ACTIVE'),
+(1, 3, 'Horizon Escapes & Expeditions', 'TAG-2026-9901', 12.50, 8, '["Paris", "Kyoto", "Santorini", "Bali", "Swiss Alps"]', 4.85, 'agent@mail.com', '+1 555-0101', '101 Horizon Boulevard, Suite 400, San Francisco, CA', 'ACTIVE'),
 (2, 7, 'Wanderlust Global Tours', 'TAG-2026-8812', 10.00, 4, '["Swiss Alps", "Havana", "Reykjavik"]', 4.50, 'pending.agent@mail.com', '+1 555-0104', '450 Ocean Drive, Miami, FL', 'PENDING');
 
 -- 10. Table: Trip_plans
@@ -159,4 +159,4 @@ INSERT INTO reviews (review_id, user_id, booking_id, package_id, package_title, 
 
 -- 20. Table: Support_tickets
 INSERT INTO support_tickets (ticket_id, ticket_code, user_id, name, email, category, topic, subject, message, status, response, responded_at) VALUES
-(1, 'TS-880101', 1, 'Alice Walker', 'customer@travelsphere.org', 'Hotel Stay', 'hotel', 'Early Check-In Request', 'Can we request an early check-in for our Santorini Caldera suite arrival?', 'resolved', 'Early check-in has been noted and confirmed with Canaves Oia concierge.', NOW());
+(1, 'TS-880101', 1, 'Alice Walker', 'customer@mail.com', 'Hotel Stay', 'hotel', 'Early Check-In Request', 'Can we request an early check-in for our Santorini Caldera suite arrival?', 'resolved', 'Early check-in has been noted and confirmed with Canaves Oia concierge.', NOW());

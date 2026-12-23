@@ -222,12 +222,18 @@ app.use(rateLimit(60_000, 180, 'api'));
 
 const ALLOW_DEMO_PASSWORDS = process.env.NODE_ENV !== 'production';
 const DEMO_ALT_PASSWORDS = ALLOW_DEMO_PASSWORDS ? {
-  'admin@travelsphere.org': ['SphereAdmin@2026', 'admin@1234', 'admin123'],
-  'customer@travelsphere.org': ['SphereCustomer@2026', 'customer@1234', 'customer123'],
-  'agent@travelsphere.org': ['SphereAgent@2026', 'agent@1234', 'agent123'],
-  'hotel@travelsphere.org': ['SphereHotel@2026', 'hotel@1234', 'hotel123'],
-  'transport@travelsphere.org': ['SphereTransport@2026', 'transport@1234', 'transport123'],
-  'guide@travelsphere.org': ['SphereGuide@2026', 'guide@1234', 'guide123']
+  'admin@mail.com': ['admin@2026', 'SphereAdmin@2026', 'admin@1234', 'admin123'],
+  'customer@mail.com': ['customer@2026', 'SphereCustomer@2026', 'customer@1234', 'customer123'],
+  'agent@mail.com': ['agent@2026', 'SphereAgent@2026', 'agent@1234', 'agent123'],
+  'hotel@mail.com': ['hotel@2026', 'SphereHotel@2026', 'hotel@1234', 'hotel123'],
+  'transport@mail.com': ['transport@2026', 'SphereTransport@2026', 'transport@1234', 'transport123'],
+  'guide@mail.com': ['guide@2026', 'SphereGuide@2026', 'guide@1234', 'guide123'],
+  'admin@travelsphere.org': ['admin@2026', 'SphereAdmin@2026', 'admin@1234', 'admin123'],
+  'customer@travelsphere.org': ['customer@2026', 'SphereCustomer@2026', 'customer@1234', 'customer123'],
+  'agent@travelsphere.org': ['agent@2026', 'SphereAgent@2026', 'agent@1234', 'agent123'],
+  'hotel@travelsphere.org': ['hotel@2026', 'SphereHotel@2026', 'hotel@1234', 'hotel123'],
+  'transport@travelsphere.org': ['transport@2026', 'SphereTransport@2026', 'transport@1234', 'transport123'],
+  'guide@travelsphere.org': ['guide@2026', 'SphereGuide@2026', 'guide@1234', 'guide123']
 } : {};
 
 app.get('/api/health', async (_req, res) => {
