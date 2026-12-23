@@ -1821,17 +1821,12 @@ body:has(> .ts-mobile-drawer-portal, > .ts-modal-backdrop) {
   }
 
   .ts-top-nav .ts-currency-switcher {
-    height: 44px;
-    padding: 0 0.3rem !important;
-  }
-
-  .ts-top-nav .ts-currency-switcher svg {
-    display: none;
+    height: 38px;
+    padding: 0 0.6rem !important;
   }
 
   .ts-top-nav .ts-currency-switcher select {
     font-size: 0.8rem !important;
-    padding-right: 0 !important;
   }
 
   .ts-notif-btn {

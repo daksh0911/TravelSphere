@@ -1,4 +1,4 @@
-import { Globe } from 'lucide-react';
+import { ChevronDown, Globe } from 'lucide-react';
 import { useCurrency } from '../../context/useCurrency';
 
 /**
@@ -12,23 +12,28 @@ export default function CurrencySwitcher({ variant = 'light', className = '' }) 
     <div
       className={`ts-currency-switcher ${isDark ? 'ts-currency-dark' : 'ts-currency-light'} ${className}`.trim()}
       style={{
+        position: 'relative',
         display: 'inline-flex',
         alignItems: 'center',
-        gap: '0.35rem',
-        padding: '0.32rem 0.6rem',
+        gap: '0.4rem',
+        height: '38px',
+        padding: '0 0.65rem',
         borderRadius: '10px',
         background: isDark ? 'rgba(255, 255, 255, 0.12)' : '#f8fafc',
         border: isDark ? '1px solid rgba(255, 255, 255, 0.22)' : '1px solid #cbd5e1',
         color: isDark ? '#f8fafc' : '#1e293b',
         flexShrink: 0,
+        whiteSpace: 'nowrap',
       }}
     >
-      <Globe size={14} aria-hidden="true" style={{ opacity: 0.85, flexShrink: 0 }} />
+      <Globe size={14} aria-hidden="true" style={{ opacity: 0.85, flexShrink: 0, pointerEvents: 'none' }} />
       <select
         aria-label="Dashboard Display Currency"
         value={currency}
         onChange={(e) => setCurrency(e.target.value)}
         style={{
+          appearance: 'none',
+          WebkitAppearance: 'none',
           background: 'transparent',
           border: 'none',
           color: 'inherit',
@@ -36,7 +41,9 @@ export default function CurrencySwitcher({ variant = 'light', className = '' }) 
           fontWeight: 700,
           cursor: 'pointer',
           outline: 'none',
-          paddingRight: '0.15rem',
+          paddingRight: '1.15rem',
+          lineHeight: 1.2,
+          whiteSpace: 'nowrap',
         }}
       >
         {Object.entries(rates).map(([code, info]) => (
@@ -45,6 +52,17 @@ export default function CurrencySwitcher({ variant = 'light', className = '' }) 
           </option>
         ))}
       </select>
+      <ChevronDown
+        size={13}
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          right: '0.55rem',
+          opacity: 0.75,
+          pointerEvents: 'none',
+          flexShrink: 0,
+        }}
+      />
     </div>
   );
 }
