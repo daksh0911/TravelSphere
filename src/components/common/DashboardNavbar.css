@@ -467,17 +467,40 @@
   }
 }
 
-/* Keep TravelSphere wordmark visible on every phone (including 360px); only condense role badge */
+/* Keep TravelSphere wordmark visible on every phone (including 360px); only condense secondary chrome */
 @media (max-width: 479px) {
-  .ts-dash-role-pill {
+  .ts-dash-navbar-inner {
+    padding: 0 0.5rem;
+    gap: 0.35rem;
+  }
+  .ts-dash-hamburger,
+  .ts-dash-icon-btn,
+  .ts-dash-logout-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+  .ts-dash-nav-left {
+    gap: 0.35rem;
+  }
+  .ts-dash-nav-right {
+    gap: 0.25rem;
+  }
+  .ts-dash-role-pill,
+  .ts-dash-logout-btn .ts-dash-user-img,
+  .ts-dash-logout-btn .ts-dash-user-initials {
     display: none;
   }
+  .ts-dash-brand {
+    gap: 0.3rem;
+  }
   .ts-dash-brand-icon {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
   }
   .ts-dash-wordmark {
-    font-size: 0.88rem;
+    font-size: 0.86rem;
   }
 }
 
