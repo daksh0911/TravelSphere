@@ -25,7 +25,7 @@ import MagneticLink from '../../../components/common/MagneticLink';
 import DestinationGallery from './DestinationGallery';
 import { DESTINATIONS, DESTINATIONS_BY_ID, FEATURED_DESTINATION_IDS } from '../../../data/destinations';
 import { PACKAGE_CATALOG } from '../../../data/packageCatalog';
-import { FEATURED_HOTEL_IDS, HOTELS } from '../../../data/hotelsCatalog';
+import { HOTELS } from '../../../data/hotelsCatalog';
 import { VEHICLES } from '../../../data/vehicleCatalog';
 import api from '../../../services/api';
 import { useCurrency } from '../../../context/useCurrency';
@@ -37,15 +37,6 @@ const FEATURED = FEATURED_DESTINATION_IDS.map((id) => {
   const item = DESTINATIONS_BY_ID[id];
   return { id: item.id, name: item.name, region: item.region, meta: item.homeMeta || item.tagline, image: item.image };
 });
-
-const FEATURED_PACKAGE_IDS = [1, 5, 4, 2];
-const FEATURED_PACKAGES = FEATURED_PACKAGE_IDS
-  .map((id) => PACKAGE_CATALOG[id])
-  .filter(Boolean);
-
-const FEATURED_HOTELS = FEATURED_HOTEL_IDS
-  .map((id) => HOTELS.find((h) => h.id === id))
-  .filter(Boolean);
 
 // Derived directly from canonical vehicleCatalog so seats, price, and specs never drift
 const HOME_VEHICLES = [1, 6, 17]
@@ -289,94 +280,6 @@ export default function Home() {
             ))}
           </div>
         </Reveal>
-      </section>
-
-      {/* 6. FEATURED CURATED PACKAGES */}
-      <section className="new-home-section home-showcase-section">
-        <Reveal>
-          <div className="section-topline">
-            <div>
-              <span className="new-eyebrow dark">Curated trips</span>
-              <h2>Ready when <em>you are.</em></h2>
-              <p className="section-subcopy">Hand-built itineraries with stays, transfers, and guided experiences included.</p>
-            </div>
-            <Link to="/packages" className="section-link">Browse all packages <ArrowRight size={15} /></Link>
-          </div>
-        </Reveal>
-        <div className="home-cards-grid-4">
-          {FEATURED_PACKAGES.map((pkg, idx) => (
-            <Reveal key={pkg.id} delay={idx * 70}>
-              <article className="home-editorial-card">
-                <div className="home-editorial-media">
-                  <SmartImage src={pkg.imageUrl} alt={pkg.title} sizes="(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 23vw" />
-                  <span className="home-vehicle-tag">{pkg.days} Days · {pkg.nights}N</span>
-                </div>
-                <div className="home-editorial-body">
-                  <div className="home-editorial-meta">
-                    <span>{pkg.location}</span>
-                    <span className="home-rating-pill"><Star size={12} fill="currentColor" aria-hidden="true" /> {Number(pkg.rating).toFixed(1)}</span>
-                  </div>
-                  <h3>{pkg.title}</h3>
-                  <div className="home-editorial-footer">
-                    <div>
-                      <small>From</small>
-                      <strong>{formatPrice(pkg.price)} <span>/person</span></strong>
-                    </div>
-                    <Link to={`/packages/${pkg.id}`} className="home-card-cta" aria-label={`View trip: ${pkg.title}`}>
-                      View trip <ArrowRight size={14} aria-hidden="true" />
-                    </Link>
-                  </div>
-                </div>
-              </article>
-            </Reveal>
-          ))}
-        </div>
-      </section>
-
-      {/* 7. FEATURED STAYS / HOTELS */}
-      <section className="new-home-section home-showcase-section home-alt-surface">
-        <Reveal>
-          <div className="section-topline">
-            <div>
-              <span className="new-eyebrow dark">Where you’ll sleep</span>
-              <h2>Stays with a <em>story.</em></h2>
-              <p className="section-subcopy">Property references with indicative nightly ranges—confirm exact dates before checkout.</p>
-            </div>
-            <Link to="/hotels" className="section-link">Explore all stays <ArrowRight size={15} /></Link>
-          </div>
-        </Reveal>
-        <div className="home-cards-grid-4">
-          {FEATURED_HOTELS.map((hotel, idx) => (
-            <Reveal key={hotel.id} delay={idx * 70}>
-              <article className="home-editorial-card">
-                <div className="home-editorial-media">
-                  <SmartImage src={hotel.image} alt={hotel.name} sizes="(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 23vw" />
-                  <span className="home-vehicle-tag">{hotel.type}</span>
-                </div>
-                <div className="home-editorial-body">
-                  <div className="home-editorial-meta">
-                    <span>{hotel.city}</span>
-                    {hotel.rating && (
-                      <span className="home-rating-pill">
-                        <Star size={12} fill="currentColor" aria-hidden="true" /> {hotel.rating} ({hotel.reviews})
-                      </span>
-                    )}
-                  </div>
-                  <h3>{hotel.name}</h3>
-                  <div className="home-editorial-footer">
-                    <div>
-                      <small>Indicative from</small>
-                      <strong>{formatPrice(hotel.price)} <span>/night</span></strong>
-                    </div>
-                    <Link to={`/hotels?q=${encodeURIComponent(hotel.name)}`} className="home-card-cta" aria-label={`See rooms: ${hotel.name}`}>
-                      See rooms <ArrowRight size={14} aria-hidden="true" />
-                    </Link>
-                  </div>
-                </div>
-              </article>
-            </Reveal>
-          ))}
-        </div>
       </section>
 
       {/* 8. SCENIC ROAD ADVENTURES / VEHICLES */}
