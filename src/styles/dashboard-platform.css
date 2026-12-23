@@ -473,13 +473,18 @@
     min-height: 44px;
   }
 
+  :is(.admin-dashboard-container, .agent-dashboard-container, .hotel-dashboard-container, .guide-dashboard-container, .transport-dashboard-container) {
+    overflow-x: clip !important;
+  }
+
   /* Modern custom section switcher on mobile (no native select, no extra side icon). */
   .dashboard-nav {
     display: flex;
     position: sticky;
     top: 0;
-    z-index: 30;
+    z-index: 950;
     align-items: center;
+    overflow: visible;
     padding: 0.625rem max(0.875rem, env(safe-area-inset-right)) 0.625rem max(0.875rem, env(safe-area-inset-left));
     background: rgba(255, 255, 255, 0.96);
     backdrop-filter: blur(10px);
@@ -497,6 +502,7 @@
     position: relative;
     width: 100%;
     min-width: 0;
+    overflow: visible;
   }
 
   .dashboard-section-trigger {
@@ -599,7 +605,7 @@
     display: flex;
     flex-direction: column;
     gap: 0.2rem;
-    z-index: 40;
+    z-index: 960;
   }
 
   .dashboard-section-option {
