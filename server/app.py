@@ -1571,6 +1571,43 @@ def flask_faqs():
         conn.close()
 
 
+@app.route('/api/coupons', methods=['GET'])
+def flask_list_coupons():
+    """Return active, non-expired promotional coupons (public display fields only)."""
+    try:
+        conn = get_db_connection()
+    except Exception:
+        return jsonify({'success': True, 'coupons': []})
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT coupon_id, code, discount_type, discount_value, min_amount, expires_at, is_active
+                FROM coupons
+                WHERE is_active = 1
+                  AND (expires_at IS NULL OR expires_at >= CURDATE())
+                ORDER BY coupon_id ASC
+                """
+            )
+            rows = cursor.fetchall() or []
+        coupons = []
+        for r in rows:
+            coupons.append({
+                'coupon_id': r['coupon_id'],
+                'code': r['code'],
+                'discount_type': r['discount_type'],
+                'discount_value': float(r['discount_value'] or 0),
+                'min_amount': float(r['min_amount'] or 0),
+                'expires_at': str(r['expires_at']) if r.get('expires_at') else None,
+                'is_active': bool(r.get('is_active')),
+            })
+        return jsonify({'success': True, 'coupons': coupons})
+    except Exception:
+        return jsonify({'success': True, 'coupons': []})
+    finally:
+        conn.close()
+
+
 @app.route('/api/coupons/validate', methods=['POST'])
 def flask_validate_coupon():
     data = request.get_json(silent=True) or {}
