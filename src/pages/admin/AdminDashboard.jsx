@@ -1191,9 +1191,9 @@ const AdminDashboard = () => {
                     </div>
                   ) : (data.faqs || []).map(faq => (
                     <div key={faq.id} style={{ background: '#fff', borderRadius: '12px', padding: '1.25rem', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
+                        <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
                             <span style={{ fontSize: '0.72rem', background: '#f1f5f9', color: '#475569', padding: '0.2rem 0.5rem', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}>
                               {faq.category || 'General'}
                             </span>
@@ -1595,14 +1595,14 @@ const AdminDashboard = () => {
                           )}
 
                           <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap' }}>
-                            <div style={{ flex: 1, minWidth: '280px' }}>
-                              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                            <div style={{ flex: '1 1 240px', minWidth: 0, width: '100%' }}>
+                              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                                 <input
                                   type="text"
                                   placeholder={`Reply to ${msg.name}...`}
                                   value={selectedContact === msg.id ? contactReplyText : ''}
                                   onChange={e => { setSelectedContact(msg.id); setContactReplyText(e.target.value); if (contactReplyError) setContactReplyError(''); }}
-                                  style={{ flex: 1, padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem' }}
+                                  style={{ flex: '1 1 180px', minWidth: 0, padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem' }}
                                 />
                                 <button
                                   type="button"

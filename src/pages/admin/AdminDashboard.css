@@ -1090,10 +1090,12 @@
 .cmp-reply-form {
   display: flex;
   gap: 0.75rem;
+  flex-wrap: wrap;
 }
 
 .cmp-reply-form input {
-  flex: 1;
+  flex: 1 1 200px;
+  min-width: 0;
   background: #ffffff;
   border: 1px solid #d6d3d1;
   padding: 0.7rem 1rem;
