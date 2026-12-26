@@ -2156,34 +2156,31 @@ def flask_admin_stats():
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute("SELECT COUNT(*) AS c FROM users")
-            users_count = int((cursor.fetchone() or {}).get('c') or 0)
-            cursor.execute("SELECT COUNT(*) AS c, COALESCE(SUM(total_amount), 0) AS rev FROM bookings WHERE status != 'cancelled'")
-            bk = cursor.fetchone() or {}
-            cursor.execute("SELECT COUNT(*) AS c FROM packages WHERE is_active = 1")
-            packages_count = int((cursor.fetchone() or {}).get('c') or 0)
-            cursor.execute("SELECT COUNT(*) AS c FROM destinations WHERE is_active = 1")
-            destinations_count = int((cursor.fetchone() or {}).get('c') or 0)
-            cursor.execute("SELECT COUNT(*) AS c FROM hotels WHERE is_active = 1")
-            hotels_count = int((cursor.fetchone() or {}).get('c') or 0)
-            cursor.execute("SELECT COUNT(*) AS c FROM partner_applications WHERE LOWER(status) = 'pending'")
-            pending_apps = int((cursor.fetchone() or {}).get('c') or 0)
-            cursor.execute("SELECT COUNT(*) AS c FROM support_tickets WHERE LOWER(status) != 'resolved'")
-            open_tickets = int((cursor.fetchone() or {}).get('c') or 0)
-            cursor.execute("SELECT COUNT(*) AS c FROM contact_messages WHERE is_read = 0")
-            unread_contacts = int((cursor.fetchone() or {}).get('c') or 0)
+            cursor.execute("""
+                SELECT
+                    (SELECT COUNT(*) FROM users) AS users_count,
+                    (SELECT COUNT(*) FROM bookings WHERE status != 'cancelled') AS bookings_count,
+                    (SELECT COALESCE(SUM(total_amount), 0) FROM bookings WHERE status != 'cancelled') AS revenue,
+                    (SELECT COUNT(*) FROM packages WHERE is_active = 1) AS packages_count,
+                    (SELECT COUNT(*) FROM destinations WHERE is_active = 1) AS destinations_count,
+                    (SELECT COUNT(*) FROM hotels WHERE is_active = 1) AS hotels_count,
+                    (SELECT COUNT(*) FROM partner_applications WHERE LOWER(status) = 'pending') AS pending_apps,
+                    (SELECT COUNT(*) FROM support_tickets WHERE LOWER(status) != 'resolved') AS open_tickets,
+                    (SELECT COUNT(*) FROM contact_messages WHERE is_read = 0) AS unread_contacts
+            """)
+            row = cursor.fetchone() or {}
         return jsonify({
             'success': True,
             'stats': {
-                'users': users_count,
-                'bookings': int(bk.get('c') or 0),
-                'revenue': float(bk.get('rev') or 0),
-                'packages': packages_count,
-                'destinations': destinations_count,
-                'hotels': hotels_count,
-                'pendingApplications': pending_apps,
-                'openTickets': open_tickets,
-                'unreadMessages': unread_contacts,
+                'users': int(row.get('users_count') or 0),
+                'bookings': int(row.get('bookings_count') or 0),
+                'revenue': float(row.get('revenue') or 0),
+                'packages': int(row.get('packages_count') or 0),
+                'destinations': int(row.get('destinations_count') or 0),
+                'hotels': int(row.get('hotels_count') or 0),
+                'pendingApplications': int(row.get('pending_apps') or 0),
+                'openTickets': int(row.get('open_tickets') or 0),
+                'unreadMessages': int(row.get('unread_contacts') or 0),
             }
         })
     finally:

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Bell, Check, Compass, LogOut, Menu, X } from 'lucide-react';
+import { Bell, Check, ChevronDown, Compass, LogOut, Menu, X } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import CurrencySwitcher from './CurrencySwitcher';
 import useBodyScrollLock from '../../hooks/useBodyScrollLock';
@@ -23,15 +23,28 @@ export default function DashboardNavbar({
   extraControl = null,
   drawerExtra = null,
   rightExtra = null,
+  maxDesktopTabs = 0,
   accentColor = '#0f172a',
 }) {
   const [openMenu, setOpenMenu] = useState(null);
   const alertsRef = useRef(null);
+  const moreRef = useRef(null);
   const location = useLocation();
   const routeKey = `${location.pathname}${location.hash}`;
 
   const drawerOpen = openMenu === `drawer:${routeKey}`;
   const alertsOpen = openMenu === `alerts:${routeKey}`;
+  const moreOpen = openMenu === `more:${routeKey}`;
+
+  const desktopPrimary = maxDesktopTabs > 0 && sections.length > maxDesktopTabs
+    ? sections.slice(0, maxDesktopTabs)
+    : sections;
+  const desktopOverflow = maxDesktopTabs > 0 && sections.length > maxDesktopTabs
+    ? sections.slice(maxDesktopTabs)
+    : [];
+  const overflowHasActive = desktopOverflow.some(s => s.id === activeTab);
+  const overflowBadgeTotal = desktopOverflow.reduce((sum, s) => sum + (Number(s.badge) || 0), 0);
+  const overflowHasAlert = desktopOverflow.some(s => s.alert && Number(s.badge) > 0);
 
   useBodyScrollLock(drawerOpen);
 
@@ -48,6 +61,9 @@ export default function DashboardNavbar({
     const onPointerDown = (e) => {
       if (alertsRef.current && !alertsRef.current.contains(e.target)) {
         setOpenMenu(prev => (prev && prev.startsWith('alerts:') ? null : prev));
+      }
+      if (moreRef.current && !moreRef.current.contains(e.target)) {
+        setOpenMenu(prev => (prev && prev.startsWith('more:') ? null : prev));
       }
     };
     const onExternalToggle = () => {
@@ -101,7 +117,7 @@ export default function DashboardNavbar({
 
           {/* Center: Desktop Horizontal Pill Tab Switcher */}
           <nav className="ts-dash-desktop-tabs" aria-label={`${roleLabel} sections`}>
-            {sections.map(({ id, icon: Icon, name, badge, alert }) => {
+            {desktopPrimary.map(({ id, icon: Icon, name, badge, alert }) => {
               const isActive = activeTab === id;
               return (
                 <button
@@ -119,6 +135,48 @@ export default function DashboardNavbar({
                 </button>
               );
             })}
+
+            {desktopOverflow.length > 0 && (
+              <div className="ts-dash-more-wrap" ref={moreRef}>
+                <button
+                  type="button"
+                  className={`ts-dash-tab-btn ${overflowHasActive ? 'active' : ''}`}
+                  aria-expanded={moreOpen}
+                  aria-haspopup="menu"
+                  onClick={() => setOpenMenu(moreOpen ? null : `more:${routeKey}`)}
+                >
+                  <span>More</span>
+                  {overflowBadgeTotal > 0 && (
+                    <span className={`ts-dash-tab-badge ${overflowHasAlert ? 'alert' : ''}`}>{overflowBadgeTotal}</span>
+                  )}
+                  <ChevronDown size={14} aria-hidden="true" />
+                </button>
+                {moreOpen && (
+                  <div className="ts-dash-more-menu" role="menu" aria-label="More sections">
+                    {desktopOverflow.map(({ id, icon: Icon, name, badge, alert }) => {
+                      const isActive = activeTab === id;
+                      return (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          key={id}
+                          className={`ts-dash-more-item ${isActive ? 'active' : ''}`}
+                          onClick={() => handleTabPick(id)}
+                        >
+                          <span className="ts-dash-more-item-left">
+                            {Icon && <Icon size={15} aria-hidden="true" />}
+                            <span>{name}</span>
+                          </span>
+                          {badge > 0 && (
+                            <span className={`ts-dash-tab-badge ${alert ? 'alert' : ''}`}>{badge}</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </nav>
 
           {/* Right: Optional Desktop Slot + Currency Switcher + Alerts + Logout */}

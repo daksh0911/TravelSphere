@@ -35,6 +35,7 @@ import { useCurrency } from '../../context/useCurrency';
 import { formatDate } from '../../utils/dateFormat';
 import { removeRecordById } from '../../utils/recordOperations';
 import dashboardService from '../../services/dashboardDataService';
+import { isServerAuthenticated } from '../../services/api';
 import './AdminDashboard.css';
 import SmartImage from '../../components/common/SmartImage';
 import DashboardNavbar from '../../components/common/DashboardNavbar';
@@ -55,7 +56,7 @@ const AdminDashboard = () => {
     return dashboardService.getAdminDataSync ? dashboardService.getAdminDataSync() : { users: [], packages: [], complaints: [], contactMessages: [], bookings: [], destinations: [], coupons: [], faqs: [], reviews: [], stats: {} };
   }, []);
   const [data, setData] = useState(initialAdminData);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => isServerAuthenticated());
   const [userRoleFilter, setUserRoleFilter] = useState('ALL');
   const [userSearchQuery, setUserSearchQuery] = useState('');
   const [selectedComplaint, setSelectedComplaint] = useState(null);
@@ -613,6 +614,7 @@ const AdminDashboard = () => {
         userAvatar={adminProfile.photoUrl || '/guide-avatar.svg'}
         userInitials="AD"
         accentColor="#0f172a"
+        maxDesktopTabs={5}
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onLogout={() => { logout(); navigate('/login'); }}

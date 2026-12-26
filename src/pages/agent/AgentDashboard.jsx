@@ -647,6 +647,7 @@ const AgentDashboard = () => {
         userInitials="AG"
         accentColor="#065f46"
         activeTab={activeTab}
+        maxDesktopTabs={5}
         onSelectTab={setActiveTab}
         notifications={notifications}
         onMarkAllRead={() => setNotifications(prev => prev.map(n => ({ ...n, unread: false })))}
