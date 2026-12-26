@@ -1066,14 +1066,16 @@ export const dashboardService = {
     const data = dashboardService.getAgentDataSync();
     if (!isServerAuthenticated()) return data;
     try {
-      const [plansRes, inqRes, pkgsRes] = await Promise.allSettled([
+      const [plansRes, inqRes, pkgsRes, bksRes] = await Promise.allSettled([
         api.get('/trip-plans'),
         api.get('/agent/inquiries'),
         api.get('/packages'),
+        api.get('/bookings'),
       ]);
       const plansData = plansRes.status === 'fulfilled' ? plansRes.value?.data : null;
       const inqData = inqRes.status === 'fulfilled' ? inqRes.value?.data : null;
       const pkgsData = pkgsRes.status === 'fulfilled' ? pkgsRes.value?.data : null;
+      const bksData = bksRes.status === 'fulfilled' ? bksRes.value?.data : null;
 
       const livePlans = Array.isArray(plansData?.plans || plansData?.trip_plans)
         ? (plansData.plans || plansData.trip_plans)
@@ -1081,12 +1083,23 @@ export const dashboardService = {
       if (Array.isArray(plansData?.plans || plansData?.trip_plans)) {
         setStored('ts_customer_trip_plans', livePlans);
       }
-      const liveInquiries = Array.isArray(inqData?.inquiries) ? inqData.inquiries : data.inquiries;
+      const liveInquiries = Array.isArray(inqData?.inquiries) ? inqData.inquiries : [];
       const livePackages = Array.isArray(pkgsData?.packages) && pkgsData.packages.length > 0
         ? pkgsData.packages.map(p => ({ ...p, id: p.package_id || p.id, imageUrl: p.image_url || p.imageUrl }))
         : data.packages;
+      const liveBookings = Array.isArray(bksData?.bookings)
+        ? bksData.bookings.map(b => ({
+            id: `BK-${b.booking_id || b.id}`,
+            customerName: b.customer_name || 'Verified Traveler',
+            packageTitle: b.package_title || 'Curated Package',
+            schedule: `${b.start_date || ''} to ${b.end_date || ''}`.trim(),
+            guests: Number(b.guests || 2),
+            amount: Number(b.total_amount || b.amount || 0),
+            status: b.status ? String(b.status).charAt(0).toUpperCase() + String(b.status).slice(1) : 'Confirmed'
+          }))
+        : data.bookings;
 
-      return { ...data, tripPlans: livePlans, inquiries: liveInquiries, packages: livePackages };
+      return { ...data, tripPlans: livePlans, inquiries: liveInquiries, packages: livePackages, bookings: liveBookings };
     } catch {
       return data;
     }
@@ -1206,8 +1219,13 @@ export const dashboardService = {
   getHotelData: async () => {
     const localData = dashboardService.getHotelDataSync();
     if (!isServerAuthenticated()) return localData;
-    const response = await api.get('/hotel/room-types');
-    const rooms = (response.data?.roomTypes || []).map(room => ({
+    const [roomsRes, bksRes] = await Promise.allSettled([
+      api.get('/hotel/room-types'),
+      api.get('/bookings'),
+    ]);
+    const roomsData = roomsRes.status === 'fulfilled' ? roomsRes.value?.data : null;
+    const bksData = bksRes.status === 'fulfilled' ? bksRes.value?.data : null;
+    const rooms = (roomsData?.roomTypes || []).map(room => ({
       ...room,
       id: room.id || room.room_type_id,
       roomType: room.roomType || room.room_type,
@@ -1216,10 +1234,23 @@ export const dashboardService = {
       totalRooms: Number(room.totalRooms || room.total_rooms),
       status: room.is_active === 0 || room.is_active === false ? 'Booked' : 'Available'
     }));
+    const reservations = Array.isArray(bksData?.bookings)
+      ? bksData.bookings.map(b => ({
+          id: `RES-${b.booking_id || b.id}`,
+          guestName: b.customer_name || 'Verified Guest',
+          roomType: b.seat || b.package_title || 'Standard Suite',
+          checkIn: String(b.start_date || ''),
+          checkOut: String(b.end_date || ''),
+          guests: Number(b.guests || 2),
+          totalAmount: Number(b.total_amount || b.amount || 0),
+          status: b.status ? String(b.status).charAt(0).toUpperCase() + String(b.status).slice(1) : 'Confirmed',
+          paymentStatus: 'Paid'
+        }))
+      : [];
     return {
-      hotelInfo: { ...localData.hotelInfo, hotelId: response.data?.hotelId || null },
+      hotelInfo: { ...localData.hotelInfo, hotelId: roomsData?.hotelId || null },
       rooms,
-      reservations: []
+      reservations
     };
   },
 
@@ -1297,7 +1328,52 @@ export const dashboardService = {
   },
 
   getTransportData: async () => {
-    return dashboardService.getTransportDataSync();
+    const localData = dashboardService.getTransportDataSync();
+    if (!isServerAuthenticated()) return localData;
+    try {
+      const [vehRes, bksRes] = await Promise.allSettled([
+        api.get('/vehicles'),
+        api.get('/bookings'),
+      ]);
+      const vehData = vehRes.status === 'fulfilled' ? vehRes.value?.data : null;
+      const bksData = bksRes.status === 'fulfilled' ? bksRes.value?.data : null;
+      const liveServices = Array.isArray(vehData?.vehicles) && vehData.vehicles.length > 0
+        ? vehData.vehicles.map(v => ({
+            id: v.vehicle_id || v.id,
+            serviceType: String(v.type || 'Car').charAt(0).toUpperCase() + String(v.type || 'Car').slice(1),
+            title: v.model || 'Transport Service',
+            origin: 'Hub Terminal',
+            destination: 'Destination Hub',
+            departureTime: '09:00 AM',
+            arrivalTime: '12:00 PM',
+            duration: '3h 00m',
+            price: Number(v.price_per_day || 0),
+            seatsTotal: Number(v.capacity || 4),
+            seatsAvailable: Number(v.capacity || 4),
+            vehicleName: v.model || 'Fleet Vehicle',
+            model: v.model || 'Fleet Vehicle',
+            imageUrl: v.image_url || '/vehicle-images/mercedes-e-class.webp',
+            status: 'On Schedule',
+            is_active: true
+          }))
+        : localData.services;
+      const liveBookings = Array.isArray(bksData?.bookings)
+        ? bksData.bookings.map(b => ({
+            id: `TRP-${b.booking_id || b.id}`,
+            passengerName: b.customer_name || 'Verified Passenger',
+            serviceTitle: b.package_title || 'Executive Fleet Service',
+            serviceType: b.booking_type ? String(b.booking_type).charAt(0).toUpperCase() + String(b.booking_type).slice(1) : 'Car',
+            travelDate: String(b.start_date || ''),
+            seatNumbers: b.seat || `${b.guests || 1} Seat(s)`,
+            totalAmount: Number(b.total_amount || b.amount || 0),
+            status: b.status ? String(b.status).charAt(0).toUpperCase() + String(b.status).slice(1) : 'Confirmed',
+            paymentStatus: 'Paid'
+          }))
+        : localData.bookings;
+      return { services: liveServices, bookings: liveBookings };
+    } catch {
+      return localData;
+    }
   },
 
   saveTransportService: async (service) => {
@@ -1407,7 +1483,30 @@ export const dashboardService = {
   },
 
   getGuideData: async () => {
-    return dashboardService.getGuideDataSync();
+    const localData = dashboardService.getGuideDataSync();
+    if (!isServerAuthenticated()) return localData;
+    try {
+      const bksRes = await api.get('/bookings');
+      const liveRequests = Array.isArray(bksRes.data?.bookings)
+        ? bksRes.data.bookings.map(b => ({
+            id: `G-${b.booking_id || b.id}`,
+            customerName: b.customer_name || 'Verified Traveler',
+            phone: b.phone || 'On file',
+            tourName: b.package_title || 'Private Guided Tour',
+            location: b.destination_name || 'Interlaken, Switzerland',
+            requestDate: String(b.start_date || ''),
+            guests: Number(b.guests || 2),
+            totalAmount: Number(b.total_amount || b.amount || 0),
+            status: String(b.status || '').toLowerCase() === 'confirmed' || String(b.status || '').toLowerCase() === 'completed'
+              ? 'Accepted'
+              : (String(b.status || '').toLowerCase() === 'cancelled' ? 'Rejected' : 'Pending'),
+            specialNotes: b.notes || 'Confirmed tour assignment.'
+          }))
+        : localData.requests;
+      return { profile: localData.profile, requests: liveRequests };
+    } catch {
+      return localData;
+    }
   },
 
   saveGuideProfile: async (profileData) => {

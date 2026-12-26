@@ -18,6 +18,7 @@ import {
 import { useAuth } from '../../context/useAuth';
 import { useCurrency } from '../../context/useCurrency';
 import dashboardService from '../../services/dashboardDataService';
+import { isServerAuthenticated } from '../../services/api';
 import './GuideDashboard.css';
 import SmartImage from '../../components/common/SmartImage';
 import DashboardNavbar from '../../components/common/DashboardNavbar';
@@ -33,7 +34,7 @@ const GuideDashboard = () => {
   }, []);
   const [profile, setProfile] = useState(initialGuideData.profile || {});
   const [requests, setRequests] = useState(initialGuideData.requests || []);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => isServerAuthenticated());
   const [actionMsg, setActionMsg] = useState('');
 
   // Profile Edit modal state

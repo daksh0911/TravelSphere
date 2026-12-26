@@ -21,6 +21,7 @@ import { useCurrency } from '../../context/useCurrency';
 import { formatDate } from '../../utils/dateFormat';
 import { removeRecordById } from '../../utils/recordOperations';
 import dashboardService from '../../services/dashboardDataService';
+import { isServerAuthenticated } from '../../services/api';
 import SmartImage from '../../components/common/SmartImage';
 import DashboardNavbar from '../../components/common/DashboardNavbar';
 import useBodyScrollLock from '../../hooks/useBodyScrollLock';
@@ -45,7 +46,7 @@ const TransportDashboard = () => {
   }, []);
   const [services, setServices] = useState(initialTransportData.services || []);
   const [bookings, setBookings] = useState(initialTransportData.bookings || []);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => isServerAuthenticated());
   const [actionMsg, setActionMsg] = useState('');
 
   // Company Profile State (PDF Table 13)

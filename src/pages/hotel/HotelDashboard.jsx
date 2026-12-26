@@ -30,6 +30,7 @@ import { useCurrency } from '../../context/useCurrency';
 import { formatDate } from '../../utils/dateFormat';
 import { removeRecordById } from '../../utils/recordOperations';
 import dashboardService from '../../services/dashboardDataService';
+import { isServerAuthenticated } from '../../services/api';
 import { generateBookingPDF } from '../../utils/pdfVoucher';
 import SmartImage from '../../components/common/SmartImage';
 import DashboardNavbar from '../../components/common/DashboardNavbar';
@@ -48,7 +49,7 @@ const HotelDashboard = () => {
   const [hotelInfo, setHotelInfo] = useState(initialHotelData.hotelInfo || {});
   const [rooms, setRooms] = useState(initialHotelData.rooms || []);
   const [reservations, setReservations] = useState(initialHotelData.reservations || []);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => isServerAuthenticated());
   const [actionMsg, setActionMsg] = useState('');
 
   // Notifications state

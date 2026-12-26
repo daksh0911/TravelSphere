@@ -40,7 +40,22 @@ INSERT INTO hotels (hotel_id, destination_id, name, description, address, image_
 (4, 4, 'Victoria-Jungfrau Grand Hotel & Spa', 'Historic Swiss palace hotel with panoramic mountain views of the Jungfrau.', 'Hoheweg 41, 3800 Interlaken, Switzerland', '/hotel-images/victoria-jungfrau.jpg', 490.00, 490.00, 5, 4.9, '["5500m2 Spa", "Alpine Sauna", "Tennis Courts", "Gourmet Restaurant", "Ski Valet"]', 1),
 (5, 7, 'Hotel Lutetia Paris Palace', 'Legendary Left Bank palace hotel in Saint-Germain-des-Pres.', '45 Boulevard Raspail, 75006 Paris, France', '/hotel-images/lutetia-paris.webp', 650.00, 650.00, 5, 4.9, '["Michelin Dining", "Akasha Spa", "Butler", "Luxury Suites"]', 1);
 
--- 4b. Table: Hotel Room Types (idempotent seed, 3 room types per hotel)
+-- 4a. Extended Catalog Hotels (IDs 6 and 10..20 aligned with frontend Hotels catalog)
+INSERT IGNORE INTO hotels (hotel_id, destination_id, name, description, address, image_url, price_per_unit, price_per_night, star_rating, rating, amenities, is_active) VALUES
+(6, NULL, 'Hotel Lutetia Paris', 'Legendary Left Bank palace hotel in Saint-Germain-des-Prés with Akasha Holistic Spa.', '45 Boulevard Raspail, Saint-Germain-des-Prés, Paris, France', '/hotel-images/lutetia-paris.webp', 1650.00, 1650.00, 5, 4.7, '["Saint-Germain location", "Akasha Holistic Spa", "Brasserie Lutetia"]', 1),
+(10, NULL, 'Al Maha, a Luxury Collection Desert Resort & Spa', 'Exclusive desert reserve sanctuary with private pool suites and guided conservation excursions.', 'Dubai Desert Conservation Reserve, Dubai, United Arab Emirates', '/hotel-images/al-maha.webp', 1200.00, 1200.00, 5, 4.9, '["Desert reserve setting", "Al Maha Spa", "Desert excursions"]', 1),
+(11, NULL, 'Rambagh Palace, Jaipur', 'Former residence of the Maharaja of Jaipur surrounded by Mughal gardens and royal heritage.', 'Jaipur, Rajasthan, India', '/hotel-images/rambagh-palace.webp', 500.00, 500.00, 5, 4.9, '["Mughal gardens", "J Wellness Circle", "Palace heritage"]', 1),
+(12, NULL, 'Patina Maldives, Fari Islands', 'Private island sanctuary with overwater villas, ocean decks, and marine conservation excursions.', 'Fari Islands, Maldives', '/hotel-images/maldives-stay.webp', 950.00, 950.00, 5, 4.8, '["Private island", "Ocean villas", "Marine excursions"]', 1),
+(13, NULL, 'Hotel de la Ville Rome', 'Vibrant 5-star landmark overlooking the Spanish Steps with rooftop dining and panoramic views.', 'Spanish Steps, Rome, Italy', '/hotel-images/rome-stay.webp', 780.00, 780.00, 5, 4.7, '["Historic centre", "Rooftop dining", "Walkable landmarks"]', 1),
+(14, NULL, 'Marriott Mena House, Cairo', 'Historic palatial retreat nestled in lush gardens with direct views of the Great Pyramids.', 'Giza, Cairo, Egypt', '/hotel-images/cairo-stay.webp', 320.00, 320.00, 5, 4.6, '["Pyramid views", "Garden setting", "Nile excursions"]', 1),
+(15, NULL, 'Park Hyatt Sydney', 'Intimate harbourfront luxury hotel between the Opera House and Sydney Harbour Bridge.', 'The Rocks, Sydney, Australia', '/hotel-images/sydney-stay.webp', 650.00, 650.00, 5, 4.8, '["Opera House views", "Harbour pool", "The Rocks location"]', 1),
+(16, NULL, 'Mount Nelson, A Belmond Hotel', 'Iconic pink-hued heritage sanctuary framed by Table Mountain and manicured estate gardens.', 'Gardens, Cape Town, South Africa', '/hotel-images/capetown-stay.webp', 420.00, 420.00, 5, 4.7, '["Table Mountain setting", "Colonial gardens", "Spa and dining"]', 1),
+(17, NULL, 'The Beekman, A Thompson Hotel', 'Restored 19th-century landmark featuring a dramatic nine-story atrium in Lower Manhattan.', 'Lower Manhattan, New York, United States', '/hotel-images/new-york-stay.webp', 520.00, 520.00, 5, 4.6, '["Landmark atrium", "Downtown location", "Arts and dining"]', 1),
+(18, NULL, 'Fairmont Banff Springs', 'Iconic Castle in the Rockies offering alpine spa rituals and Banff National Park access.', 'Banff, Alberta, Canada', '/hotel-images/banff-stay.webp', 410.00, 410.00, 5, 4.6, '["Mountain views", "Spa and pools", "National park access"]', 1),
+(19, NULL, 'Anantara Siam Bangkok Hotel', 'Serene downtown retreat blending classic Thai architecture with lush garden courtyards.', 'Ratchaprasong, Bangkok, Thailand', '/hotel-images/bangkok-stay.webp', 180.00, 180.00, 5, 4.7, '["Central location", "Thai design", "Garden courtyard"]', 1),
+(20, NULL, 'Pulitzer Amsterdam', 'Refined boutique stay spanning 25 restored 17th-century canal houses in central Amsterdam.', 'Prinsengracht, Amsterdam, Netherlands', '/hotel-images/amsterdam-stay.webp', 290.00, 290.00, 5, 4.6, '["Canal houses", "Central location", "Courtyard gardens"]', 1);
+
+-- 4b. Table: Hotel Room Types (idempotent seed, 3 room types per hotel across all 17 hotels)
 INSERT IGNORE INTO hotel_room_types (room_type_id, hotel_id, room_type, nightly_price, guest_capacity, total_rooms, is_active) VALUES
 (1, 1, 'Standard Forest Pavilion', 450.00, 2, 8, 1),
 (2, 1, 'Deluxe Onsen Suite', 680.00, 3, 5, 1),
@@ -56,12 +71,49 @@ INSERT IGNORE INTO hotel_room_types (room_type_id, hotel_id, room_type, nightly_
 (12, 4, 'Belvedere Penthouse Suite', 1120.00, 4, 2, 1),
 (13, 5, 'Superior Left Bank Room', 650.00, 2, 10, 1),
 (14, 5, 'Deluxe Eiffel View Suite', 960.00, 3, 6, 1),
-(15, 5, 'Signature Palace Suite', 1480.00, 4, 2, 1);
+(15, 5, 'Signature Palace Suite', 1480.00, 4, 2, 1),
+(16, 6, 'Superior Left Bank Room', 1650.00, 2, 10, 1),
+(17, 6, 'Deluxe Courtyard Suite', 2150.00, 3, 6, 1),
+(18, 6, 'Signature Palace Suite', 2950.00, 4, 2, 1),
+(19, 10, 'Bedouin Pool Villa', 1200.00, 2, 10, 1),
+(20, 10, 'Royal Conservation Villa', 1850.00, 3, 5, 1),
+(21, 10, 'Presidential Desert Villa', 2900.00, 4, 2, 1),
+(22, 11, 'Palace Luxury Room', 500.00, 2, 10, 1),
+(23, 11, 'Historical Royal Suite', 980.00, 3, 5, 1),
+(24, 11, 'Grand Presidential Suite', 1950.00, 4, 2, 1),
+(25, 12, 'Fari Studio Villa', 950.00, 2, 10, 1),
+(26, 12, 'Water Pool Villa', 1480.00, 3, 6, 1),
+(27, 12, 'Two-Bedroom Sunset Villa', 2400.00, 4, 2, 1),
+(28, 13, 'Superior City Room', 780.00, 2, 10, 1),
+(29, 13, 'Deluxe Spanish Steps Suite', 1220.00, 3, 6, 1),
+(30, 13, 'Panoramic Terrace Suite', 1780.00, 4, 2, 1),
+(31, 14, 'Deluxe Garden Room', 320.00, 2, 12, 1),
+(32, 14, 'Pyramid View Suite', 580.00, 3, 6, 1),
+(33, 14, 'Royal Heritage Suite', 960.00, 4, 2, 1),
+(34, 15, 'City Harbour Room', 650.00, 2, 10, 1),
+(35, 15, 'Opera View Deluxe Room', 990.00, 3, 6, 1),
+(36, 15, 'Sydney Harbour Suite', 1590.00, 4, 2, 1),
+(37, 16, 'Superior Garden Room', 420.00, 2, 10, 1),
+(38, 16, 'Deluxe Cottage Suite', 690.00, 3, 6, 1),
+(39, 16, 'Table Mountain Villa Suite', 1120.00, 4, 2, 1),
+(40, 17, 'King Historic Room', 520.00, 2, 12, 1),
+(41, 17, 'Atrium One-Bedroom Suite', 880.00, 3, 6, 1),
+(42, 17, 'Penthouse Turret Suite', 1450.00, 4, 2, 1),
+(43, 18, 'Fairmont Mountain Room', 410.00, 2, 14, 1),
+(44, 18, 'Deluxe Bow Valley Suite', 690.00, 3, 8, 1),
+(45, 18, 'Royal Alpine Terrace Suite', 1290.00, 4, 2, 1),
+(46, 19, 'Deluxe Garden Room', 180.00, 2, 14, 1),
+(47, 19, 'Premier Corner Suite', 310.00, 3, 8, 1),
+(48, 19, 'Anantara Presidential Suite', 590.00, 4, 2, 1),
+(49, 20, 'Classic Canal Room', 290.00, 2, 12, 1),
+(50, 20, 'Canal View Junior Suite', 480.00, 3, 6, 1),
+(51, 20, 'Grand Collector Suite', 790.00, 4, 2, 1);
 
 -- 5. Table: Hotel_managers
 INSERT INTO hotel_managers (manager_id, user_id, hotel_name, hotel_license, property_type, total_rooms, city, hotel_address, rating, contact_email, contact_phone, status) VALUES
 (1, 4, 'Aman Kyoto Luxury Ryokan', 'HTL-JPN-7740', 'Luxury Ryokan', 26, 'Kyoto', '1 Okitayama Washimine-cho, Kita-ku, Kyoto, Japan', 4.92, 'hotel@mail.com', '+81 75-498-5000', 'ACTIVE'),
 (2, 8, 'Desert Oasis Luxury Resort', 'HTL-UAE-3398', 'Resort & Spa', 120, 'Dubai', '100 Palm Jumeirah Avenue, Dubai, UAE', 4.88, 'pending.hotel@mail.com', '+971 4-366-8888', 'PENDING');
+UPDATE hotels SET manager_id = 1 WHERE hotel_id = 1 AND manager_id IS NULL;
 
 -- 6. Table: Packages (Canonical IDs 1..8 aligned with Frontend Package Catalog)
 INSERT INTO packages (package_id, destination_id, title, category, location, description, days, nights, price, rating, image_url, features, is_active) VALUES

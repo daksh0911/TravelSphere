@@ -183,6 +183,17 @@ def add_security_headers(response):
     response.headers['Referrer-Policy'] = 'no-referrer'
     response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
     response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
+    if request.method == 'GET' and response.status_code == 200 and 'Cache-Control' not in response.headers:
+        public_catalog_prefixes = (
+            '/api/packages', '/api/destinations', '/api/hotels', '/api/vehicles',
+            '/api/transport', '/api/tours', '/api/guides', '/api/tour-guides',
+            '/api/reviews', '/api/coupons', '/api/faqs'
+        )
+        # Never CDN-cache room availability checks or private endpoints
+        if request.path.startswith(public_catalog_prefixes) and not request.path.endswith('/room-types'):
+            response.headers['Cache-Control'] = 'public, max-age=60, s-maxage=120, stale-while-revalidate=300'
+        elif request.path.startswith('/api/'):
+            response.headers['Cache-Control'] = 'no-store'
     return response
 
 

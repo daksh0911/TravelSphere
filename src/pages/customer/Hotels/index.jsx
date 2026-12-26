@@ -99,7 +99,10 @@ export default function HotelsPage() {
             source: ''
           }));
           const liveIds = new Set(liveHotels.map(h => Number(h.id)));
-          setHotelList([...HOTELS.filter(h => !liveIds.has(Number(h.id))), ...liveHotels]);
+          setHotelList(
+            [...HOTELS.filter(h => !liveIds.has(Number(h.id))), ...liveHotels]
+              .sort((a, b) => Number(a.id) - Number(b.id))
+          );
         }
       })
       .catch(() => {});

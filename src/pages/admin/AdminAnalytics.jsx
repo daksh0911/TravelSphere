@@ -42,6 +42,17 @@ export default function AdminAnalytics({
     [monthlyRevenueData, convert]
   );
   const revenueLabel = `Gross Revenue (${currency})`;
+  const momBadge = useMemo(() => {
+    const rows = convertedMonthlyData || [];
+    if (rows.length < 2) return { label: 'Live data', tone: 'green' };
+    const prev = Number(rows[rows.length - 2]?.revenueUsd || 0);
+    const curr = Number(rows[rows.length - 1]?.revenueUsd || 0);
+    if (prev <= 0 && curr > 0) return { label: 'New this month', tone: 'green' };
+    if (prev <= 0 && curr <= 0) return { label: '0% MoM', tone: 'neutral' };
+    const pct = ((curr - prev) / prev) * 100;
+    const sign = pct >= 0 ? '+' : '';
+    return { label: `${sign}${pct.toFixed(1)}% MoM`, tone: pct >= 0 ? 'green' : 'amber' };
+  }, [convertedMonthlyData]);
 
   return (
     <div className="analytics-charts-grid">
@@ -53,8 +64,16 @@ export default function AdminAnalytics({
               Revenue and booking counts from the last six months of recorded bookings.
             </p>
           </div>
-          <span className="kpi-trend green" style={{ padding: '0.35rem 0.75rem', borderRadius: '20px', background: '#ecfdf5' }}>
-            <TrendingUp size={14} /> +18.4% MoM
+          <span
+            className={`kpi-trend ${momBadge.tone === 'amber' ? 'amber' : 'green'}`}
+            style={{
+              padding: '0.35rem 0.75rem',
+              borderRadius: '20px',
+              background: momBadge.tone === 'amber' ? '#fffbeb' : (momBadge.tone === 'neutral' ? '#f1f5f9' : '#ecfdf5'),
+              color: momBadge.tone === 'neutral' ? '#475569' : undefined
+            }}
+          >
+            <TrendingUp size={14} /> {momBadge.label}
           </span>
         </div>
         <div style={{ width: '100%', height: 280 }}>

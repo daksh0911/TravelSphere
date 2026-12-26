@@ -35,6 +35,7 @@ import { useCurrency } from '../../context/useCurrency';
 import { formatDate } from '../../utils/dateFormat';
 import { removeRecordById } from '../../utils/recordOperations';
 import dashboardService from '../../services/dashboardDataService';
+import { isServerAuthenticated } from '../../services/api';
 import { generateBookingPDF } from '../../utils/pdfVoucher';
 import SmartImage from '../../components/common/SmartImage';
 import DashboardNavbar from '../../components/common/DashboardNavbar';
@@ -71,7 +72,7 @@ const AgentDashboard = () => {
     quotePrice: '',
     status: 'Draft'
   });
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => isServerAuthenticated());
   const [actionMsg, setActionMsg] = useState('');
   const [replyingInquiryId, setReplyingInquiryId] = useState(null);
   const [sendingQuoteId, setSendingQuoteId] = useState(null);

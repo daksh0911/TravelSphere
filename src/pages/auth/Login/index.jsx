@@ -407,6 +407,9 @@ export default function LoginPage() {
                       </div>
                     </label>
 
+                    <p style={{ fontSize: '12px', color: '#64748b', lineHeight: 1.45, marginTop: '-4px', marginBottom: '14px' }}>
+                      Codes are stored securely on the server. Outbound email delivery requires SMTP configuration — contact an administrator if no email arrives.
+                    </p>
                     <label style={{ display: 'block', marginBottom: '18px' }}>
                       <span style={{ fontSize: '12px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '6px' }}>Choose New Password</span>
                       <div className="login-input" style={{ width: '100%' }}>
