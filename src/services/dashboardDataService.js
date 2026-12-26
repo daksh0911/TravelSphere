@@ -1225,15 +1225,25 @@ export const dashboardService = {
     ]);
     const roomsData = roomsRes.status === 'fulfilled' ? roomsRes.value?.data : null;
     const bksData = bksRes.status === 'fulfilled' ? bksRes.value?.data : null;
-    const rooms = (roomsData?.roomTypes || []).map(room => ({
-      ...room,
-      id: room.id || room.room_type_id,
-      roomType: room.roomType || room.room_type,
-      pricePerNight: Number(room.pricePerNight ?? room.nightly_price),
-      capacity: `${room.guestCapacity || room.guest_capacity} Guests`,
-      totalRooms: Number(room.totalRooms || room.total_rooms),
-      status: room.is_active === 0 || room.is_active === false ? 'Booked' : 'Available'
-    }));
+    const rooms = (roomsData?.roomTypes || []).map((room, index) => {
+      const visualFallback = SEED_HOTEL_ROOMS[index % SEED_HOTEL_ROOMS.length] || {};
+      const defaultAmenities = [
+        'King Bed, Forest Garden View, Private Hinoki Bath, High-Speed Wi-Fi',
+        'Private Terrace, Mineral Onsen Tub, Artisan Tea Bar, Concierge Service',
+        'Secluded Villa Sanctuary, Living Pavilion, Private Dining, Spa Access',
+      ][index % 3];
+      return {
+        ...room,
+        id: room.id || room.room_type_id,
+        roomType: room.roomType || room.room_type,
+        pricePerNight: Number(room.pricePerNight ?? room.nightly_price),
+        capacity: `${room.guestCapacity || room.guest_capacity} Guests`,
+        totalRooms: Number(room.totalRooms || room.total_rooms),
+        status: room.is_active === 0 || room.is_active === false ? 'Booked' : 'Available',
+        amenities: room.amenities || defaultAmenities,
+        imageUrl: room.imageUrl || room.image_url || visualFallback.imageUrl || '/hotel-images/aman-kyoto.webp'
+      };
+    });
     const reservations = Array.isArray(bksData?.bookings)
       ? bksData.bookings.map(b => ({
           id: `RES-${b.booking_id || b.id}`,

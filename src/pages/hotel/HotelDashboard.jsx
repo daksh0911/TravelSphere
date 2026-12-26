@@ -655,7 +655,7 @@ const HotelDashboard = () => {
                 <div className="rooms-grid">
                   {filteredRooms.map(room => (
                     <div key={room.id} className="room-card">
-                      <SmartImage src={room.imageUrl} alt={room.roomType} className="room-img" />
+                      <SmartImage src={room.imageUrl || '/hotel-images/aman-kyoto.webp'} fallback="/hotel-images/aman-kyoto.webp" alt={room.roomType} className="room-img" />
                       <div className="room-card-body">
                         <div className="room-header-row">
                           <h4>{room.roomType}</h4>
