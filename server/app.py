@@ -7,10 +7,7 @@ import secrets
 import time
 import re
 import json
-import smtplib
-import ssl
 import threading
-from email.message import EmailMessage
 from functools import wraps
 from flask import Flask, request, jsonify, g, abort
 from flask_cors import CORS
@@ -656,56 +653,7 @@ def social_login():
     return jsonify({'success': False, 'message': 'Social sign-in must be connected to a verified OAuth provider before it is enabled.'}), 501
 
 
-# ----------------- FORGOT PASSWORD & RESET (DB-BACKED + OPTIONAL GMAIL SMTP) -----------------
-def send_password_reset_email(to_email: str, code: str) -> bool:
-    """Send password reset code via SMTP (free Gmail App Password: smtp.gmail.com:465 TLS).
-    Returns True if delivered, False if SMTP env vars are not configured or send fails."""
-    smtp_user = os.environ.get('SMTP_USER', '').strip()
-    smtp_password = os.environ.get('SMTP_PASSWORD', '').strip()
-    if not smtp_user or not smtp_password:
-        return False
-    smtp_host = os.environ.get('SMTP_HOST', 'smtp.gmail.com').strip() or 'smtp.gmail.com'
-    smtp_port = int(os.environ.get('SMTP_PORT', '465') or 465)
-    smtp_from = os.environ.get('SMTP_FROM', smtp_user).strip() or smtp_user
-
-    msg = EmailMessage()
-    msg['Subject'] = 'TravelSphere — Password Reset Code'
-    msg['From'] = f'TravelSphere <{smtp_from}>'
-    msg['To'] = to_email
-    msg.set_content(
-        f"Hello,\n\n"
-        f"We received a request to reset your TravelSphere password.\n\n"
-        f"Your verification reset code is: {code}\n\n"
-        f"This code expires in 15 minutes. If you did not request a password reset, you can safely ignore this email.\n\n"
-        f"— TravelSphere Team"
-    )
-    msg.add_alternative(
-        f"""
-        <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:14px;background:#ffffff">
-          <h2 style="margin:0 0 8px;color:#0f172a">Reset your TravelSphere password</h2>
-          <p style="color:#475569;font-size:14px;line-height:1.5">Use the verification code below to set a new password. This code expires in <strong>15 minutes</strong>.</p>
-          <div style="margin:20px 0;padding:14px 18px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;text-align:center;font-family:monospace;font-size:22px;font-weight:800;letter-spacing:0.12em;color:#0f172a">{code}</div>
-          <p style="color:#64748b;font-size:12px;margin:0">If you did not request this, you can safely ignore this email.</p>
-        </div>
-        """,
-        subtype='html'
-    )
-    try:
-        context = ssl.create_default_context()
-        if smtp_port == 465:
-            with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=10, context=context) as server:
-                server.login(smtp_user, smtp_password)
-                server.send_message(msg)
-        else:
-            with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as server:
-                server.starttls(context=context)
-                server.login(smtp_user, smtp_password)
-                server.send_message(msg)
-        return True
-    except Exception:
-        return False
-
-
+# ----------------- FORGOT PASSWORD & RESET (DB-BACKED, NO HARDCODED BACKDOOR) -----------------
 @app.route('/api/auth/forgot-password', methods=['POST'])
 def flask_forgot_password():
     data = request.get_json(silent=True) or {}
@@ -713,7 +661,6 @@ def flask_forgot_password():
     if not email:
         return jsonify({'success': False, 'message': 'Valid email address is required.'}), 400
 
-    email_sent = False
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
@@ -731,13 +678,11 @@ def flask_forgot_password():
                     "INSERT INTO password_resets (email, code_hash, expires_at, used) VALUES (%s, %s, %s, 0)",
                     (email, code_hash, expires_at)
                 )
-                email_sent = send_password_reset_email(email, code)
-                if os.environ.get('FLASK_ENV') == 'development' and not email_sent:
+                if os.environ.get('FLASK_ENV') == 'development':
                     print(f"[DEV PASSWORD RESET] Email: {email} Code: {code}")
         return jsonify({
             'success': True,
-            'emailConfigured': bool(os.environ.get('SMTP_USER') and os.environ.get('SMTP_PASSWORD')),
-            'message': 'If an account matches this email address, a verification code has been sent.'
+            'message': 'If an account matches this email address, a password reset code has been generated. Contact an administrator for assistance if needed.'
         })
     finally:
         conn.close()
