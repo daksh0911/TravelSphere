@@ -408,7 +408,7 @@ export default function LoginPage() {
                     </label>
 
                     <p style={{ fontSize: '12px', color: '#64748b', lineHeight: 1.45, marginTop: '-4px', marginBottom: '14px' }}>
-                      Codes are stored securely on the server. Outbound email delivery requires SMTP configuration — contact an administrator if no email arrives.
+                      Check your email inbox (and spam folder) for the 15-minute reset code. If email delivery isn't configured yet on the server, ask an administrator for assistance.
                     </p>
                     <label style={{ display: 'block', marginBottom: '18px' }}>
                       <span style={{ fontSize: '12px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '6px' }}>Choose New Password</span>

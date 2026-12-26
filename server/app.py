@@ -7,7 +7,10 @@ import secrets
 import time
 import re
 import json
+import smtplib
+import ssl
 import threading
+from email.message import EmailMessage
 from functools import wraps
 from flask import Flask, request, jsonify, g, abort
 from flask_cors import CORS
@@ -653,7 +656,56 @@ def social_login():
     return jsonify({'success': False, 'message': 'Social sign-in must be connected to a verified OAuth provider before it is enabled.'}), 501
 
 
-# ----------------- FORGOT PASSWORD & RESET (DB-BACKED, NO HARDCODED BACKDOOR) -----------------
+# ----------------- FORGOT PASSWORD & RESET (DB-BACKED + OPTIONAL GMAIL SMTP) -----------------
+def send_password_reset_email(to_email: str, code: str) -> bool:
+    """Send password reset code via SMTP (free Gmail App Password: smtp.gmail.com:465 TLS).
+    Returns True if delivered, False if SMTP env vars are not configured or send fails."""
+    smtp_user = os.environ.get('SMTP_USER', '').strip()
+    smtp_password = os.environ.get('SMTP_PASSWORD', '').strip()
+    if not smtp_user or not smtp_password:
+        return False
+    smtp_host = os.environ.get('SMTP_HOST', 'smtp.gmail.com').strip() or 'smtp.gmail.com'
+    smtp_port = int(os.environ.get('SMTP_PORT', '465') or 465)
+    smtp_from = os.environ.get('SMTP_FROM', smtp_user).strip() or smtp_user
+
+    msg = EmailMessage()
+    msg['Subject'] = 'TravelSphere — Password Reset Code'
+    msg['From'] = f'TravelSphere <{smtp_from}>'
+    msg['To'] = to_email
+    msg.set_content(
+        f"Hello,\n\n"
+        f"We received a request to reset your TravelSphere password.\n\n"
+        f"Your verification reset code is: {code}\n\n"
+        f"This code expires in 15 minutes. If you did not request a password reset, you can safely ignore this email.\n\n"
+        f"— TravelSphere Team"
+    )
+    msg.add_alternative(
+        f"""
+        <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:14px;background:#ffffff">
+          <h2 style="margin:0 0 8px;color:#0f172a">Reset your TravelSphere password</h2>
+          <p style="color:#475569;font-size:14px;line-height:1.5">Use the verification code below to set a new password. This code expires in <strong>15 minutes</strong>.</p>
+          <div style="margin:20px 0;padding:14px 18px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;text-align:center;font-family:monospace;font-size:22px;font-weight:800;letter-spacing:0.12em;color:#0f172a">{code}</div>
+          <p style="color:#64748b;font-size:12px;margin:0">If you did not request this, you can safely ignore this email.</p>
+        </div>
+        """,
+        subtype='html'
+    )
+    try:
+        context = ssl.create_default_context()
+        if smtp_port == 465:
+            with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=10, context=context) as server:
+                server.login(smtp_user, smtp_password)
+                server.send_message(msg)
+        else:
+            with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as server:
+                server.starttls(context=context)
+                server.login(smtp_user, smtp_password)
+                server.send_message(msg)
+        return True
+    except Exception:
+        return False
+
+
 @app.route('/api/auth/forgot-password', methods=['POST'])
 def flask_forgot_password():
     data = request.get_json(silent=True) or {}
@@ -661,6 +713,7 @@ def flask_forgot_password():
     if not email:
         return jsonify({'success': False, 'message': 'Valid email address is required.'}), 400
 
+    email_sent = False
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
@@ -678,9 +731,14 @@ def flask_forgot_password():
                     "INSERT INTO password_resets (email, code_hash, expires_at, used) VALUES (%s, %s, %s, 0)",
                     (email, code_hash, expires_at)
                 )
-                if os.environ.get('FLASK_ENV') == 'development':
+                email_sent = send_password_reset_email(email, code)
+                if os.environ.get('FLASK_ENV') == 'development' and not email_sent:
                     print(f"[DEV PASSWORD RESET] Email: {email} Code: {code}")
-        return jsonify({'success': True, 'message': 'If an account matches this email address, a verification code has been sent.'})
+        return jsonify({
+            'success': True,
+            'emailConfigured': bool(os.environ.get('SMTP_USER') and os.environ.get('SMTP_PASSWORD')),
+            'message': 'If an account matches this email address, a verification code has been sent.'
+        })
     finally:
         conn.close()
 
@@ -1876,8 +1934,18 @@ def flask_vehicles():
                     tp = cursor.fetchone()
                     tprovider_id = tp['tprovider_id'] if tp else None
                 cursor.execute(
-                    "INSERT INTO vehicles (tprovider_id, type, model, capacity, price_per_day, image_url, is_active) VALUES (%s, %s, %s, %s, %s, %s, 1)",
-                    (tprovider_id, vtype, model, capacity, price, str(data.get('imageUrl') or data.get('image_url') or '/vehicle-images/mercedes-e-class.webp').strip()[:500])
+                    """INSERT INTO vehicles
+                       (tprovider_id, type, model, capacity, price_per_day, origin, destination, departure_time, arrival_time, duration, image_url, is_active)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 1)""",
+                    (
+                        tprovider_id, vtype, model, capacity, price,
+                        str(data.get('origin') or '').strip()[:150] or None,
+                        str(data.get('destination') or '').strip()[:150] or None,
+                        str(data.get('departureTime') or data.get('departure_time') or '').strip()[:40] or None,
+                        str(data.get('arrivalTime') or data.get('arrival_time') or '').strip()[:40] or None,
+                        str(data.get('duration') or '').strip()[:40] or None,
+                        str(data.get('imageUrl') or data.get('image_url') or '/vehicle-images/mercedes-e-class.webp').strip()[:500]
+                    )
                 )
                 vid = cursor.lastrowid
                 cursor.execute("SELECT * FROM vehicles WHERE vehicle_id = %s", (vid,))
@@ -1895,6 +1963,66 @@ def flask_vehicles():
             return jsonify({'success': True, 'vehicles': cursor.fetchall()})
     except Exception:
         return jsonify({'success': True, 'vehicles': [], 'offline': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/vehicles/<int:vehicle_id>', methods=['PUT', 'DELETE'])
+@role_or_admin('TRANSPORT_PROVIDER')
+def flask_vehicle_item(vehicle_id):
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            if request.method == 'DELETE':
+                cursor.execute("UPDATE vehicles SET is_active = 0 WHERE vehicle_id = %s", (vehicle_id,))
+                if cursor.rowcount == 0:
+                    return jsonify({'success': False, 'message': 'Vehicle not found.'}), 404
+                return jsonify({'success': True, 'message': f'Vehicle #{vehicle_id} removed.'})
+            data = request.get_json(silent=True) or {}
+            price_val = None
+            if data.get('pricePerDay') is not None or data.get('price_per_day') is not None or data.get('price') is not None:
+                try:
+                    price_val = max(1.0, min(100000.0, float(data.get('pricePerDay') or data.get('price_per_day') or data.get('price'))))
+                except (TypeError, ValueError):
+                    return jsonify({'success': False, 'message': 'Price must be a valid number.'}), 400
+            cap_val = None
+            if data.get('capacity') is not None and str(data.get('capacity')) != '':
+                try:
+                    cap_val = max(1, min(1000, int(data.get('capacity'))))
+                except (TypeError, ValueError):
+                    return jsonify({'success': False, 'message': 'Capacity must be a valid integer.'}), 400
+            cursor.execute(
+                """UPDATE vehicles
+                   SET type = COALESCE(%s, type),
+                       model = COALESCE(%s, model),
+                       capacity = COALESCE(%s, capacity),
+                       price_per_day = COALESCE(%s, price_per_day),
+                       origin = COALESCE(%s, origin),
+                       destination = COALESCE(%s, destination),
+                       departure_time = COALESCE(%s, departure_time),
+                       arrival_time = COALESCE(%s, arrival_time),
+                       duration = COALESCE(%s, duration),
+                       image_url = COALESCE(%s, image_url)
+                   WHERE vehicle_id = %s""",
+                (
+                    str(data.get('type') or data.get('serviceType')).strip().lower()[:100] if (data.get('type') or data.get('serviceType')) else None,
+                    str(data.get('model') or data.get('title')).strip()[:150] if (data.get('model') or data.get('title')) else None,
+                    cap_val,
+                    price_val,
+                    str(data['origin']).strip()[:150] if 'origin' in data else None,
+                    str(data['destination']).strip()[:150] if 'destination' in data else None,
+                    str(data.get('departureTime') or data.get('departure_time')).strip()[:40] if ('departureTime' in data or 'departure_time' in data) else None,
+                    str(data.get('arrivalTime') or data.get('arrival_time')).strip()[:40] if ('arrivalTime' in data or 'arrival_time' in data) else None,
+                    str(data['duration']).strip()[:40] if 'duration' in data else None,
+                    str(data.get('imageUrl') or data.get('image_url')).strip()[:500] if (data.get('imageUrl') or data.get('image_url')) else None,
+                    vehicle_id,
+                )
+            )
+            cursor.execute("SELECT * FROM vehicles WHERE vehicle_id = %s", (vehicle_id,))
+            row = cursor.fetchone()
+            if not row:
+                return jsonify({'success': False, 'message': 'Vehicle not found.'}), 404
+            return jsonify({'success': True, 'vehicle': row})
     finally:
         conn.close()
 

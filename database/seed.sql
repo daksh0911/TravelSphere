@@ -160,12 +160,12 @@ INSERT INTO trip_plans (tplan_id, user_id, destination_id, title, start_date, en
 (3, 2, 4, 'Swiss Alps Winter Ski & Rail Expedition', '2027-02-05', '2027-02-12', 3100.00, '{"destinationName": "Interlaken, Switzerland", "days": [{"day": 1, "title": "Zurich arrival and scenic transfer to Interlaken"}]}', 'Planning');
 
 -- 11. Table: Vehicles
-INSERT INTO vehicles (vehicle_id, tprovider_id, type, model, capacity, price_per_day, image_url, is_active) VALUES
-(1, 1, 'flight', 'Air France AF-104 Transatlantic Jet', 280, 420.00, '/destination-images/paris.webp', 1),
-(2, 1, 'train', 'JR Central Nozomi Shinkansen', 350, 148.00, '/destination-images/kyoto.webp', 1),
-(3, 1, 'bus', 'Alpine Panorama Luxury Coach', 45, 68.00, '/destination-images/swiss-alps.webp', 1),
-(4, 1, 'car', 'Mercedes-Benz E-Class Executive Sedan', 4, 120.00, '/vehicle-images/mercedes-e-class.webp', 1),
-(5, 1, 'car', 'Range Rover Sport Luxury SUV', 7, 185.00, '/vehicle-images/bmw-5-series.webp', 1);
+INSERT INTO vehicles (vehicle_id, tprovider_id, type, model, capacity, price_per_day, origin, destination, departure_time, arrival_time, duration, image_url, is_active) VALUES
+(1, 1, 'flight', 'Air France AF-104 Transatlantic Jet', 280, 420.00, 'New York (JFK)', 'Paris (CDG)', '09:30 PM', '10:45 AM (+1)', '7h 15m', '/destination-images/paris.webp', 1),
+(2, 1, 'train', 'JR Central Nozomi Shinkansen', 350, 148.00, 'Tokyo Central', 'Kyoto Station', '08:00 AM', '10:15 AM', '2h 15m', '/destination-images/kyoto.webp', 1),
+(3, 1, 'bus', 'Alpine Panorama Luxury Coach', 45, 68.00, 'Geneva Airport', 'Interlaken Chalets', '09:30 AM', '12:30 PM', '3h 00m', '/destination-images/swiss-alps.webp', 1),
+(4, 1, 'car', 'Mercedes-Benz E-Class Executive Sedan', 4, 120.00, 'Zurich Airport Hub', 'Interlaken Central', 'Flexible Pickup', 'On-Demand Drop', '2h 00m', '/vehicle-images/mercedes-e-class.webp', 1),
+(5, 1, 'car', 'Range Rover Sport Luxury SUV', 7, 185.00, 'Geneva City Hub', 'Zermatt Alpine Base', 'Flexible Pickup', 'On-Demand Drop', '3h 15m', '/vehicle-images/bmw-5-series.webp', 1);
 
 -- 12. Table: Coupons
 INSERT INTO coupons (coupon_id, code, discount_type, discount_value, min_amount, max_uses, used_count, expires_at, is_active) VALUES

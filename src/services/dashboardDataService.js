@@ -1345,11 +1345,11 @@ export const dashboardService = {
               id: v.vehicle_id || v.id,
               serviceType: kind.charAt(0).toUpperCase() + kind.slice(1),
               title: v.model || 'Transport Service',
-              origin: 'Primary Hub',
-              destination: 'Assigned Route',
-              departureTime: '09:00 AM',
-              arrivalTime: '12:00 PM',
-              duration: '3h 00m',
+              origin: v.origin || 'Main Hub',
+              destination: v.destination || 'City Center',
+              departureTime: v.departure_time || '09:00 AM',
+              arrivalTime: v.arrival_time || '12:00 PM',
+              duration: v.duration || '3h 00m',
               price: Number(v.price_per_day || 0),
               seatsTotal: Number(v.capacity || 4),
               seatsAvailable: Number(v.capacity || 4),
@@ -1382,13 +1382,28 @@ export const dashboardService = {
 
   saveTransportService: async (service) => {
     const services = getStored('ts_transport_services', SEED_TRANSPORT_SERVICES);
+    const payload = {
+      type: service.serviceType,
+      model: service.title,
+      capacity: service.seatsTotal || service.seatsAvailable || 4,
+      pricePerDay: service.price,
+      origin: service.origin,
+      destination: service.destination,
+      departureTime: service.departureTime,
+      arrivalTime: service.arrivalTime,
+      duration: service.duration,
+      imageUrl: service.imageUrl
+    };
     let updated;
     if (service.id) {
+      if (isServerAuthenticated()) {
+        await api.put(`/vehicles/${service.id}`, payload);
+      }
       updated = services.map(s => String(s.id) === String(service.id) ? { ...s, ...service } : s);
     } else {
       let savedId = Date.now();
       if (isServerAuthenticated()) {
-        const res = await api.post('/vehicles', { type: service.serviceType, model: service.title, pricePerDay: service.price, imageUrl: service.imageUrl });
+        const res = await api.post('/vehicles', payload);
         savedId = res.data?.vehicle?.vehicle_id || savedId;
       }
       updated = [...services, { ...service, id: savedId }];
@@ -1399,6 +1414,9 @@ export const dashboardService = {
   },
 
   deleteTransportService: async (serviceId) => {
+    if (isServerAuthenticated()) {
+      await api.delete(`/vehicles/${serviceId}`);
+    }
     const services = getStored('ts_transport_services', SEED_TRANSPORT_SERVICES);
     const updated = removeRecordById(services, serviceId);
     setStored('ts_transport_services', updated);
