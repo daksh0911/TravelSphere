@@ -73,11 +73,12 @@ class FakeCursor:
             self.lastrowid = nid
             self.rowcount = 1
             return
-        if upper.startswith("UPDATE `USERS` SET PASSWORD") or upper.startswith("UPDATE USERS SET PASSWORD"):
-            pw, uid = params[0], str(params[1])
-            for u in self.state["users"]:
-                if str(u["user_id"]) == uid:
-                    u["password"] = pw
+        if upper.replace("`", "").startswith(("UPDATE USERS SET PASSWORD", "UPDATE ADMIN SET PASSWORD")):
+            table = upper.split()[1].strip("`").lower()
+            key = "email" if "EMAIL" in where_part else flask_app.ACCOUNT_KEYS[table]
+            for u in self.state[table]:
+                if str(u[key]) == str(params[1]) and (len(params) == 2 or u["password"] == params[2]):
+                    u["password"] = params[0]
                     self.rowcount = 1
             return
         if upper.startswith("UPDATE USERS SET NAME"):
@@ -308,6 +309,71 @@ class FlaskRuntimeTestCase(unittest.TestCase):
                 self.assertEqual(r.status_code, 200, f"{endpoint} should gracefully fall back")
             self.assertEqual(self.client.get("/api/packages/999999").status_code, 404)
 
+    def test_password_changes_revoke_only_the_matching_accounts_sessions(self):
+        roles = ('ADMIN', 'CUSTOMER', 'TRAVEL_AGENT', 'HOTEL_MANAGER', 'TRANSPORT_PROVIDER', 'TOUR_GUIDE')
+        for role in roles:
+            with self.subTest(role=role), patch.object(flask_app, 'get_db_connection', side_effect=lambda: FakeConn(self.state)):
+                flask_app.RATE_BUCKETS.clear()
+                table = 'admin' if role == 'ADMIN' else 'users'
+                email = role.lower() + '@example.test'
+                uid = 10 if table == 'admin' else len(self.state['users']) + 20
+                self.state[table].append({
+                    'email': email, 'role': role, 'user_id': uid, 'admin_id': uid, 'is_active': 1,
+                    'password': flask_app.hash_password_bcrypt('Before-Test-1')
+                })
+
+                def login(address, password):
+                    return self.client.post('/api/auth/login', json={'email': address, 'password': password})
+
+                def headers(response):
+                    self.assertEqual(response.status_code, 200)
+                    return {'Authorization': 'Bearer ' + response.get_json()['token']}
+
+                def status(auth):
+                    return self.client.get('/api/session', headers=auth).status_code
+
+                other = headers(login('customer@travelsphere.org', 'SphereCustomer@2026'))
+                first = headers(login(email, 'Before-Test-1'))
+                second = headers(login(email, 'Before-Test-1'))
+                self.assertNotEqual(first, second)
+                self.assertEqual(status(first), 200)
+                self.assertEqual(status(second), 200)
+                change = '/api/auth/change-password'
+                invalid = self.client.post(change, headers=first, json={
+                    'currentPassword': 'wrong', 'newPassword': 'After-Test-2'})
+                self.assertEqual(invalid.status_code, 400)
+                self.assertEqual(status(second), 200)
+                changed = self.client.post(change, headers=first, json={
+                    'currentPassword': 'Before-Test-1', 'newPassword': 'After-Test-2'})
+                self.assertEqual(changed.status_code, 200)
+                for stale in (first, second):
+                    self.assertEqual(status(stale), 401)
+                    self.assertEqual(self.client.post(change, headers=stale, json={}).status_code, 401)
+                self.assertEqual(status(other), 200)
+                self.assertEqual(login(email, 'Before-Test-1').status_code, 401)
+                fresh = headers(login(email, 'After-Test-2'))
+                self.assertEqual(status(fresh), 200)
+                # Returning to a previous password must never revive an old token.
+                self.assertEqual(self.client.post(change, headers=fresh, json={
+                    'currentPassword': 'After-Test-2', 'newPassword': 'Before-Test-1'}).status_code, 200)
+                self.assertEqual(status(first), 401)
+                self.assertEqual(status(fresh), 401)
+
+    def test_reset_revokes_sessions_and_old_unversioned_tokens_fail_closed(self):
+        with patch.object(flask_app, 'get_db_connection', side_effect=lambda: FakeConn(self.state)):
+            email = self.state['users'][0]['email']
+            login = self.client.post('/api/auth/login', json={'email': email, 'password': 'SphereCustomer@2026'})
+            auth = {'Authorization': 'Bearer ' + login.get_json()['token']}
+            legacy = flask_app.signed_token({'sub': 10, 'role': 'CUSTOMER'})
+            self.assertEqual(self.client.get('/api/session', headers={'Authorization': 'Bearer ' + legacy}).status_code, 401)
+            with patch.object(flask_app.secrets, 'token_hex', return_value='abcdef'):
+                self.client.post('/api/auth/forgot-password', json={'email': email})
+            response = self.client.post('/api/auth/reset-password', json={
+                'email': email, 'resetCode': 'RST-ABCDEF', 'newPassword': 'Reset-Test-3'})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(self.client.get('/api/session', headers=auth).status_code, 401)
+            self.assertEqual(self.client.get('/api/wishlist', headers=auth).status_code, 401)
+
     def test_auth_security_and_customer_crud(self):
         with patch.object(flask_app, "get_db_connection", side_effect=lambda: FakeConn(self.state)):
             # Reject admin elevation on public signup
@@ -334,6 +400,11 @@ class FlaskRuntimeTestCase(unittest.TestCase):
                 "currentPassword": "SphereCustomer@2026", "newPassword": "UpdatedFlask@2026",
             })
             self.assertEqual(r_pw.status_code, 200)
+            self.assertEqual(self.client.get("/api/wishlist", headers=headers).status_code, 401)
+            login = self.client.post("/api/auth/login", json={
+                "email": "customer@travelsphere.org", "password": "UpdatedFlask@2026",
+            })
+            headers = {"Authorization": "Bearer " + login.get_json()["token"]}
 
             # Wishlist CRUD
             self.assertEqual(self.client.post("/api/wishlist", headers=headers, json={"userId": 10, "packageId": 1}).status_code, 200)
@@ -349,7 +420,11 @@ class FlaskRuntimeTestCase(unittest.TestCase):
             self.assertEqual(self.client.delete(f"/api/trip-plans/{pid}", headers=headers).status_code, 200)
 
             # Cancel own booking, block cross-user booking cancel
-            other_token = flask_app.signed_token({"sub": 20, "role": "CUSTOMER"})
+            other = {**self.state["users"][0], "user_id": 20, "email": "other@example.test"}
+            self.state["users"].append(other)
+            other_token = self.client.post("/api/auth/login", json={
+                "email": other["email"], "password": "UpdatedFlask@2026"
+            }).get_json()["token"]
             self.assertEqual(
                 self.client.put("/api/bookings/101/status", headers={"Authorization": f"Bearer {other_token}"}, json={"status": "cancelled"}).status_code,
                 403,

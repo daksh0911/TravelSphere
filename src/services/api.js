@@ -27,7 +27,7 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   const token = sessionStorage.getItem('travelsphere_session_token');
   // Only attach genuine server-issued tokens so offline demo/mock tokens do not trigger false 401 wipes
-  if (token && !token.startsWith('demo-token-') && !token.startsWith('mock-')) {
+  if (isServerAuthenticated() && config.url !== '/auth/login') {
     config.headers.Authorization = `Bearer ${token}`;
   }
 
@@ -40,12 +40,26 @@ api.interceptors.request.use((config) => {
 
 // Security Interceptor for Incoming Responses (Handling 401 unauthorized when server token expires)
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const { url, headers } = response.config;
+    if (response.data?.success && (url === '/auth/change-password' || url === '/auth/reset-password')) {
+      // Other tabs must check their own token. They may belong to another account.
+      try {
+        localStorage.setItem('travelsphere_session_changed', String(Date.now()));
+      } catch { /* Other tabs will recheck on focus or their next poll. */ }
+      if (url === '/auth/change-password' &&
+          headers.Authorization === 'Bearer ' + sessionStorage.getItem('travelsphere_session_token')) {
+        window.dispatchEvent(new Event('ts:session-ended'));
+      } else {
+        window.dispatchEvent(new Event('ts:check-session'));
+      }
+    }
+    return response;
+  },
   (error) => {
-    const hadAuthHeader = Boolean(error.config?.headers?.Authorization);
-    if (error.response?.status === 401 && hadAuthHeader) {
-      sessionStorage.removeItem('travelsphere_session_token');
-      sessionStorage.removeItem('travelsphere_user');
+    const token = sessionStorage.getItem('travelsphere_session_token');
+    if (error.response?.status === 401 && token && error.config?.headers?.Authorization === 'Bearer ' + token) {
+      window.dispatchEvent(new Event('ts:session-ended'));
     }
     return Promise.reject(error);
   }

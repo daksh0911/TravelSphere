@@ -1,3 +1,4 @@
+import { changePassword } from '../../services/authService';
 import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -94,7 +95,7 @@ const HotelDashboard = () => {
       lastLogin: user?.last_login || ''
     };
   });
-  const [passwordData, setPasswordData] = useState({ newPassword: '', confirmPassword: '' });
+  const [passwordData, setPasswordData] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
 
   // Payout request state
   const [payoutRequested, setPayoutRequested] = useState(false);
@@ -333,17 +334,26 @@ const HotelDashboard = () => {
     });
   };
 
-  const handleSaveManagerProfile = (e) => {
+  const handleSaveManagerProfile = async (e) => {
     e.preventDefault();
-    if (passwordData.newPassword && passwordData.newPassword !== passwordData.confirmPassword) {
-      alert('Passwords do not match. Please verify.');
-      return;
+    const { currentPassword, newPassword, confirmPassword } = passwordData;
+    if (currentPassword || newPassword || confirmPassword) {
+      if (!currentPassword || !newPassword || newPassword !== confirmPassword) {
+        alert('Enter your current password and confirm the new password.');
+        return;
+      }
+      try {
+        await changePassword({ email: user.email, currentPassword, newPassword });
+      } catch (error) {
+        alert(error.message);
+        return;
+      }
     }
     try {
       localStorage.setItem('ts_hotel_manager_profile', JSON.stringify(managerProfile));
     } catch { /* ignore */ }
     setActionMsg('Manager profile, credentials, and staff records updated successfully!');
-    setPasswordData({ newPassword: '', confirmPassword: '' });
+    setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
     setTimeout(() => setActionMsg(''), 4000);
   };
 
@@ -1002,9 +1012,20 @@ const HotelDashboard = () => {
                       <h4><Lock size={16} /> Security & Change Password</h4>
                       <div className="form-row-2">
                         <div className="form-group">
+                          <label htmlFor="current-password">Current Password</label>
+                          <input
+                            id="current-password"
+                            type="password"
+                            autoComplete="current-password"
+                            value={passwordData.currentPassword}
+                            onChange={e => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
+                            placeholder="Required to change password"
+                          />
+                        </div>
+                        <div className="form-group">
                           <label>New Password</label>
                           <input 
-                            type="password" 
+                            type="password" autoComplete="new-password"
                             placeholder="Optional"
                             value={passwordData.newPassword}
                             onChange={e => setPasswordData({ ...passwordData, newPassword: e.target.value })}
@@ -1013,7 +1034,7 @@ const HotelDashboard = () => {
                         <div className="form-group">
                           <label>Confirm New Password</label>
                           <input 
-                            type="password" 
+                            type="password" autoComplete="new-password"
                             placeholder="Re-type new password"
                             value={passwordData.confirmPassword}
                             onChange={e => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}

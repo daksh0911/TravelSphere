@@ -1,26 +1,84 @@
 import { useState, useEffect } from 'react';
 import AuthContext from './authContextObject';
 import { loginUser, registerUser, loginSocialUser } from '../services/authService';
+import api, { isServerAuthenticated } from '../services/api';
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
     try {
-      const savedUser = localStorage.getItem('travelsphere_active_user');
+      if (!sessionStorage.getItem('travelsphere_session_token')) return null;
+      if (import.meta.env.PROD && !isServerAuthenticated()) return null;
+      const savedUser = sessionStorage.getItem('travelsphere_active_user');
       return savedUser ? JSON.parse(savedUser) : null;
     } catch {
       return null;
     }
   });
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => Boolean(user && isServerAuthenticated()));
   const [error, setError] = useState(null);
 
+  const logout = () => {
+    sessionStorage.removeItem('travelsphere_session_token');
+    sessionStorage.removeItem('travelsphere_active_user');
+    setUser(null);
+    setLoading(false);
+  };
+
   useEffect(() => {
-    if (user) {
-      localStorage.setItem('travelsphere_active_user', JSON.stringify(user));
-    } else {
-      localStorage.removeItem('travelsphere_active_user');
+    // Discard the old shared profile and any unpaired pre-upgrade token.
+    try { localStorage.removeItem('travelsphere_active_user'); } catch { /* storage disabled */ }
+    if (!sessionStorage.getItem('travelsphere_active_user')) {
+      sessionStorage.removeItem('travelsphere_session_token');
     }
+    window.addEventListener('ts:session-ended', logout);
+    return () => window.removeEventListener('ts:session-ended', logout);
+  }, []);
+
+  useEffect(() => {
+    if (!user || !isServerAuthenticated()) return;
+    let disposed = false;
+    let checking = false;
+    const check = async () => {
+      if (checking || !isServerAuthenticated()) return;
+      checking = true;
+      try {
+        const { data } = await api.get('/session');
+        if (disposed) return;
+        if (String(data.id) !== String(user.id ?? user.user_id) || data.role !== user.role) {
+          logout();
+          return;
+        }
+        setLoading(false);
+      } catch {
+        // The interceptor handles 401. Retry transient failures without
+        // granting access to an unverified session restored from storage.
+      } finally {
+        checking = false;
+      }
+    };
+    const onStorage = event => {
+      if (event.key === 'travelsphere_session_changed') check();
+    };
+    const onVisible = () => {
+      if (!document.hidden) check();
+    };
+    check();
+    const timer = window.setInterval(onVisible, 30000);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', check);
+    window.addEventListener('online', check);
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('ts:check-session', check);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', check);
+      window.removeEventListener('online', check);
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('ts:check-session', check);
+    };
   }, [user]);
 
   const login = async (credentials) => {
@@ -30,6 +88,7 @@ export const AuthProvider = ({ children }) => {
       const res = await loginUser(credentials);
       if (res.success && res.user) {
         if (res.token) sessionStorage.setItem('travelsphere_session_token', res.token);
+        sessionStorage.setItem('travelsphere_active_user', JSON.stringify(res.user));
         setUser(res.user);
         return { success: true, message: res.message, user: res.user };
       } else {
@@ -51,6 +110,7 @@ export const AuthProvider = ({ children }) => {
       const res = await loginSocialUser(provider);
       if (res.success && res.user) {
         if (res.token) sessionStorage.setItem('travelsphere_session_token', res.token);
+        sessionStorage.setItem('travelsphere_active_user', JSON.stringify(res.user));
         setUser(res.user);
         return { success: true, message: res.message, user: res.user };
       } else {
@@ -82,12 +142,6 @@ export const AuthProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  };
-
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem('travelsphere_active_user');
-    sessionStorage.removeItem('travelsphere_session_token');
   };
 
   return (

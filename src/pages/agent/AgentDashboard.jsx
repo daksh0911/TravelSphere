@@ -1,3 +1,4 @@
+import { changePassword } from '../../services/authService';
 import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -163,16 +164,22 @@ const AgentDashboard = () => {
       lastLogin: user?.last_login || ''
     };
   });
-  const [passwordData, setPasswordData] = useState({ newPassword: '', confirmPassword: '' });
+  const [passwordData, setPasswordData] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
 
   // Held payments and commission payout tracking
   const [payoutRequested, setPayoutRequested] = useState(false);
-  const handleSaveAgencyProfile = (e) => {
+  const handleSaveAgencyProfile = async (e) => {
     e.preventDefault();
-    if (passwordData.newPassword) {
-      if (passwordData.newPassword !== passwordData.confirmPassword) {
-        setActionMsg('New passwords do not match. Please verify.');
-        setTimeout(() => setActionMsg(''), 4000);
+    const { currentPassword, newPassword, confirmPassword } = passwordData;
+    if (currentPassword || newPassword || confirmPassword) {
+      if (!currentPassword || !newPassword || newPassword !== confirmPassword) {
+        alert('Enter your current password and confirm the new password.');
+        return;
+      }
+      try {
+        await changePassword({ email: user.email, currentPassword, newPassword });
+      } catch (error) {
+        alert(error.message);
         return;
       }
     }
@@ -180,7 +187,7 @@ const AgentDashboard = () => {
       localStorage.setItem('ts_agency_profile', JSON.stringify(agencyProfile));
       localStorage.setItem('ts_agent_personal_profile', JSON.stringify(agentProfile));
     } catch { /* ignore */ }
-    setPasswordData({ newPassword: '', confirmPassword: '' });
+    setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
     setActionMsg('Agency and personal profile details updated successfully!');
     setTimeout(() => setActionMsg(''), 4000);
   };
@@ -1542,7 +1549,7 @@ const AgentDashboard = () => {
                         <div className="profile-avatar-inputs">
                           <label>Profile Avatar URL (High Res Photo)</label>
                           <input 
-                            type="url" 
+                            type={agentProfile.avatarUrl?.startsWith('/') ? 'text' : 'url'}
                             value={agentProfile.avatarUrl || ''} 
                             onChange={e => setAgentProfile({ ...agentProfile, avatarUrl: e.target.value })}
                             placeholder="https://images.unsplash.com/photo-..." 
@@ -1736,9 +1743,20 @@ const AgentDashboard = () => {
 
                       <div className="form-grid-2">
                         <div className="form-group">
+                          <label htmlFor="current-password">Current Password</label>
+                          <input
+                            id="current-password"
+                            type="password"
+                            autoComplete="current-password"
+                            value={passwordData.currentPassword}
+                            onChange={e => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
+                            placeholder="Required to change password"
+                          />
+                        </div>
+                        <div className="form-group">
                           <label>New Password</label>
                           <input 
-                            type="password" 
+                            type="password" autoComplete="new-password"
                             value={passwordData.newPassword} 
                             onChange={e => setPasswordData({ ...passwordData, newPassword: e.target.value })} 
                             placeholder="••••••••••••" 
@@ -1747,7 +1765,7 @@ const AgentDashboard = () => {
                         <div className="form-group">
                           <label>Confirm New Password</label>
                           <input 
-                            type="password" 
+                            type="password" autoComplete="new-password"
                             value={passwordData.confirmPassword} 
                             onChange={e => setPasswordData({ ...passwordData, confirmPassword: e.target.value })} 
                             placeholder="••••••••••••" 

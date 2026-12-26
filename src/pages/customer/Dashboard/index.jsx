@@ -138,7 +138,7 @@ const getUserStorageKey = (email, baseKey) => {
 // that run before the React context is available)
 const getActiveEmail = () => {
   try {
-    const raw = localStorage.getItem('travelsphere_active_user');
+    const raw = sessionStorage.getItem('travelsphere_active_user');
     if (raw) {
       const parsed = JSON.parse(raw);
       return parsed?.email || '';

@@ -1,5 +1,6 @@
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -9,9 +10,12 @@ import app as backend
 class PartnerWorkflowAuthorizationTests(unittest.TestCase):
     def setUp(self):
         self.client = backend.app.test_client()
+        self.enterContext(patch.object(backend, 'session_account', return_value={'password': 'fixture', 'is_active': 1}))
 
     def authorization(self, user_id, role):
-        return {'Authorization': f"Bearer {backend.signed_token({'sub': user_id, 'role': role})}"}
+        token = backend.signed_token({'sub': user_id, 'role': role, 'account': 'users',
+                                      'version': backend.session_version('users', user_id, 'fixture')})
+        return {'Authorization': f"Bearer {token}"}
 
     def test_public_registration_rejects_partner_roles(self):
         response = self.client.post('/api/auth/register', json={

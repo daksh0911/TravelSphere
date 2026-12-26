@@ -8,7 +8,7 @@ import time
 import re
 import json
 from functools import wraps
-from flask import Flask, request, jsonify, g
+from flask import Flask, request, jsonify, g, abort
 from flask_cors import CORS
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -89,11 +89,41 @@ def admin_key_matches() -> bool:
     return bool(configured) and hmac.compare_digest(given, configured)
 
 
+ACCOUNT_KEYS = {'users': 'user_id', 'admin': 'admin_id'}
+
+
+def session_version(table, uid, password_hash):
+    # The salted hash changes on every password write, even on another server.
+    # Only a keyed, account-specific version is included in the signed token.
+    data = f'session-v1:{table}:{uid}:{password_hash}'.encode()
+    return hmac.digest(AUTH_SECRET.encode(), data, 'sha256').hex()
+
+
+def session_account(table, uid):
+    pk = ACCOUNT_KEYS[table]
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(f"SELECT password, is_active FROM {table} WHERE {pk} = %s", (uid,))
+            return cursor.fetchone()
+    finally:
+        conn.close()
+
+
 def current_auth():
     header = request.headers.get('Authorization', '')
-    if header.startswith('Bearer '):
-        return verify_token(header[7:].strip())
-    return None
+    payload = verify_token(header[7:].strip()) if header.startswith('Bearer ') else None
+    if not payload or payload.get('account') not in ACCOUNT_KEYS or not payload.get('version'):
+        return None
+    table, uid = payload['account'], payload['sub']
+    try:
+        account = session_account(table, uid)
+    except Exception:
+        abort(503)
+    if not account or not account['is_active']:
+        return None
+    expected = session_version(table, uid, account['password'])
+    return payload if hmac.compare_digest(payload['version'], expected) else None
 
 
 def require_auth(fn):
@@ -209,6 +239,22 @@ def hash_password_bcrypt(password: str) -> str:
     if BCRYPT_AVAILABLE:
         return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt(10)).decode('utf-8')
     return generate_password_hash(password)
+
+
+DEMO_ALT_PASSWORDS = {
+    'admin@mail.com': ['admin@2026', 'SphereAdmin@2026', 'admin@1234', 'admin123'],
+    'customer@mail.com': ['customer@2026', 'SphereCustomer@2026', 'customer@1234', 'customer123'],
+    'agent@mail.com': ['agent@2026', 'SphereAgent@2026', 'agent@1234', 'agent123'],
+    'hotel@mail.com': ['hotel@2026', 'SphereHotel@2026', 'hotel@1234', 'hotel123'],
+    'transport@mail.com': ['transport@2026', 'SphereTransport@2026', 'transport@1234', 'transport123'],
+    'guide@mail.com': ['guide@2026', 'SphereGuide@2026', 'guide@1234', 'guide123'],
+    'admin@travelsphere.org': ['admin@2026', 'SphereAdmin@2026', 'admin@1234', 'admin123'],
+    'customer@travelsphere.org': ['customer@2026', 'SphereCustomer@2026', 'customer@1234', 'customer123'],
+    'agent@travelsphere.org': ['agent@2026', 'SphereAgent@2026', 'agent@1234', 'agent123'],
+    'hotel@travelsphere.org': ['hotel@2026', 'SphereHotel@2026', 'hotel@1234', 'hotel123'],
+    'transport@travelsphere.org': ['transport@2026', 'SphereTransport@2026', 'transport@1234', 'transport123'],
+    'guide@travelsphere.org': ['guide@2026', 'SphereGuide@2026', 'guide@1234', 'guide123']
+}
 
 
 def verify_password_hash(password: str, stored_pw: str, email: str = '', demo_alts: dict = None) -> bool:
@@ -424,28 +470,16 @@ def login():
         'transport@travelsphere.org': 'transport@mail.com',
         'guide@travelsphere.org': 'guide@mail.com'
     }
-    DEMO_ALT_PASSWORDS = {
-        'admin@mail.com': ['admin@2026', 'SphereAdmin@2026', 'admin@1234', 'admin123'],
-        'customer@mail.com': ['customer@2026', 'SphereCustomer@2026', 'customer@1234', 'customer123'],
-        'agent@mail.com': ['agent@2026', 'SphereAgent@2026', 'agent@1234', 'agent123'],
-        'hotel@mail.com': ['hotel@2026', 'SphereHotel@2026', 'hotel@1234', 'hotel123'],
-        'transport@mail.com': ['transport@2026', 'SphereTransport@2026', 'transport@1234', 'transport123'],
-        'guide@mail.com': ['guide@2026', 'SphereGuide@2026', 'guide@1234', 'guide123'],
-        'admin@travelsphere.org': ['admin@2026', 'SphereAdmin@2026', 'admin@1234', 'admin123'],
-        'customer@travelsphere.org': ['customer@2026', 'SphereCustomer@2026', 'customer@1234', 'customer123'],
-        'agent@travelsphere.org': ['agent@2026', 'SphereAgent@2026', 'agent@1234', 'agent123'],
-        'hotel@travelsphere.org': ['hotel@2026', 'SphereHotel@2026', 'hotel@1234', 'hotel123'],
-        'transport@travelsphere.org': ['transport@2026', 'SphereTransport@2026', 'transport@1234', 'transport123'],
-        'guide@travelsphere.org': ['guide@2026', 'SphereGuide@2026', 'guide@1234', 'guide123']
-    }
     target_email = EMAIL_ALIASES.get(email, email)
 
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
+            table = 'users'
             cursor.execute("SELECT * FROM users WHERE LOWER(TRIM(email)) = %s OR LOWER(TRIM(email)) = %s", (email, target_email))
             user = cursor.fetchone()
             if not user:
+                table = 'admin'
                 cursor.execute(
                     "SELECT admin_id AS user_id, admin_id AS id, name, email, password, phone, avatar_url, 'ADMIN' AS role, is_active, created_at FROM admin WHERE LOWER(TRIM(email)) = %s OR LOWER(TRIM(email)) = %s",
                     (email, target_email)
@@ -457,7 +491,7 @@ def login():
         if user.get('is_active') in (0, False):
             return jsonify({'success': False, 'message': 'This account has been deactivated. Please contact support.'}), 403
 
-        user.pop('password', None)
+        password_hash = user.pop('password')
         uid = user.get('user_id') or user.get('id')
         user['id'] = uid
         role = user.get('role') or 'CUSTOMER'
@@ -466,12 +500,21 @@ def login():
             'success': True,
             'message': 'Login successful!',
             'user': user,
-            'token': signed_token({'sub': uid, 'role': role})
+            'token': signed_token({
+                'sub': uid, 'role': role, 'account': table, 'jti': secrets.token_urlsafe(16),
+                'version': session_version(table, uid, password_hash)
+            })
         })
     except Exception:
         return jsonify({'success': False, 'message': 'Request could not be processed.'}), 500
     finally:
         conn.close()
+
+
+@app.get('/api/session')
+@require_auth
+def session_status():
+    return jsonify({'success': True, 'id': g.auth['sub'], 'role': g.auth['role']}), 200, {'Cache-Control': 'no-store'}
 
 
 @app.route('/api/auth/change-password', methods=['POST'])
@@ -486,28 +529,22 @@ def flask_change_password():
         return jsonify({'success': False, 'message': 'New password must be different from your current password.'}), 400
 
     uid = g.auth.get('sub')
-    role = str(g.auth.get('role', '')).upper()
+    table = g.auth['account']
+    pk = ACCOUNT_KEYS[table]
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            if role == 'ADMIN':
-                cursor.execute("SELECT admin_id AS id, email, password FROM admin WHERE admin_id = %s", (uid,))
-                acc = cursor.fetchone()
-                table, pk = ('admin', 'admin_id') if acc else ('users', 'user_id')
-                if not acc:
-                    cursor.execute("SELECT user_id AS id, email, password FROM users WHERE user_id = %s", (uid,))
-                    acc = cursor.fetchone()
-            else:
-                table, pk = 'users', 'user_id'
-                cursor.execute("SELECT user_id AS id, email, password FROM users WHERE user_id = %s", (uid,))
-                acc = cursor.fetchone()
-
-            if not acc:
-                return jsonify({'success': False, 'message': 'Account record not found.'}), 404
-            if not verify_password_hash(current_password, acc.get('password', ''), acc.get('email', '')):
-                return jsonify({'success': False, 'message': 'Current password is incorrect.'}), 401
+            cursor.execute(f"SELECT email, password FROM {table} WHERE {pk} = %s", (uid,))
+            acc = cursor.fetchone()
+            if not acc or not hmac.compare_digest(g.auth['version'], session_version(table, uid, acc['password'])):
+                return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+            if not verify_password_hash(current_password, acc.get('password', ''), acc.get('email', ''), DEMO_ALT_PASSWORDS):
+                return jsonify({'success': False, 'message': 'Current password is incorrect.'}), 400
             pw_hash = hash_password_bcrypt(new_password)
-            cursor.execute(f"UPDATE `{table}` SET password = %s WHERE `{pk}` = %s", (pw_hash, uid))
+            cursor.execute(f"UPDATE `{table}` SET password = %s WHERE `{pk}` = %s AND password = %s",
+                           (pw_hash, uid, acc['password']))
+            if cursor.rowcount != 1:
+                return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
         return jsonify({'success': True, 'message': 'Password updated successfully!'})
     finally:
         conn.close()

@@ -136,7 +136,7 @@ export const loginUser = async (credentials) => {
 
   // 1. Authenticate with the live backend API to obtain verified HMAC session token
   try {
-    const response = await api.post('/auth/login', credentials, { timeout: 2500 });
+    const response = await api.post('/auth/login', credentials);
     if (response.data && response.data.token) {
       sessionStorage.setItem('travelsphere_session_token', response.data.token);
       return response.data;
@@ -148,9 +148,8 @@ export const loginUser = async (credentials) => {
     // If backend is unreachable (offline/network timeout), proceed to offline fallback
   }
 
-  // Offline fallback remains active unless explicitly disabled via VITE_ENABLE_DEMO_AUTH=false
-  // (e.g. once live MySQL env vars are configured on Vercel). Real 401/403 API errors always fail above.
-  const DEMO_AUTH_ENABLED = import.meta.env?.VITE_ENABLE_DEMO_AUTH !== 'false';
+  // Local demo credentials cannot reflect a server-side password change.
+  const DEMO_AUTH_ENABLED = !import.meta.env?.PROD && import.meta.env?.VITE_ENABLE_DEMO_AUTH !== 'false';
 
   // 2. Offline Fallback for Demo Accounts (All 6 Roles)
   if (!DEMO_AUTH_ENABLED) {
@@ -242,6 +241,7 @@ export const resetPassword = async ({ email, resetCode, newPassword }) => {
     if (err.response?.data?.message) {
       throw new Error(err.response.data.message, { cause: err });
     }
+    if (import.meta.env?.PROD) throw new Error('Could not verify the password reset. Please try again.', { cause: err });
     // Update local database if offline
     const localUsers = getLocalUsers();
     const userIndex = localUsers.findIndex(u => (u.email || '').trim().toLowerCase() === email.trim().toLowerCase());
@@ -317,12 +317,13 @@ export const changePassword = async ({ email, currentPassword, newPassword }) =>
   } catch (err) {
     const status = err.response?.status;
     // Propagate genuine backend rejections whenever authenticated against the server
-    if (hasLiveSession || (status && status < 500)) {
+    if (import.meta.env?.PROD || hasLiveSession || (status && status < 500)) {
       throw new Error(err.response?.data?.message || 'Unable to update password.', { cause: err });
     }
     // Only fall back to offline storage when running strictly in offline/demo mode
   }
 
+  if (import.meta.env?.PROD || hasLiveSession) throw new Error('Unable to confirm the password change.');
   const currentHash = await hashSecret(currentPassword || '');
   const newHash = await hashSecret(newPassword);
 
