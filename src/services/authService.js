@@ -29,19 +29,28 @@ const saveLocalUsers = (users) => {
   }
 };
 
+// Metadata only — NEVER embed plaintext passwords in exported module objects (prevents leaking credentials in production bundles).
 export const BUILT_IN_DEMO_ACCOUNTS = {
-  'admin@mail.com': { id: 'admin-1', name: 'Global Administrator', role: 'ADMIN', phone: '+1 555-0100', validPasswords: ['admin@2026', 'SphereAdmin@2026', 'admin@1234'] },
-  'agent@mail.com': { id: 'agent-1', name: 'Sarah Jenkins', role: 'TRAVEL_AGENT', phone: '+1 555-0101', validPasswords: ['agent@2026', 'SphereAgent@2026', 'agent@1234'] },
-  'hotel@mail.com': { id: 'hotel-1', name: 'Kenji Sato', role: 'HOTEL_MANAGER', phone: '+81 75-498-5000', validPasswords: ['hotel@2026', 'SphereHotel@2026', 'hotel@1234'] },
-  'transport@mail.com': { id: 'transport-1', name: 'Michael Chang', role: 'TRANSPORT_PROVIDER', phone: '+1 555-0102', validPasswords: ['transport@2026', 'SphereTransport@2026', 'transport@1234'] },
-  'guide@mail.com': { id: 'guide-1', name: 'Marco Rossi', role: 'TOUR_GUIDE', phone: '+1 555-0199', validPasswords: ['guide@2026', 'SphereGuide@2026', 'guide@1234'] },
-  'customer@mail.com': { id: 'customer-1', name: 'Alice Walker', role: 'CUSTOMER', phone: '+91 9876543210', validPasswords: ['customer@2026', 'SphereCustomer@2026', 'customer@1234'] },
-  'admin@travelsphere.org': { id: 'admin-1', name: 'Global Administrator', role: 'ADMIN', phone: '+1 555-0100', validPasswords: ['admin@2026', 'SphereAdmin@2026', 'admin@1234'] },
-  'agent@travelsphere.org': { id: 'agent-1', name: 'Sarah Jenkins', role: 'TRAVEL_AGENT', phone: '+1 555-0101', validPasswords: ['agent@2026', 'SphereAgent@2026', 'agent@1234'] },
-  'hotel@travelsphere.org': { id: 'hotel-1', name: 'Kenji Sato', role: 'HOTEL_MANAGER', phone: '+81 75-498-5000', validPasswords: ['hotel@2026', 'SphereHotel@2026', 'hotel@1234'] },
-  'transport@travelsphere.org': { id: 'transport-1', name: 'Michael Chang', role: 'TRANSPORT_PROVIDER', phone: '+1 555-0102', validPasswords: ['transport@2026', 'SphereTransport@2026', 'transport@1234'] },
-  'guide@travelsphere.org': { id: 'guide-1', name: 'Marco Rossi', role: 'TOUR_GUIDE', phone: '+1 555-0199', validPasswords: ['guide@2026', 'SphereGuide@2026', 'guide@1234'] },
-  'customer@travelsphere.org': { id: 'customer-1', name: 'Alice Walker', role: 'CUSTOMER', phone: '+91 9876543210', validPasswords: ['customer@2026', 'SphereCustomer@2026', 'customer@1234'] }
+  'admin@mail.com': { id: 'admin-1', name: 'Global Administrator', role: 'ADMIN', phone: '+1 555-0100' },
+  'agent@mail.com': { id: 'agent-1', name: 'Sarah Jenkins', role: 'TRAVEL_AGENT', phone: '+1 555-0101' },
+  'hotel@mail.com': { id: 'hotel-1', name: 'Kenji Sato', role: 'HOTEL_MANAGER', phone: '+81 75-498-5000' },
+  'transport@mail.com': { id: 'transport-1', name: 'Michael Chang', role: 'TRANSPORT_PROVIDER', phone: '+1 555-0102' },
+  'guide@mail.com': { id: 'guide-1', name: 'Marco Rossi', role: 'TOUR_GUIDE', phone: '+1 555-0199' },
+  'customer@mail.com': { id: 'customer-1', name: 'Alice Walker', role: 'CUSTOMER', phone: '+91 9876543210' },
+  'admin@travelsphere.org': { id: 'admin-1', name: 'Global Administrator', role: 'ADMIN', phone: '+1 555-0100' },
+  'agent@travelsphere.org': { id: 'agent-1', name: 'Sarah Jenkins', role: 'TRAVEL_AGENT', phone: '+1 555-0101' },
+  'hotel@travelsphere.org': { id: 'hotel-1', name: 'Kenji Sato', role: 'HOTEL_MANAGER', phone: '+81 75-498-5000' },
+  'transport@travelsphere.org': { id: 'transport-1', name: 'Michael Chang', role: 'TRANSPORT_PROVIDER', phone: '+1 555-0102' },
+  'guide@travelsphere.org': { id: 'guide-1', name: 'Marco Rossi', role: 'TOUR_GUIDE', phone: '+1 555-0199' },
+  'customer@travelsphere.org': { id: 'customer-1', name: 'Alice Walker', role: 'CUSTOMER', phone: '+91 9876543210' }
+};
+
+// Strictly eliminated by Vite dead-code elimination in production builds.
+const getDevDemoPasswords = (email) => {
+  if (!import.meta.env.DEV) return null;
+  const prefix = String(email || '').split('@')[0];
+  if (!['admin', 'agent', 'hotel', 'transport', 'guide', 'customer'].includes(prefix)) return null;
+  return [`${prefix}@2026`];
 };
 
 export const registerUser = async (userData) => {
@@ -95,6 +104,9 @@ export const registerUser = async (userData) => {
 
     if (apiMsg && !isServerOrDbFailure) {
       throw new Error(apiMsg, { cause: error });
+    }
+    if (import.meta.env?.PROD) {
+      throw new Error(apiMsg || 'Registration service is temporarily unavailable. Please try again shortly.', { cause: error });
     }
 
     // Re-verify local duplication before creating fallback account
@@ -165,7 +177,7 @@ export const loginUser = async (credentials) => {
   const isDemoPasswordValid = demoProfile && (
     overriddenHash
       ? overriddenHash === providedDemoHash
-      : demoProfile.validPasswords?.includes(credentials.password)
+      : getDevDemoPasswords(cleanEmail)?.includes(credentials.password)
   );
 
   if (isDemoPasswordValid) {
@@ -223,7 +235,10 @@ export const forgotPassword = async (email) => {
     if (err.response?.data?.message) {
       throw new Error(err.response.data.message, { cause: err });
     }
-    // Offline simulated verification code
+    if (import.meta.env?.PROD) {
+      throw new Error('Password reset service is temporarily unavailable. Please try again later.', { cause: err });
+    }
+    // Offline simulated verification code (dev only)
     const resetCode = `RST-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
     return {
       success: true,
@@ -270,6 +285,9 @@ export const loginSocialUser = async (provider) => {
     const response = await api.post('/auth/social-login', { provider, email: mockEmail, name: mockName });
     return response.data;
   } catch (error) {
+    if (import.meta.env?.PROD || error.response?.status === 501) {
+      throw new Error(error.response?.data?.message || `${providerName} sign-in is not yet enabled.`, { cause: error });
+    }
     console.warn(`Social login API fallback for ${providerName}:`, error);
 
     const localUsers = getLocalUsers();
@@ -310,7 +328,7 @@ export const changePassword = async ({ email, currentPassword, newPassword }) =>
 
   const hasLiveSession = isServerAuthenticated();
   try {
-    const res = await api.post('/auth/change-password', { email: cleanEmail, currentPassword, newPassword }, { timeout: 4000 });
+    const res = await api.post('/auth/change-password', { email: cleanEmail, currentPassword, newPassword });
     if (res.data?.success) {
       return res.data;
     }
@@ -337,7 +355,7 @@ export const changePassword = async ({ email, currentPassword, newPassword }) =>
     const existingOverride = overrides[cleanEmail];
     const validCurrent = existingOverride
       ? existingOverride === currentHash
-      : demoProfile.validPasswords?.includes(currentPassword);
+      : getDevDemoPasswords(cleanEmail)?.includes(currentPassword);
     if (!validCurrent) {
       throw new Error('Current password is incorrect.');
     }

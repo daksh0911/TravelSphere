@@ -126,7 +126,7 @@ export default function PackageDetailPage() {
         setErrorMsg('');
       }
       try {
-        const { data } = await api.get(`/packages/${id}`, { timeout: 2500 });
+        const { data } = await api.get(`/packages/${id}`);
         if (data.success && isMounted && data.package) {
           setPkg(data.package);
           setLoading(false);

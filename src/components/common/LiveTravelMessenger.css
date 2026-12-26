@@ -13,13 +13,13 @@
 }
 
 .ts-messenger-wrapper.compact-corner {
-  bottom: 16px;
+  bottom: 14px;
   right: 14px;
 }
 
 .ts-messenger-wrapper.compact-corner .ts-messenger-launcher {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   justify-content: center;
   border-radius: 50%;

@@ -460,11 +460,11 @@ export const PACKAGE_CATALOG = {
     price: 1280,
     rating: 4.85,
     description: 'Heritage palace stays, Amber Fort elephant views, Lake Pichola private boat cruises, and royal hospitality across the Golden Triangle.',
-    imageUrl: '/package-images/8-rajasthan.webp',
+    imageUrl: '/destination-images/rajasthan.webp',
     images: [
-      '/package-images/8-rajasthan.webp',
       '/destination-images/rajasthan.webp',
-      '/hotel-images/rambagh-palace.webp'
+      '/hotel-images/rambagh-palace.webp',
+      '/package-images/8-rajasthan.webp'
     ],
     hotel: {
       name: 'Rambagh Palace, Jaipur',
@@ -514,10 +514,10 @@ export const PACKAGE_CATALOG = {
 };
 
 const EXTENDED_PACKAGES_META = {
-  10: { title: 'Bangkok Temple & Riverside Escape', location: 'Bangkok, Thailand', destination: 'Bangkok, Thailand', category: 'Culture', days: 4, nights: 3, price: 490, rating: 4.8, imageUrl: '/package-images/9-bangkok.webp', hotelImg: '/hotel-images/bangkok-stay.webp', hotelName: 'Anantara Siam Bangkok Hotel', destImg: '/destination-images/bangkok.webp', inclusions: ['Grand Palace and Wat Pho tour', 'Chao Phraya river cruise', 'Riverside hotel stay'] },
+  10: { title: 'Bangkok Temple & Riverside Escape', location: 'Bangkok, Thailand', destination: 'Bangkok, Thailand', category: 'Culture', days: 4, nights: 3, price: 490, rating: 4.8, imageUrl: '/destination-images/bangkok.webp', hotelImg: '/hotel-images/bangkok-stay.webp', hotelName: 'Anantara Siam Bangkok Hotel', destImg: '/destination-images/bangkok.webp', inclusions: ['Grand Palace and Wat Pho tour', 'Chao Phraya river cruise', 'Riverside hotel stay'] },
   11: { title: 'Amsterdam Historic Canals & Keukenhof', location: 'Amsterdam, Netherlands', destination: 'Amsterdam, Netherlands', category: 'Culture', days: 5, nights: 4, price: 1550, rating: 4.7, imageUrl: '/package-images/10-amsterdam.webp', hotelImg: '/hotel-images/amsterdam-stay.webp', hotelName: 'Conservatorium Hotel Amsterdam', destImg: '/destination-images/amsterdam.webp', inclusions: ['Canal-side boutique hotel', 'Van Gogh Museum skip-the-line', 'Keukenhof tulip entry'] },
   12: { title: 'Rome Antiquity & Trattoria Trails', location: 'Rome, Italy', destination: 'Rome, Italy', category: 'Culture', days: 5, nights: 4, price: 1180, rating: 4.8, imageUrl: '/package-images/11-rome.webp', hotelImg: '/hotel-images/rome-stay.webp', hotelName: 'Hotel de Russie, Rome', destImg: '/destination-images/rome.webp', inclusions: ['Historic-centre stay', 'Colosseum guided visit', 'Neighbourhood food walk'] },
-  13: { title: 'Cairo Pyramids & Nile Evenings', location: 'Cairo, Egypt', destination: 'Cairo, Egypt', category: 'Culture', days: 5, nights: 4, price: 780, rating: 4.7, imageUrl: '/package-images/12-cairo.webp', hotelImg: '/hotel-images/cairo-stay.webp', hotelName: 'Four Seasons Hotel Cairo at Nile Plaza', destImg: '/destination-images/cairo.webp', inclusions: ['Nile-side hotel', 'Giza pyramid visit', 'Old Cairo guide'] },
+  13: { title: 'Cairo Pyramids & Nile Evenings', location: 'Cairo, Egypt', destination: 'Cairo, Egypt', category: 'Culture', days: 5, nights: 4, price: 780, rating: 4.7, imageUrl: '/destination-images/cairo.webp', hotelImg: '/hotel-images/cairo-stay.webp', hotelName: 'Four Seasons Hotel Cairo at Nile Plaza', destImg: '/destination-images/cairo.webp', inclusions: ['Nile-side hotel', 'Giza pyramid visit', 'Old Cairo guide'] },
   14: { title: 'Sydney Harbour & Coastal Walks', location: 'Sydney, Australia', destination: 'Sydney, Australia', category: 'Adventure', days: 6, nights: 5, price: 1490, rating: 4.8, imageUrl: '/package-images/13-sydney.webp', hotelImg: '/hotel-images/sydney-stay.webp', hotelName: 'Park Hyatt Sydney', destImg: '/destination-images/sydney.webp', inclusions: ['Harbour-side stay', 'Bondi to Coogee walk', 'Blue Mountains day trip'] },
   15: { title: 'Cape Town Mountain & Winelands', location: 'Cape Town, South Africa', destination: 'Cape Town, South Africa', category: 'Adventure', days: 6, nights: 5, price: 1320, rating: 4.8, imageUrl: '/package-images/14-capetown.webp', hotelImg: '/hotel-images/capetown-stay.webp', hotelName: 'One&Only Cape Town', destImg: '/destination-images/capetown.webp', inclusions: ['City boutique hotel', 'Table Mountain visit', 'Stellenbosch wine route'] },
   16: { title: 'New York Neighbourhoods & Museums', location: 'New York, United States', destination: 'New York, United States', category: 'Culture', days: 5, nights: 4, price: 1690, rating: 4.7, imageUrl: '/package-images/15-new-york.webp', hotelImg: '/hotel-images/new-york-stay.webp', hotelName: 'The Greenwich Hotel, New York', destImg: '/destination-images/new-york.webp', inclusions: ['Manhattan hotel', 'Museum Mile pass', 'Brooklyn waterfront walk'] },

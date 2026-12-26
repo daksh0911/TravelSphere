@@ -104,7 +104,7 @@ export default function Home() {
 
   useEffect(() => {
     let active = true;
-    api.get('/reviews', { timeout: 2000 })
+    api.get('/reviews')
       .then((res) => {
         if (active && Array.isArray(res.data?.reviews)) {
           setLiveReviews(res.data.reviews.slice(0, 3));
@@ -194,7 +194,7 @@ export default function Home() {
               <div className="hero-proof">
                 <span className="hero-proof-mark"><Compass size={17} /></span>
                 <div>
-                  <strong>{DESTINATIONS.length} destinations · {totalCatalogPackages} packages · {HOTELS.length} stays · {VEHICLES.length} vehicles</strong>
+                  <strong>{DESTINATIONS.length} destinations · {totalCatalogPackages} packages · {HOTELS.length} stays · {VEHICLES.length}&nbsp;vehicles</strong>
                   <small>Real catalog inventory with live currency conversion across 6 currencies</small>
                 </div>
               </div>

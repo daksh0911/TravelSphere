@@ -136,14 +136,12 @@ const HotelDashboard = () => {
 
   // Executive KPI metrics
   const totalCapacity = Number(hotelInfo.totalRooms) || rooms.length;
-  const availableRoomsCount = rooms.filter(r => r.status === 'Available').length;
   const bookedRoomsCount = rooms.filter(r => r.status === 'Booked').length;
   const pendingReservationsCount = reservations.filter(r => r.status === 'Pending').length;
   const confirmedReservationsCount = reservations.filter(r => r.status === 'Confirmed').length;
   const grossRevenue = reservations
     .filter(r => r.status !== 'Cancelled')
     .reduce((sum, r) => sum + (Number(r.totalAmount) || 0), 0);
-  const occupancyRate = totalCapacity > 0 ? Math.round((bookedRoomsCount / totalCapacity) * 100) : 0;
   const completedReservations = reservations.filter(reservation =>
     String(reservation.status).toLowerCase() !== 'cancelled'
   );
@@ -382,8 +380,8 @@ const HotelDashboard = () => {
         sections={[
           { id: 'overview', icon: Sparkles, name: 'Overview' },
           { id: 'hotel', icon: Building, name: 'Property' },
-          { id: 'rooms', icon: Bed, name: `Rooms (${rooms.length})` },
-          { id: 'reservations', icon: Calendar, name: `Reservations (${reservations.length})` },
+          { id: 'rooms', icon: Bed, name: 'Rooms' },
+          { id: 'reservations', icon: Calendar, name: 'Reservations', badge: pendingReservationsCount, alert: true },
           { id: 'revenue', icon: DollarSign, name: 'Financials' },
           { id: 'profile', icon: UserCheck, name: 'Profile' },
         ]}
@@ -420,9 +418,9 @@ const HotelDashboard = () => {
                   <div className="kpi-card emerald">
                     <div className="kpi-icon"><TrendingUp size={24} /></div>
                     <div className="kpi-body">
-                      <span className="kpi-label">Current Occupancy Rate</span>
-                      <h3 className="kpi-value">{occupancyRate}%</h3>
-                      <span className="kpi-trend green">● {bookedRoomsCount} Booked · {availableRoomsCount} Available</span>
+                      <span className="kpi-label">Room Types Booked</span>
+                      <h3 className="kpi-value">{rooms.length > 0 ? Math.round((bookedRoomsCount / rooms.length) * 100) : 0}%</h3>
+                      <span className="kpi-trend green">● {bookedRoomsCount}/{rooms.length} types booked · {totalCapacity} rooms total</span>
                     </div>
                   </div>
 
@@ -922,8 +920,8 @@ const HotelDashboard = () => {
               <div className="tab-pane">
                 <div className="pane-header-row">
                   <div>
-                    <h3>Property Manager Profile & Credentials</h3>
-                    <p>Update your manager contact information, staff credentials, and security password.</p>
+                    <h3>Property Manager Profile & Verification</h3>
+                    <p>Update your manager contact information, staff verification details, and security password.</p>
                   </div>
                 </div>
 

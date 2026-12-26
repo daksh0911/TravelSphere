@@ -20,7 +20,7 @@ const api = axios.create({
     'Content-Type': 'application/json',
     'X-Requested-With': 'XMLHttpRequest'
   },
-  timeout: 10000,
+  timeout: 15000,
 });
 
 // Security Interceptor for Outgoing Requests

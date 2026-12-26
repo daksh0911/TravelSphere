@@ -617,22 +617,37 @@ const AdminDashboard = () => {
         onSelectTab={setActiveTab}
         onLogout={() => { logout(); navigate('/login'); }}
         notifications={[
-          { id: 'n1', text: 'Vendor Application: Carlos Rodriguez (Transport) submitted documents.', time: '10 mins ago', unread: true },
-          { id: 'n2', text: 'Cancellation Request: Refund requested on #TS-FL-1049.', time: '45 mins ago', unread: true },
-          { id: 'n3', text: 'New Customer Inquiry: Question regarding Kyoto ryokan meal plans.', time: '2 hours ago', unread: true },
+          ...pendingProviders.slice(0, 2).map((p, idx) => ({
+            id: `pending-${p.applicationId || p.id || idx}`,
+            text: `Pending approval: ${p.name} (${String(p.role || 'Partner').replace(/_/g, ' ')})`,
+            time: 'Awaiting review',
+            unread: true,
+          })),
+          ...data.complaints.filter(c => String(c.status).toLowerCase() !== 'resolved').slice(0, 2).map((c, idx) => ({
+            id: `ticket-${c.id || idx}`,
+            text: `Support ticket: ${c.subject}`,
+            time: String(c.status || 'Open'),
+            unread: true,
+          })),
+          ...(data.contactMessages || []).filter(m => !m.is_read).slice(0, 2).map((m, idx) => ({
+            id: `msg-${m.id || idx}`,
+            text: `Message from ${m.name}: ${m.subject || 'Inquiry'}`,
+            time: 'Unread',
+            unread: true,
+          })),
         ]}
         sections={[
           { id: 'overview', icon: BarChart3, name: 'Analytics' },
           { id: 'users', icon: Users, name: 'Users' },
           { id: 'approvals', icon: UserCheck, name: 'Approvals', badge: pendingProviders.length },
-          { id: 'destinations', icon: MapPin, name: `Destinations (${data.destinations?.length || 0})` },
+          { id: 'destinations', icon: MapPin, name: 'Destinations' },
           { id: 'packages', icon: Package, name: 'Packages' },
-          { id: 'coupons', icon: Tag, name: `Coupons (${data.coupons?.length || 0})` },
-          { id: 'faqs', icon: HelpCircle, name: `FAQs (${data.faqs?.length || 0})` },
-          { id: 'reviews', icon: Star, name: `Reviews (${data.reviews?.length || 0})` },
+          { id: 'coupons', icon: Tag, name: 'Coupons' },
+          { id: 'faqs', icon: HelpCircle, name: 'FAQs' },
+          { id: 'reviews', icon: Star, name: 'Reviews' },
           { id: 'bookings', icon: FileText, name: 'Bookings' },
-          { id: 'complaints', icon: MessageSquare, name: 'Complaints', badge: data.complaints.filter(c => c.status !== 'Resolved').length, alert: true },
-          { id: 'contacts', icon: Mail, name: 'Messages', badge: data.contactMessages?.filter(c => !c.is_read).length, alert: true },
+          { id: 'complaints', icon: MessageSquare, name: 'Tickets', badge: data.complaints.filter(c => String(c.status).toLowerCase() !== 'resolved').length, alert: true },
+          { id: 'contacts', icon: Mail, name: 'Inbox', badge: data.contactMessages?.filter(c => !c.is_read).length, alert: true },
           { id: 'profile', icon: UserCog, name: 'Profile' },
         ]}
       />
@@ -692,7 +707,7 @@ const AdminDashboard = () => {
                   </div>
                 </div>
 
-                <Suspense fallback={<div className="admin-panel-card analytics-loading">Loading analytics...</div>}>
+                <Suspense fallback={<div className="admin-panel-card analytics-loading" style={{ minHeight: '280px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b' }}>Loading analytics charts…</div>}>
                   <AdminAnalytics
                     monthlyRevenueData={monthlyRevenueData}
                     categoryDistributionData={categoryDistributionData}

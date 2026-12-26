@@ -89,6 +89,28 @@ class FakeCursor:
                     u["phone"] = phone
                     self.rowcount = 1
             return
+        if upper.startswith("UPDATE PASSWORD_RESETS SET USED"):
+            email = params[0]
+            for pr in self.state.setdefault("password_resets", []):
+                if pr["email"].strip().lower() == str(email).strip().lower():
+                    pr["used"] = 1
+                    self.rowcount += 1
+            return
+        if upper.startswith("INSERT INTO PASSWORD_RESETS"):
+            self.state.setdefault("password_resets", []).append({
+                "reset_id": len(self.state.get("password_resets", [])) + 1,
+                "email": params[0],
+                "code_hash": params[1],
+                "expires_at": int(params[2]),
+                "used": 0,
+            })
+            self.rowcount = 1
+            return
+        if "FROM PASSWORD_RESETS" in upper:
+            email = str(params[0]).strip().lower()
+            matches = [pr for pr in self.state.get("password_resets", []) if pr["email"].strip().lower() == email and pr["used"] == 0]
+            self._rows = [matches[-1]] if matches else []
+            return
         if "FROM PACKAGES WHERE PACKAGE_ID" in upper:
             pid = int(params[0])
             self._rows = [p for p in self.state["packages"] if p["package_id"] == pid]
@@ -295,6 +317,7 @@ class FlaskRuntimeTestCase(unittest.TestCase):
             "reviews": [],
             "notifications": [{"notification_id": 1, "user_id": 10, "title": "Hi", "is_read": 0}],
             "support_tickets": [],
+            "password_resets": [],
         }
 
     def test_health_and_offline_catalog_fallbacks(self):

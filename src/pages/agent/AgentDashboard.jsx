@@ -669,13 +669,13 @@ const AgentDashboard = () => {
         )}
         sections={[
           { id: 'overview', icon: TrendingUp, name: 'Overview' },
-          { id: 'packages', icon: Package, name: `Packages (${packages.length})` },
+          { id: 'packages', icon: Package, name: 'Packages' },
           { id: 'itineraries', icon: Calendar, name: 'Itineraries' },
-          { id: 'bookings', icon: Users, name: `Bookings (${bookings.length})`, badge: pendingBookingsCount, alert: true },
+          { id: 'bookings', icon: Users, name: 'Bookings', badge: pendingBookingsCount, alert: true },
           { id: 'inquiries', icon: MessageSquare, name: 'Inquiries', badge: pendingInquiriesCount, alert: true },
-          { id: 'tripplans', icon: Compass, name: `Trip Plans (${tripPlans.length})` },
+          { id: 'tripplans', icon: Compass, name: 'Trip Plans' },
           { id: 'payments', icon: CreditCard, name: 'Payments' },
-          { id: 'profile', icon: Building2, name: 'Agency Info' },
+          { id: 'profile', icon: Building2, name: 'Agency' },
         ]}
       />
 

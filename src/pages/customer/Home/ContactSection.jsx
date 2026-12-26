@@ -182,7 +182,7 @@ const ContactSection = () => {
         email: formData.email,
         subject: subjectLine,
         message: formData.message
-      }, { timeout: 2500 });
+      }, { timeout: 15000 });
       if (data?.success) {
         setSubmitted(true);
         setSubmitMessage('Message sent successfully! Our travel team will contact you shortly.');

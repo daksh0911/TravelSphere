@@ -813,9 +813,9 @@ const loadDashboardState = async ({
   const loadPublicCatalogs = async () => {
     try {
       const [pkgRes, guideRes, faqRes] = await Promise.allSettled([
-        api.get('/packages', { timeout: 1500 }),
-        api.get('/tour-guides', { timeout: 1500 }),
-        api.get('/faqs', { timeout: 1500 })
+        api.get('/packages'),
+        api.get('/tour-guides'),
+        api.get('/faqs')
       ]);
       if (pkgRes.status === 'fulfilled' && Array.isArray(pkgRes.value.data?.packages) && pkgRes.value.data.packages.length > 0) {
         setAllPackages(pkgRes.value.data.packages);
@@ -843,9 +843,9 @@ const loadDashboardState = async ({
     }
 
     const [dashRes, guidesRes, faqsRes] = await Promise.allSettled([
-      api.get('/user-dashboard-data', { params: { email: user.email }, timeout: 2500 }),
-      api.get('/tour-guides', { timeout: 1500 }),
-      api.get('/faqs', { timeout: 1500 })
+      api.get('/user-dashboard-data', { params: { email: user.email } }),
+      api.get('/tour-guides'),
+      api.get('/faqs')
     ]);
 
     if (guidesRes.status === 'fulfilled' && Array.isArray(guidesRes.value.data?.guides) && guidesRes.value.data.guides.length > 0) {
@@ -908,7 +908,7 @@ const loadDashboardState = async ({
     let serverPlans = Array.isArray(data.tripPlans) ? data.tripPlans : null;
     if (!serverPlans) {
       try {
-        const plansRes = await api.get(`/trip-plans?userId=${data.user?.id || user?.id || user?.user_id}`, { timeout: 1500 });
+        const plansRes = await api.get(`/trip-plans?userId=${data.user?.id || user?.id || user?.user_id}`);
         serverPlans = Array.isArray(plansRes.data?.plans) ? plansRes.data.plans : [];
       } catch {
         serverPlans = [];
@@ -2602,7 +2602,7 @@ const CustomerDashboard = () => {
                         }).length;
                         return (
                           <>
-                            You have <strong>{upcomingCount} upcoming trip{upcomingCount === 1 ? '' : 's'}</strong>. {upcomingCount === 0 ? 'Ready to pack your bags and explore the world?' : 'Get ready for your journey!'}
+                            You have <strong>{upcomingCount} upcoming trip{upcomingCount === 1 ? '' : 's'}</strong> ({liveBookings.length} total booking{liveBookings.length === 1 ? '' : 's'}). {upcomingCount === 0 ? 'Ready to pack your bags and explore the world?' : 'Get ready for your journey!'}
                           </>
                         );
                       })()}
@@ -4726,7 +4726,7 @@ const CustomerDashboard = () => {
                   <div className="ts-section-tag">EXPLORE PACKAGES</div>
                   <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--color-text-dark)' }}>Holiday & Tour Packages</h1>
                   <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.2rem' }}>
-                    Handcrafted vacation packages inspired by MakeMyTrip themes. Filter by category, duration, and inclusions.
+                    Handcrafted vacation packages with flexible filters for category, duration, and inclusions.
                   </p>
                 </div>
               </div>

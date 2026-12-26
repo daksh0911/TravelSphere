@@ -1,5 +1,6 @@
 import { Suspense, useMemo, useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useSearchParams } from 'react-router-dom';
 import dialogCloseRef from '../../../utils/dialogCloseRef';
 import { ArrowRight, BedDouble, Check, Globe, Heart, LayoutGrid, MapPin, Search, ShieldCheck, Star, X } from 'lucide-react';
 import './Hotels.css';
@@ -41,13 +42,25 @@ const getLocalDateOffset = (days = 0) => {
 export default function HotelsPage() {
   usePageTitle('Hotels');
   const { formatPrice, currency } = useCurrency();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [defaultBookingDates] = useState(() => ({
     min: getLocalDateOffset(0),
     checkIn: getLocalDateOffset(1),
     checkOut: getLocalDateOffset(2),
   }));
+  const paramQuery = searchParams.get('q') || searchParams.get('search') || '';
+  const paramCheckIn = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.get('checkIn') || '') ? searchParams.get('checkIn') : '';
+  const paramCheckOut = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.get('checkOut') || '') ? searchParams.get('checkOut') : '';
+  const paramGuests = Math.max(0, Math.min(30, Number(searchParams.get('guests')) || 0));
+  const initialCheckIn = paramCheckIn || defaultBookingDates.checkIn;
+  const initialCheckOut = (paramCheckOut && paramCheckOut > initialCheckIn) ? paramCheckOut : (() => {
+    const next = new Date(`${initialCheckIn}T12:00:00`);
+    next.setDate(next.getDate() + 1);
+    return next.toISOString().slice(0, 10);
+  })();
+  const initialGuests = paramGuests > 0 ? paramGuests : 2;
   const [viewMode, setViewMode] = useState('grid');
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => paramQuery);
   const [maxPrice, setMaxPrice] = useState(5000);
   const [rating, setRating] = useState('Any rating');
   const [selected, setSelected] = useState(null);
@@ -59,9 +72,9 @@ export default function HotelsPage() {
   const [roomTypesError, setRoomTypesError] = useState('');
   const [selectedRoomTypeId, setSelectedRoomTypeId] = useState('');
   const [stayDates, setStayDates] = useState(() => ({
-    checkIn: defaultBookingDates.checkIn,
-    checkOut: defaultBookingDates.checkOut,
-    guests: 2
+    checkIn: initialCheckIn,
+    checkOut: initialCheckOut,
+    guests: initialGuests
   }));
   const roomInventoryCache = useRef(new Map());
 
@@ -164,7 +177,7 @@ export default function HotelsPage() {
     setSelected(hotel);
     setRoomTypes([]);
     setSelectedRoomTypeId('');
-    setStayDates({ checkIn: defaultBookingDates.checkIn, checkOut: defaultBookingDates.checkOut, guests: 2 });
+    setStayDates({ checkIn: initialCheckIn, checkOut: initialCheckOut, guests: initialGuests });
   };
 
   const reserve = e => {
@@ -210,7 +223,7 @@ export default function HotelsPage() {
         </div>
         <div className="hotel-hero-stat">
           <strong>Indicative rates</strong>
-          <span>General {currency} ranges<br />{currency === 'USD' ? 'Indicative USD ranges' : `Live converted to ${currency}`} · 2 adults</span>
+          <span>{currency === 'USD' ? 'General USD ranges' : `Live converted to ${currency}`} · {initialGuests} {initialGuests === 1 ? 'adult' : 'adults'}</span>
         </div>
         </div>
       </section>
@@ -245,6 +258,27 @@ export default function HotelsPage() {
             <strong style={{ display: 'block', fontSize: '1.2rem', fontWeight: 800, color: 'var(--color-text-dark)', marginTop: '2px' }}>
               {hotels.length} Luxury Properties
             </strong>
+            {(paramCheckIn || paramCheckOut || paramGuests > 0) && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '6px', fontSize: '0.8rem', color: '#7d5133', fontWeight: 600 }}>
+                <span>
+                  {paramCheckIn && paramCheckOut ? `${paramCheckIn} → ${paramCheckOut}` : (paramCheckIn || paramCheckOut || 'Flexible dates')}
+                  {paramGuests > 0 ? ` · ${paramGuests} ${paramGuests === 1 ? 'guest' : 'guests'}` : ''}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = new URLSearchParams(searchParams);
+                    next.delete('checkIn');
+                    next.delete('checkOut');
+                    next.delete('guests');
+                    setSearchParams(next, { replace: true });
+                  }}
+                  style={{ border: 'none', background: 'transparent', color: '#8c5a37', textDecoration: 'underline', fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                >
+                  Clear stay filter
+                </button>
+              </div>
+            )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
             <div className="ts-view-mode-toggle" style={{ gap: '8px' }}>
@@ -368,7 +402,11 @@ export default function HotelsPage() {
                   checkOut: previous.checkOut <= nextCheckIn ? nextCheckOut.toISOString().slice(0, 10) : previous.checkOut
                 }));
               }} /></label>
-              <label>Check-out<input name="checkOut" type="date" required min={stayDates.checkIn} value={stayDates.checkOut} onChange={event => setStayDates(previous => ({ ...previous, checkOut: event.target.value }))} /></label>
+              <label>Check-out<input name="checkOut" type="date" required min={(() => {
+                const next = new Date(`${stayDates.checkIn || defaultBookingDates.min}T12:00:00`);
+                next.setDate(next.getDate() + 1);
+                return next.toISOString().slice(0, 10);
+              })()} value={stayDates.checkOut} onChange={event => setStayDates(previous => ({ ...previous, checkOut: event.target.value }))} /></label>
               <label>Guests
                 <select name="guests" value={stayDates.guests} onChange={event => setStayDates(previous => ({ ...previous, guests: Number(event.target.value) }))}>
                   {Array.from({ length: Math.max(1, Math.min(30, Number(selectedRoomType?.guest_capacity || 8))) }, (_, index) => index + 1).map(guestCount => (

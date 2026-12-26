@@ -707,8 +707,8 @@ const TransportDashboard = () => {
                         <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>Total Active Fleet Size</label>
                         <input
                           type="number"
-                          value={companyProfile.fleetSize}
-                          onChange={e => setCompanyProfile({ ...companyProfile, fleetSize: parseInt(e.target.value) || 1 })}
+                          value={companyProfile.fleetSize > 0 ? companyProfile.fleetSize : services.length}
+                          onChange={e => setCompanyProfile({ ...companyProfile, fleetSize: parseInt(e.target.value, 10) || 1 })}
                           required
                           min="1"
                           style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}

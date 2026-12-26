@@ -631,46 +631,146 @@ export const dashboardService = {
     const syncData = dashboardService.getAdminDataSync();
     if (!isServerAuthenticated()) return syncData;
     try {
-      const [response, applicationResponse] = await Promise.all([
-        api.get('/users', { timeout: 3000 }),
-        api.get('/admin/provider-applications', { timeout: 3000 })
+      const [
+        usersRes,
+        appsRes,
+        pkgsRes,
+        destsRes,
+        couponsRes,
+        faqsRes,
+        reviewsRes,
+        bookingsRes,
+        ticketsRes,
+        contactsRes,
+        statsRes,
+      ] = await Promise.allSettled([
+        api.get('/users'),
+        api.get('/admin/provider-applications'),
+        api.get('/packages'),
+        api.get('/destinations'),
+        api.get('/coupons'),
+        api.get('/faqs'),
+        api.get('/reviews'),
+        api.get('/bookings'),
+        api.get('/support/tickets'),
+        api.get('/contact/messages'),
+        api.get('/admin/stats'),
       ]);
-      if (response.data?.success && Array.isArray(response.data.users)) {
-        const users = mergeAdminUsers(getStored('ts_admin_users', SEED_USERS), response.data.users);
-        const applications = Array.isArray(applicationResponse.data?.applications)
-          ? applicationResponse.data.applications.map(application => ({
-              ...application,
-              id: application.application_id,
-              applicationId: application.application_id,
-              is_partner_application: true,
-              name: application.applicant_name,
-              company: application.business_name,
-              role: application.requested_role,
-              status: String(application.status || '').toUpperCase()
-            }))
-          : [];
-        return {
-          ...syncData,
-          users,
-          applications,
-          stats: {
-            ...syncData.stats,
-            totalUsers: users.length
-          }
-        };
-      }
+
+      const ok = (r) => (r.status === 'fulfilled' ? r.value?.data : null);
+      const usersData = ok(usersRes);
+      const appsData = ok(appsRes);
+      const pkgsData = ok(pkgsRes);
+      const destsData = ok(destsRes);
+      const couponsData = ok(couponsRes);
+      const faqsData = ok(faqsRes);
+      const reviewsData = ok(reviewsRes);
+      const bookingsData = ok(bookingsRes);
+      const ticketsData = ok(ticketsRes);
+      const contactsData = ok(contactsRes);
+      const statsData = ok(statsRes);
+
+      const users = usersData?.success && Array.isArray(usersData.users)
+        ? usersData.users.map(u => ({
+            ...u,
+            id: u.user_id || u.id,
+            status: u.is_active === 0 || u.is_active === false ? 'INACTIVE' : 'ACTIVE',
+          }))
+        : syncData.users;
+
+      const applications = Array.isArray(appsData?.applications)
+        ? appsData.applications.map(application => ({
+            ...application,
+            id: application.application_id,
+            applicationId: application.application_id,
+            is_partner_application: true,
+            name: application.applicant_name,
+            company: application.business_name,
+            role: application.requested_role,
+            status: String(application.status || '').toUpperCase()
+          }))
+        : [];
+
+      const packages = pkgsData?.success && Array.isArray(pkgsData.packages)
+        ? pkgsData.packages.map(p => ({ ...p, id: p.package_id || p.id, imageUrl: p.image_url || p.imageUrl }))
+        : syncData.packages;
+
+      const destinations = destsData?.success && Array.isArray(destsData.destinations)
+        ? destsData.destinations.map(d => ({ ...d, id: d.destination_id || d.id }))
+        : syncData.destinations;
+
+      const coupons = couponsData?.success && Array.isArray(couponsData.coupons)
+        ? couponsData.coupons.map(c => ({ ...c, id: c.coupon_id || c.id }))
+        : syncData.coupons;
+
+      const faqs = faqsData?.success && Array.isArray(faqsData.faqs)
+        ? faqsData.faqs.map(f => ({ ...f, id: f.faq_id || f.id }))
+        : syncData.faqs;
+
+      const reviews = reviewsData?.success && Array.isArray(reviewsData.reviews)
+        ? reviewsData.reviews.map(r => ({ ...r, id: r.review_id || r.id }))
+        : syncData.reviews;
+
+      const bookings = bookingsData?.success && Array.isArray(bookingsData.bookings)
+        ? bookingsData.bookings.map(b => ({
+            ...b,
+            id: `BK-${b.booking_id || b.id}`,
+            booking_id: b.booking_id || b.id,
+            amount: Number(b.total_amount || b.amount || 0),
+            total_amount: Number(b.total_amount || b.amount || 0),
+            status: b.status ? String(b.status).charAt(0).toUpperCase() + String(b.status).slice(1) : 'Confirmed',
+          }))
+        : syncData.bookings;
+
+      const complaints = ticketsData?.success && Array.isArray(ticketsData.tickets)
+        ? ticketsData.tickets.map(t => ({
+            ...t,
+            id: t.ticket_id || t.id,
+            subject: t.subject || t.title || 'Support Ticket',
+            status: t.status || 'Open',
+          }))
+        : syncData.complaints;
+
+      const contactMessages = contactsData?.success && Array.isArray(contactsData.messages)
+        ? contactsData.messages.map(m => ({ ...m, id: m.contact_id || m.id }))
+        : syncData.contactMessages;
+
+      const totalRevenue = statsData?.stats?.revenue !== undefined
+        ? Number(statsData.stats.revenue)
+        : bookings.reduce((sum, b) => sum + (String(b.status).toLowerCase() === 'cancelled' ? 0 : Number(b.total_amount || 0)), 0);
+
+      return {
+        ...syncData,
+        users,
+        applications,
+        packages,
+        destinations,
+        coupons,
+        faqs,
+        reviews,
+        bookings,
+        complaints,
+        contactMessages,
+        stats: {
+          totalRevenue,
+          totalUsers: statsData?.stats?.users ?? users.length,
+          activePackages: statsData?.stats?.packages ?? packages.length,
+          openComplaints: statsData?.stats?.openTickets ?? complaints.filter(c => String(c.status).toLowerCase() !== 'resolved').length,
+          unreadContacts: statsData?.stats?.unreadMessages ?? contactMessages.filter(c => !c.is_read).length
+        }
+      };
     } catch {
-      // The local and seed data remain available when the backend is offline.
+      return syncData;
     }
-    return syncData;
   },
 
   updateUserStatus: async (userId, newStatus) => {
+    if (isServerAuthenticated()) {
+      await api.put(`/users/${userId}/status`, { status: newStatus });
+    }
     const users = getStored('ts_admin_users', SEED_USERS);
     const updated = users.map(u => String(u.id) === String(userId) ? { ...u, status: newStatus, is_active: newStatus === 'ACTIVE' } : u);
     setStored('ts_admin_users', updated);
-    // Sync to backend in the background so UI responds instantaneously
-    api.put(`/users/${userId}/status`, { status: newStatus }, { timeout: 3000 }).catch(() => {});
     return { success: true };
   },
 
@@ -682,23 +782,27 @@ export const dashboardService = {
     return { success: true };
   },
   replyContactMessage: async (contactId, replyText) => {
+    if (isServerAuthenticated()) {
+      await api.post(`/contact/messages/${contactId}/reply`, { reply: replyText });
+    }
     const messages = getStored('ts_admin_contacts', SEED_CONTACT_MESSAGES);
-    const updated = messages.map(m => m.id === contactId ? {
+    const updated = messages.map(m => String(m.id) === String(contactId) ? {
       ...m,
       is_read: 1,
       replied_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
       reply: replyText
     } : m);
     setStored('ts_admin_contacts', updated);
-    api.post(`/contact/messages/${contactId}/reply`, { reply: replyText }).catch(() => {});
     return { success: true };
   },
 
   deleteContactMessage: async (contactId) => {
+    if (isServerAuthenticated()) {
+      await api.delete(`/contact/messages/${contactId}`);
+    }
     const messages = getStored('ts_admin_contacts', SEED_CONTACT_MESSAGES);
     const updated = removeRecordById(messages, contactId);
     setStored('ts_admin_contacts', updated);
-    api.delete(`/contact/messages/${contactId}`).catch(() => {});
     return { success: true };
   },
 
@@ -772,39 +876,46 @@ export const dashboardService = {
     const destinations = getStored('ts_admin_destinations', SEED_ADMIN_DESTINATIONS);
     let updated;
     if (dest.id) {
+      if (isServerAuthenticated()) await api.put(`/destinations/${dest.id}`, dest);
       updated = destinations.map(d => String(d.id) === String(dest.id) ? { ...d, ...dest } : d);
-      api.put(`/destinations/${dest.id}`, dest).catch(() => {});
     } else {
-      const newDest = { ...dest, id: Date.now() };
-      updated = [...destinations, newDest];
-      api.post('/destinations', dest).catch(() => {});
+      let savedId = Date.now();
+      if (isServerAuthenticated()) {
+        const res = await api.post('/destinations', dest);
+        savedId = res.data?.destination?.destination_id || savedId;
+      }
+      updated = [...destinations, { ...dest, id: savedId }];
     }
     setStored('ts_admin_destinations', updated);
     return { success: true };
   },
 
   deleteDestination: async (destId) => {
+    if (isServerAuthenticated()) await api.delete(`/destinations/${destId}`);
     const destinations = getStored('ts_admin_destinations', SEED_ADMIN_DESTINATIONS);
     const updated = removeRecordById(destinations, destId);
     setStored('ts_admin_destinations', updated);
-    api.delete(`/destinations/${destId}`).catch(() => {});
     return { success: true };
   },
 
   // Coupon Management (Task 6)
   saveCoupon: async (coupon) => {
+    let savedId = Date.now();
+    if (isServerAuthenticated()) {
+      const res = await api.post('/coupons', coupon);
+      savedId = res.data?.coupon?.coupon_id || savedId;
+    }
     const coupons = getStored('ts_admin_coupons', SEED_ADMIN_COUPONS);
-    const newCoupon = { ...coupon, id: Date.now(), used_count: 0, is_active: true };
+    const newCoupon = { ...coupon, id: savedId, used_count: 0, is_active: true };
     setStored('ts_admin_coupons', [...coupons, newCoupon]);
-    api.post('/coupons', coupon).catch(() => {});
     return { success: true };
   },
 
   deleteCoupon: async (couponId) => {
+    if (isServerAuthenticated()) await api.delete(`/coupons/${couponId}`);
     const coupons = getStored('ts_admin_coupons', SEED_ADMIN_COUPONS);
     const updated = removeRecordById(coupons, couponId);
     setStored('ts_admin_coupons', updated);
-    api.delete(`/coupons/${couponId}`).catch(() => {});
     return { success: true };
   },
 
@@ -815,35 +926,39 @@ export const dashboardService = {
     if (faq.id) {
       updated = faqs.map(f => String(f.id) === String(faq.id) ? { ...f, ...faq } : f);
     } else {
-      updated = [...faqs, { ...faq, id: Date.now() }];
-      api.post('/faqs', faq).catch(() => {});
+      let savedId = Date.now();
+      if (isServerAuthenticated()) {
+        const res = await api.post('/faqs', faq);
+        savedId = res.data?.faq?.faq_id || savedId;
+      }
+      updated = [...faqs, { ...faq, id: savedId }];
     }
     setStored('ts_admin_faqs', updated);
     return { success: true };
   },
 
   deleteFaq: async (faqId) => {
+    if (isServerAuthenticated()) await api.delete(`/faqs/${faqId}`);
     const faqs = getStored('ts_admin_faqs', SEED_ADMIN_FAQS);
     const updated = removeRecordById(faqs, faqId);
     setStored('ts_admin_faqs', updated);
-    api.delete(`/faqs/${faqId}`).catch(() => {});
     return { success: true };
   },
 
   // Review Management (Task 6)
   deleteReview: async (reviewId) => {
+    if (isServerAuthenticated()) await api.delete(`/reviews/${reviewId}`);
     const reviews = getStored('ts_admin_reviews', SEED_ADMIN_REVIEWS);
     const updated = removeRecordById(reviews, reviewId);
     setStored('ts_admin_reviews', updated);
-    api.delete(`/reviews/${reviewId}`).catch(() => {});
     return { success: true };
   },
 
   updatePackagePrice: async (pkgId, newPrice) => {
+    if (isServerAuthenticated()) await api.put(`/packages/${pkgId}`, { price: parseFloat(newPrice) });
     const packages = getStored('ts_agent_packages', SEED_AGENT_PACKAGES);
-    const updated = packages.map(p => p.id === pkgId ? { ...p, price: parseFloat(newPrice) } : p);
+    const updated = packages.map(p => String(p.id) === String(pkgId) ? { ...p, price: parseFloat(newPrice) } : p);
     setStored('ts_agent_packages', updated);
-    api.put(`/packages/${pkgId}`, { price: parseFloat(newPrice) }).catch(() => {});
     return { success: true };
   },
 
@@ -949,15 +1064,32 @@ export const dashboardService = {
 
   getAgentData: async () => {
     const data = dashboardService.getAgentDataSync();
-    if (isServerAuthenticated()) {
-      api.get('/trip-plans', { timeout: 600 }).then(res => {
-        const list = res.data?.plans || res.data?.trip_plans;
-        if (Array.isArray(list) && list.length > 0) {
-          setStored('ts_customer_trip_plans', list);
-        }
-      }).catch(() => {});
+    if (!isServerAuthenticated()) return data;
+    try {
+      const [plansRes, inqRes, pkgsRes] = await Promise.allSettled([
+        api.get('/trip-plans'),
+        api.get('/agent/inquiries'),
+        api.get('/packages'),
+      ]);
+      const plansData = plansRes.status === 'fulfilled' ? plansRes.value?.data : null;
+      const inqData = inqRes.status === 'fulfilled' ? inqRes.value?.data : null;
+      const pkgsData = pkgsRes.status === 'fulfilled' ? pkgsRes.value?.data : null;
+
+      const livePlans = Array.isArray(plansData?.plans || plansData?.trip_plans)
+        ? (plansData.plans || plansData.trip_plans)
+        : data.tripPlans;
+      if (Array.isArray(plansData?.plans || plansData?.trip_plans)) {
+        setStored('ts_customer_trip_plans', livePlans);
+      }
+      const liveInquiries = Array.isArray(inqData?.inquiries) ? inqData.inquiries : data.inquiries;
+      const livePackages = Array.isArray(pkgsData?.packages) && pkgsData.packages.length > 0
+        ? pkgsData.packages.map(p => ({ ...p, id: p.package_id || p.id, imageUrl: p.image_url || p.imageUrl }))
+        : data.packages;
+
+      return { ...data, tripPlans: livePlans, inquiries: liveInquiries, packages: livePackages };
+    } catch {
+      return data;
     }
-    return data;
   },
 
   saveAgentTripPlan: (plan) => {
@@ -973,11 +1105,11 @@ export const dashboardService = {
   },
 
   updateAgentBookingStatus: async (bookingId, status) => {
+    const cleanId = String(bookingId).replace(/\D/g, '') || 1;
+    if (isServerAuthenticated()) await api.put(`/agent-bookings/${cleanId}/status`, { action: status });
     const tripRequests = getStored('ts_trip_requests', []);
     const updated = tripRequests.map(b => (b.display_id === bookingId || `BK-${b.booking_id}` === bookingId) ? { ...b, status } : b);
     setStored('ts_trip_requests', updated);
-    const cleanId = String(bookingId).replace(/\D/g, '') || 1;
-    api.put(`/agent-bookings/${cleanId}/status`, { action: status }).catch(() => {});
     return { success: true };
   },
 
@@ -986,6 +1118,7 @@ export const dashboardService = {
     let updated;
     let savedPkg;
     if (pkg.id) {
+      if (isServerAuthenticated()) await api.put(`/packages/${pkg.id}`, pkg);
       updated = packages.map(p => {
         if (String(p.id) === String(pkg.id)) {
           savedPkg = { ...p, ...pkg };
@@ -997,21 +1130,24 @@ export const dashboardService = {
         savedPkg = { ...pkg };
         updated = [...packages, savedPkg];
       }
-      api.put(`/packages/${pkg.id}`, pkg).catch(() => {});
     } else {
-      savedPkg = { ...pkg, id: Date.now(), bookedCount: 0, rating: 5.0 };
+      let newId = Date.now();
+      if (isServerAuthenticated()) {
+        const res = await api.post('/packages', pkg);
+        newId = res.data?.package?.package_id || newId;
+      }
+      savedPkg = { ...pkg, id: newId, bookedCount: 0, rating: 5.0 };
       updated = [...packages, savedPkg];
-      api.post('/packages', pkg).catch(() => {});
     }
     setStored('ts_agent_packages', updated);
     return { success: true, package: savedPkg };
   },
 
   deleteAgentPackage: async (pkgId) => {
+    if (isServerAuthenticated()) await api.delete(`/packages/${pkgId}`);
     const packages = getStored('ts_agent_packages', SEED_AGENT_PACKAGES);
     const updated = removeRecordById(packages, pkgId);
     setStored('ts_agent_packages', updated);
-    api.delete(`/packages/${pkgId}`).catch(() => {});
     return { success: true };
   },
 
@@ -1118,11 +1254,11 @@ export const dashboardService = {
   },
 
   updateReservationStatus: async (reservationId, status) => {
+    const cleanId = String(reservationId).replace(/\D/g, '') || 1;
+    if (isServerAuthenticated()) await api.put(`/hotel-bookings/${cleanId}/status`, { action: status });
     const reservations = getStored('ts_hotel_reservations', SEED_HOTEL_RESERVATIONS);
     const updated = reservations.map(r => r.id === reservationId ? { ...r, status } : r);
     setStored('ts_hotel_reservations', updated);
-    const cleanId = String(reservationId).replace(/\D/g, '') || 1;
-    api.put(`/hotel-bookings/${cleanId}/status`, { action: status }).catch(() => {});
     return { success: true };
   },
 
@@ -1170,8 +1306,12 @@ export const dashboardService = {
     if (service.id) {
       updated = services.map(s => String(s.id) === String(service.id) ? { ...s, ...service } : s);
     } else {
-      updated = [...services, { ...service, id: Date.now() }];
-      api.post('/vehicles', { type: service.serviceType, model: service.title, pricePerDay: service.price, imageUrl: service.imageUrl }).catch(() => {});
+      let savedId = Date.now();
+      if (isServerAuthenticated()) {
+        const res = await api.post('/vehicles', { type: service.serviceType, model: service.title, pricePerDay: service.price, imageUrl: service.imageUrl });
+        savedId = res.data?.vehicle?.vehicle_id || savedId;
+      }
+      updated = [...services, { ...service, id: savedId }];
     }
     setStored('ts_transport_services', updated);
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('ts_transport_services_updated'));
@@ -1232,11 +1372,11 @@ export const dashboardService = {
   },
 
   updateTransportBookingStatus: async (bookingId, status) => {
+    const cleanId = String(bookingId).replace(/\D/g, '') || 1;
+    if (isServerAuthenticated()) await api.put(`/transport-bookings/${cleanId}/status`, { action: status });
     const bookings = getStored('ts_transport_bookings', SEED_TRANSPORT_BOOKINGS);
     const updated = bookings.map(b => b.id === bookingId ? { ...b, status } : b);
     setStored('ts_transport_bookings', updated);
-    const cleanId = String(bookingId).replace(/\D/g, '') || 1;
-    api.put(`/transport-bookings/${cleanId}/status`, { action: status }).catch(() => {});
     return { success: true };
   },
 
@@ -1276,18 +1416,18 @@ export const dashboardService = {
   },
 
   updateGuideRequestStatus: async (requestId, status) => {
+    const mappedBookingStatus = status === 'Accepted' || status === 'Completed' ? 'Confirmed' : (status === 'Rejected' ? 'Cancelled' : status);
+    const cleanId = String(requestId).replace(/\D/g, '') || 1;
+    if (isServerAuthenticated()) await api.put(`/agent-bookings/${cleanId}/status`, { action: mappedBookingStatus });
+
     const requests = getStored('ts_guide_requests', SEED_GUIDE_REQUESTS);
     const updated = requests.map(r => r.id === requestId ? { ...r, status } : r);
     setStored('ts_guide_requests', updated);
 
     // Also update any matching booking in ts_trip_requests
     const tripRequests = getStored('ts_trip_requests', []);
-    const mappedBookingStatus = status === 'Accepted' || status === 'Completed' ? 'Confirmed' : (status === 'Rejected' ? 'Cancelled' : status);
     const updatedTrips = tripRequests.map(t => (t.display_id === requestId || `G-${t.booking_id}` === requestId || `G-${t.id}` === requestId) ? { ...t, status: mappedBookingStatus } : t);
     setStored('ts_trip_requests', updatedTrips);
-
-    const cleanId = String(requestId).replace(/\D/g, '') || 1;
-    api.put(`/agent-bookings/${cleanId}/status`, { action: mappedBookingStatus }).catch(() => {});
     return { success: true };
   },
 

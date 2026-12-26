@@ -40,6 +40,44 @@ p {
   color: var(--color-text-dark);
 }
 
+/* Shared list/map toggle switch — loaded globally so it renders properly before lazy map chunk loads */
+.ts-view-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  background: #f1f5f9;
+  padding: 4px;
+  border-radius: 9999px;
+  gap: 6px;
+  border: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.ts-toggle-option {
+  padding: 0.42rem 0.9rem;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: none;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.ts-toggle-option:hover {
+  color: #0f172a;
+}
+
+.ts-toggle-option.active {
+  background: #ffffff;
+  color: #8c5a37;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
 /* Custom luxury scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
