@@ -49,5 +49,17 @@ jobs:
       - name: Execute Automated Test Suite
         run: npm test
 
-      - name: Production Bundle Compilation
+      - name: Production Bundle Compilation & Secret-Leak Gate
         run: npm run build
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Python Backend Dependencies
+        run: pip install -r requirements.txt
+
+      - name: Execute Flask Backend Test Suite
+        run: python -m unittest server/test_flask_runtime.py server/test/test_flask_partner_workflows.py
