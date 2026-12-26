@@ -379,6 +379,8 @@
 }
 
 .support-primary-link {
+  border: none;
+  cursor: pointer;
   padding: 11px 15px;
   color: #fff;
   background: var(--color-primary);

@@ -1,5 +1,6 @@
 import { Suspense, useMemo, useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import dialogCloseRef from '../../../utils/dialogCloseRef';
 import { ArrowRight, BedDouble, Check, Globe, Heart, LayoutGrid, MapPin, Search, ShieldCheck, Star, X } from 'lucide-react';
 import './Hotels.css';
 import '../../../styles/showcase-skin.css';
@@ -217,7 +218,7 @@ export default function HotelsPage() {
       <section className="hotel-search-panel">
         <div className="hotel-search-input">
           <Search size={18} />
-          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search city, hotel, or experience" />
+          <input id="hotel-search-input" aria-label="Search city, hotel, or experience" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search city, hotel, or experience" />
         </div>
         <label>
           Price / night
@@ -282,7 +283,12 @@ export default function HotelsPage() {
               <div className="hotel-card-image">
                 <SmartImage src={hotel.image} alt={hotel.name} sizes="(max-width: 620px) 92vw, (max-width: 900px) 48vw, 31vw" />
                 <span>{hotel.badge}</span>
-                <button className={saved.includes(hotel.id) ? 'saved' : ''} onClick={() => toggleSave(hotel.id)}>
+                <button
+                  aria-label={`Save ${hotel.name}`}
+                  aria-pressed={saved.includes(hotel.id)}
+                  className={saved.includes(hotel.id) ? 'saved' : ''}
+                  onClick={() => toggleSave(hotel.id)}
+                >
                   <Heart size={17} fill={saved.includes(hotel.id) ? 'currentColor' : 'none'} />
                 </button>
               </div>
@@ -323,14 +329,14 @@ export default function HotelsPage() {
 
       {selected && createPortal(
         <div className="hotel-backdrop" onClick={() => setSelected(null)}>
-          <form className="hotel-booking" onClick={e => e.stopPropagation()} onSubmit={reserve}>
-            <button type="button" className="hotel-modal-close" onClick={() => setSelected(null)}>
+          <form className="hotel-booking" role="dialog" aria-modal="true" aria-labelledby="hotel-room-title" onClick={e => e.stopPropagation()} onSubmit={reserve}>
+            <button type="button" ref={dialogCloseRef} className="hotel-modal-close" aria-label="Close room details" onClick={() => setSelected(null)}>
               <X size={18} />
             </button>
             <SmartImage src={selected.image} alt={selected.name} sizes="(max-width: 620px) 100vw, 560px" />
             <div className="hotel-booking-body">
               <span className="hotel-eyebrow dark">{selected.type}</span>
-              <h2>{selected.name}</h2>
+              <h2 id="hotel-room-title">{selected.name}</h2>
               <p><MapPin size={14} /> {selected.city}</p>
               <label>Room type
                 <select value={selectedRoomTypeId} onChange={event => {

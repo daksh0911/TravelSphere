@@ -132,7 +132,7 @@
   color: var(--color-text-dark);
 }
 
-.register-story h1 em, .register-form-head h2 em {
+.register-story h1 em, .register-form-head :is(h1, h2) em {
   font-family: var(--font-family-heading);
   color: var(--color-primary);
   font-weight: 400;
@@ -264,7 +264,7 @@
   margin: 0 auto 24px;
 }
 
-.register-form-head h2 {
+.register-form-head :is(h1, h2) {
   font-family: var(--font-family-heading);
   font-size: clamp(2.5rem, 4vw, 4rem);
   line-height: 0.92;
@@ -273,7 +273,7 @@
   color: var(--color-text-dark);
 }
 
-.register-form-head h2 em {
+.register-form-head :is(h1, h2) em {
   color: var(--color-primary);
 }
 
@@ -837,7 +837,7 @@
   .register-form-head {
     align-items: flex-start;
   }
-  .register-form-head h2 {
+  .register-form-head :is(h1, h2) {
     font-size: 3rem;
   }
   .form-step {

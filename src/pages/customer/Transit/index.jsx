@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
+import dialogCloseRef from '../../../utils/dialogCloseRef';
 import { 
   Plane, 
   Train, 
@@ -675,6 +676,7 @@ export default function TransitPage() {
               <button
                 type="button"
                 aria-label="Close passenger details"
+                ref={dialogCloseRef}
                 onClick={() => setSelectedTransit(null)}
                 style={{ border: '1px solid #e7e5e4', background: '#fafaf9', borderRadius: '999px', width: '32px', height: '32px', cursor: 'pointer', fontWeight: 700 }}
               >

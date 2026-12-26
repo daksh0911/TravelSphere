@@ -2,6 +2,7 @@ import { Suspense, useMemo, useState, useEffect } from 'react';
 import { ArrowRight, Check, Clock3, FileDown, Globe, Heart, LayoutGrid, MapPin, Search, ShieldCheck, Star, Users, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSearchParams, Link } from 'react-router-dom';
+import dialogCloseRef from '../../../utils/dialogCloseRef';
 import api, { isServerAuthenticated } from '../../../services/api';
 import './TourPackages.css';
 import '../../../styles/showcase-skin.css';
@@ -469,7 +470,7 @@ export default function TourPackagesPage() {
               exit={{ y: '100%' }}
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
             >
-              <button type="button" className="modal-close" onClick={() => setCompareOpen(false)} aria-label="Close comparison"><X size={18} /></button>
+              <button type="button" ref={dialogCloseRef} className="modal-close" onClick={() => setCompareOpen(false)} aria-label="Close comparison"><X size={18} /></button>
               <span className="market-eyebrow">TRAVELSPHERE COMPARISON</span>
               <h2>Choose the route<br /><em>that feels right.</em></h2>
               <div className="compare-table">

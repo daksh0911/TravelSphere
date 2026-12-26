@@ -1,6 +1,6 @@
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, CalendarDays, Globe, Heart, LayoutGrid, MapPin, Search, Sparkles, X } from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import '../../../styles/showcase-skin.css';
 import './Destinations.css';
@@ -22,6 +22,13 @@ export default function DestinationsPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get('q') || searchParams.get('search') || '';
+  const searchInput = useRef(null);
+  const navigationType = useNavigationType();
+  useLayoutEffect(() => {
+    // Restore links and history without overwriting newer keystrokes as router
+    // transitions from our own replace() calls finish.
+    if (navigationType !== 'REPLACE') searchInput.current.value = query;
+  }, [navigationType, query]);
   const requestedRegion = searchParams.get('region');
   const region = REGIONS.includes(requestedRegion) ? requestedRegion : 'All regions';
   const [country, setCountry] = useState('All countries');
@@ -52,6 +59,7 @@ export default function DestinationsPage() {
   };
 
   const clearSearch = () => {
+    searchInput.current.value = '';
     setCountry('All countries');
     const newParams = new URLSearchParams(searchParams);
     newParams.delete('q');
@@ -110,7 +118,8 @@ export default function DestinationsPage() {
           <div className="destination-search">
             <Search size={18}/>
             <input 
-              value={query} 
+              ref={searchInput}
+              defaultValue={query}
               onChange={e => handleQueryChange(e.target.value)} 
               placeholder="Search by city, country, beaches, culture, season..."
               aria-label="Search destinations"

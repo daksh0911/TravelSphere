@@ -456,8 +456,9 @@
 .compare-bar {
   position: fixed;
   bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
+  /* Motion owns transform during entry and exit. */
+  inset-inline: 0;
+  margin-inline: auto;
   width: min(620px, calc(100% - 28px));
   background: var(--color-bg-white);
   color: var(--color-text-dark);
@@ -501,6 +502,29 @@
 
 .compare-bar > button:first-of-type:hover {
   color: var(--color-primary);
+}
+
+@media (max-width: 1040px) {
+  .compare-bar {
+    bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Keep the comparison checkboxes reachable between filters and the bar
+   when a phone is turned sideways. */
+@media (max-height: 500px) {
+  .package-toolbar {
+    position: relative;
+    top: auto;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1040px) and (max-height: 500px) {
+  .compare-bar {
+    margin-left: 14px;
+    width: min(620px, calc(100% - 210px));
+    bottom: 18px;
+  }
 }
 
 /* ── Toast Notifications ──────────────────────────────────────── */
@@ -813,9 +837,24 @@
   }
 
   .compare-bar {
-    bottom: 10px;
     width: calc(100% - 20px);
-    padding: 13px;
+    padding: 10px 12px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .compare-bar div {
+    flex-basis: 100%;
+  }
+
+  .compare-bar .package-book {
+    width: auto;
+    flex: 1;
+  }
+
+  .compare-bar > button:first-of-type {
+    min-width: 54px;
+    font-size: 12px;
   }
 
   .booking-backdrop {

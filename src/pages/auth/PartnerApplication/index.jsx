@@ -52,7 +52,7 @@ export default function PartnerApplicationPage() {
         <div className="register-form-head">
           <div>
             <span className="register-eyebrow dark">PARTNER ONBOARDING</span>
-            <h2>Apply to work<br /><em>with TravelSphere.</em></h2>
+            <h1>Apply to work<br /><em>with TravelSphere.</em></h1>
           </div>
         </div>
         {error && <div className="register-message error" role="alert"><AlertCircle size={17} />{error}</div>}

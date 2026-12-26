@@ -62,7 +62,11 @@ export default function SupportPage() {
           <h1>Real people.<br /><em>Real help.</em></h1>
           <p>Find a clear answer, check a common travel question, or send a ticket that gives our team enough context to help quickly.</p>
           <div className="support-hero-actions">
-            <a href="#message" className="support-primary-link">Send a support ticket <ArrowRight size={15} /></a>
+            <button type="button" className="support-primary-link" onClick={() => {
+              const card = document.getElementById('message');
+              card.querySelector('input, button')?.focus({ preventScroll: true });
+              card.scrollIntoView({ block: 'start' });
+            }}>Send a support ticket <ArrowRight size={15} /></button>
             <button type="button" onClick={() => setUrgentModalOpen(true)} className="support-text-link"><Phone size={14} /> Urgent travel line</button>
           </div>
         </div>

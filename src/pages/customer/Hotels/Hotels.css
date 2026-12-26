@@ -403,16 +403,23 @@
 
 .hotel-booking {
   width: min(880px, 100%);
-  max-height: calc(100vh - 40px);
-  overflow: auto;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: grid;
   grid-template-columns: 1fr 1fr;
   position: relative;
   background: var(--color-bg-white);
   border: 1px solid rgba(163, 123, 92, 0.15);
   border-radius: 17px;
-  overflow: hidden;
   box-shadow: var(--shadow-md);
+}
+
+.hotel-booking .hotel-modal-close {
+  z-index: 1;
+  background: var(--color-bg-white);
+  display: grid;
+  place-items: center;
 }
 
 .hotel-booking > .smart-image {
@@ -647,7 +654,11 @@
 
   .hotel-booking {
     display: block;
-    max-height: calc(100vh - 20px);
+  }
+
+  .hotel-booking .hotel-modal-close {
+    width: 44px;
+    height: 44px;
   }
 
   .hotel-booking > .smart-image {
