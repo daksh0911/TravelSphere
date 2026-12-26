@@ -552,7 +552,7 @@ const AdminDashboard = () => {
     { month: date.toLocaleString(undefined, { month: 'short' }), revenue: 0, bookings: 0 }
   ]));
   (data.bookings || []).forEach(booking => {
-    const dateValue = String(booking.schedule || '').split(' to ')[0];
+    const dateValue = String(booking.created_at || booking.start_date || booking.schedule || '').split(' to ')[0];
     const bookingDate = new Date(dateValue);
     if (Number.isNaN(bookingDate.getTime()) || String(booking.status).toLowerCase() === 'cancelled') return;
     const key = `${bookingDate.getFullYear()}-${String(bookingDate.getMonth() + 1).padStart(2, '0')}`;
@@ -704,7 +704,7 @@ const AdminDashboard = () => {
                     <div className="kpi-body">
                       <span className="kpi-label">Open Support Tickets</span>
                       <h3 className="kpi-value">{data.stats.openComplaints}<span> Complaints</span></h3>
-                      <span className="kpi-trend amber">Action Required</span>
+                      <span className={`kpi-trend ${data.stats.openComplaints > 0 ? 'amber' : 'green'}`}>{data.stats.openComplaints > 0 ? 'Action Required' : 'All clear'}</span>
                     </div>
                   </div>
                 </div>

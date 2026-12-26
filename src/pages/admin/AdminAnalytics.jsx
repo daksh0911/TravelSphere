@@ -29,7 +29,7 @@ export default function AdminAnalytics({
 }) {
   const { currency, convert, formatPrice } = useCurrency();
   const [compactChart, setCompactChart] = useState(false);
-  const animateCharts = compactChart ? false : 'auto';
+  const animateCharts = false;
   // The chart data is already converted. Only shorten the axis, keeping exact prices in the tooltip.
   const revenueTicks = useMemo(() => new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', {
     style: 'currency',
