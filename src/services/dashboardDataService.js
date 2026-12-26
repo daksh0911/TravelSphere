@@ -1338,24 +1338,28 @@ export const dashboardService = {
       const vehData = vehRes.status === 'fulfilled' ? vehRes.value?.data : null;
       const bksData = bksRes.status === 'fulfilled' ? bksRes.value?.data : null;
       const liveServices = Array.isArray(vehData?.vehicles) && vehData.vehicles.length > 0
-        ? vehData.vehicles.map(v => ({
-            id: v.vehicle_id || v.id,
-            serviceType: String(v.type || 'Car').charAt(0).toUpperCase() + String(v.type || 'Car').slice(1),
-            title: v.model || 'Transport Service',
-            origin: 'Hub Terminal',
-            destination: 'Destination Hub',
-            departureTime: '09:00 AM',
-            arrivalTime: '12:00 PM',
-            duration: '3h 00m',
-            price: Number(v.price_per_day || 0),
-            seatsTotal: Number(v.capacity || 4),
-            seatsAvailable: Number(v.capacity || 4),
-            vehicleName: v.model || 'Fleet Vehicle',
-            model: v.model || 'Fleet Vehicle',
-            imageUrl: v.image_url || '/vehicle-images/mercedes-e-class.webp',
-            status: 'On Schedule',
-            is_active: true
-          }))
+        ? vehData.vehicles.map(v => {
+            const kind = String(v.type || 'car').toLowerCase();
+            const serviceLabel = kind === 'flight' ? 'Scheduled Flight Service' : kind === 'train' ? 'High-Speed Rail Service' : kind === 'bus' ? 'Executive Coach Service' : 'Chauffeur & Self-Drive';
+            return {
+              id: v.vehicle_id || v.id,
+              serviceType: kind.charAt(0).toUpperCase() + kind.slice(1),
+              title: v.model || 'Transport Service',
+              origin: 'Primary Hub',
+              destination: 'Assigned Route',
+              departureTime: '09:00 AM',
+              arrivalTime: '12:00 PM',
+              duration: '3h 00m',
+              price: Number(v.price_per_day || 0),
+              seatsTotal: Number(v.capacity || 4),
+              seatsAvailable: Number(v.capacity || 4),
+              vehicleName: serviceLabel,
+              model: `${Number(v.capacity || 4)} seats`,
+              imageUrl: v.image_url || '/vehicle-images/mercedes-e-class.webp',
+              status: 'On Schedule',
+              is_active: true
+            };
+          })
         : localData.services;
       const liveBookings = Array.isArray(bksData?.bookings)
         ? bksData.bookings.map(b => ({

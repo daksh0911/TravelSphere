@@ -208,6 +208,12 @@ const GuideDashboard = () => {
                 </div>
 
                 <div className="requests-grid">
+                  {requests.length === 0 && (
+                    <div style={{ gridColumn: '1 / -1', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '2rem 1.25rem', textAlign: 'center', color: '#475569' }}>
+                      <strong style={{ display: 'block', fontSize: '1.05rem', color: '#0f172a', marginBottom: '0.35rem' }}>No incoming tour requests yet</strong>
+                      <span style={{ fontSize: '0.88rem' }}>When travelers book guided tours assigned to your profile, requests will appear here automatically.</span>
+                    </div>
+                  )}
                   {requests.map(req => {
                     const normStatus = String(req.status || '').trim().toLowerCase();
                     const isPending = normStatus === 'pending';

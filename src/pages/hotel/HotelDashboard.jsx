@@ -429,7 +429,7 @@ const HotelDashboard = () => {
                     <div className="kpi-icon"><Calendar size={24} /></div>
                     <div className="kpi-body">
                       <span className="kpi-label">Active Reservations</span>
-                      <h3 className="kpi-value">{reservations.length} Bookings</h3>
+                      <h3 className="kpi-value">{reservations.length} {reservations.length === 1 ? 'Booking' : 'Bookings'}</h3>
                       <span className="kpi-trend blue">{confirmedReservationsCount} Confirmed · {pendingReservationsCount} Pending</span>
                     </div>
                   </div>
@@ -439,7 +439,7 @@ const HotelDashboard = () => {
                     <div className="kpi-body">
                       <span className="kpi-label">Gross Property Revenue</span>
                       <h3 className="kpi-value">{formatPrice(grossRevenue)}</h3>
-                      <span className="kpi-trend green"><TrendingUp size={14} /> +14.2% vs last month</span>
+                      <span className="kpi-trend green"><TrendingUp size={14} /> {confirmedReservationsCount} confirmed · {reservations.length} live</span>
                     </div>
                   </div>
                 </div>

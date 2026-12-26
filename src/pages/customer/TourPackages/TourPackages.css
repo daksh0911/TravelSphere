@@ -759,7 +759,15 @@
   }
 
   .package-search {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 9px;
     margin-bottom: 12px;
+  }
+
+  .package-search svg {
+    flex-shrink: 0;
   }
 
   .category-scroll {
