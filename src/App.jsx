@@ -8,6 +8,7 @@ import GlobalExperienceLayer from './components/common/GlobalExperienceLayer';
 import SiteCommandCenter from './components/common/SiteCommandCenter';
 import Toaster from './components/common/Toaster';
 import ErrorBoundary from './components/common/ErrorBoundary';
+import NetworkStatusBanner from './components/common/NetworkStatusBanner';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 const LiveTravelMessenger = lazyWithRetry(() => import('./components/common/LiveTravelMessenger'));
 
@@ -24,6 +25,7 @@ function App() {
       <AuthProvider>
         <CurrencyProvider>
           <GlobalExperienceLayer />
+          <NetworkStatusBanner />
           <HashRouter>
             <SiteCommandCenter />
             <Toaster />

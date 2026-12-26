@@ -1532,6 +1532,9 @@ export const dashboardService = {
   },
 
   saveGuideProfile: async (profileData) => {
+    if (isServerAuthenticated()) {
+      await api.put('/provider/profile', profileData);
+    }
     setStored('ts_guide_profile', profileData);
     return { success: true };
   },
@@ -1557,8 +1560,33 @@ export const dashboardService = {
   },
 
   saveAdminProfile: async (profile) => {
+    if (isServerAuthenticated()) {
+      await api.put('/provider/profile', profile);
+    }
     setStored('ts_admin_profile', profile);
     return { success: true };
+  },
+
+  saveTransportProfile: async (profile) => {
+    if (isServerAuthenticated()) {
+      await api.put('/provider/profile', profile);
+    }
+    setStored('ts_transport_company', profile);
+    return { success: true };
+  },
+
+  saveHotelManagerProfile: async (profile) => {
+    if (isServerAuthenticated()) {
+      await api.put('/provider/profile', profile);
+    }
+    setStored('ts_hotel_manager_profile', profile);
+    return { success: true };
+  },
+
+  getProviderProfile: async () => {
+    if (!isServerAuthenticated()) return null;
+    const res = await api.get('/provider/profile');
+    return res.data?.profile || null;
   },
 
   toggleDestinationActive: async (destId) => {

@@ -343,11 +343,12 @@ const AdminDashboard = () => {
 
   const handleSaveAdminProfile = async (e) => {
     e.preventDefault();
-    await dashboardService.saveAdminProfile(adminProfile);
     try {
-      localStorage.setItem('ts_admin_profile', JSON.stringify(adminProfile));
-    } catch { /* ignore */ }
-    setProfileMsg('Admin profile updated successfully!');
+      await dashboardService.saveAdminProfile(adminProfile);
+      setProfileMsg('Admin profile saved to database!');
+    } catch (err) {
+      setProfileMsg(err.response?.data?.message || 'Could not save admin profile. Please try again.');
+    }
     setTimeout(() => setProfileMsg(''), 3000);
   };
 

@@ -349,9 +349,11 @@ const HotelDashboard = () => {
       }
     }
     try {
-      localStorage.setItem('ts_hotel_manager_profile', JSON.stringify(managerProfile));
-    } catch { /* ignore */ }
-    setActionMsg('Manager profile, credentials, and staff records updated successfully!');
+      await dashboardService.saveHotelManagerProfile(managerProfile);
+      setActionMsg('Manager profile and verification details saved to database!');
+    } catch (err) {
+      setActionMsg(err.response?.data?.message || 'Could not save manager profile. Please try again.');
+    }
     setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
     setTimeout(() => setActionMsg(''), 4000);
   };

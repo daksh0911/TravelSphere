@@ -122,8 +122,12 @@ const GuideDashboard = () => {
     };
     setProfile(cleaned);
     setProfileFormData(cleaned);
-    await dashboardService.saveGuideProfile(cleaned);
-    setActionMsg('Tour Guide Profile & Rates updated successfully!');
+    try {
+      await dashboardService.saveGuideProfile(cleaned);
+      setActionMsg('Tour Guide Profile & Rates saved to database!');
+    } catch (err) {
+      setActionMsg(err.response?.data?.message || 'Could not save guide profile. Please try again.');
+    }
     setShowProfileModal(false);
     setTimeout(() => setActionMsg(''), 3000);
   };

@@ -92,9 +92,32 @@ const TransportDashboard = () => {
 
   const loadTransportData = async () => {
     try {
-      const res = await dashboardService.getTransportData();
+      const [res, dbProf] = await Promise.all([
+        dashboardService.getTransportData(),
+        dashboardService.getProviderProfile().catch(() => null),
+      ]);
       setServices(res.services);
       setBookings(res.bookings);
+      if (dbProf && dbProf.company_name) {
+        const parseArr = (val) => {
+          if (Array.isArray(val)) return val.join(', ');
+          if (typeof val === 'string') {
+            try { const p = JSON.parse(val); return Array.isArray(p) ? p.join(', ') : val; } catch { return val; }
+          }
+          return '';
+        };
+        setCompanyProfile(prev => ({
+          ...prev,
+          companyName: dbProf.company_name || prev.companyName,
+          licenseNumber: dbProf.business_license || prev.licenseNumber,
+          fleetSize: Number(dbProf.fleet_size) || prev.fleetSize,
+          vehicleTypes: parseArr(dbProf.vehicle_types) || prev.vehicleTypes,
+          operatingRegions: parseArr(dbProf.service_regions) || prev.operatingRegions,
+          contactEmail: dbProf.contact_email || prev.contactEmail,
+          contactPhone: dbProf.contact_phone || prev.contactPhone,
+          registeredAddress: dbProf.office_address || prev.registeredAddress,
+        }));
+      }
     } catch (err) {
       console.error('Failed to load transport data:', err);
     } finally {
@@ -119,13 +142,15 @@ const TransportDashboard = () => {
     };
   }, [user, navigate]);
 
-  const handleSaveCompanyProfile = (e) => {
+  const handleSaveCompanyProfile = async (e) => {
     e.preventDefault();
     try {
-      localStorage.setItem('ts_transport_company', JSON.stringify(companyProfile));
-    } catch { /* ignore */ }
-    setCompanyMsg('Transport company profile and fleet license updated successfully!');
-    setTimeout(() => setCompanyMsg(''), 3000);
+      await dashboardService.saveTransportProfile(companyProfile);
+      setCompanyMsg('Transport company profile saved to database!');
+    } catch (err) {
+      setCompanyMsg(err.response?.data?.message || 'Could not save company profile. Please try again.');
+    }
+    setTimeout(() => setCompanyMsg(''), 3500);
   };
 
   const getPresetForServiceType = (serviceType) => {

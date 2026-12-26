@@ -183,6 +183,8 @@ def add_security_headers(response):
     response.headers['Referrer-Policy'] = 'no-referrer'
     response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
     response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
+    if request.path.startswith('/api/'):
+        response.headers['X-Request-Id'] = getattr(g, 'request_id', None) or secrets.token_hex(8)
     if request.method == 'GET' and response.status_code == 200 and 'Cache-Control' not in response.headers:
         public_catalog_prefixes = (
             '/api/packages', '/api/destinations', '/api/hotels', '/api/vehicles',
@@ -199,6 +201,8 @@ def add_security_headers(response):
 
 @app.before_request
 def protect_api_surface():
+    if request.path.startswith('/api/'):
+        g.request_id = secrets.token_hex(8)
     if request.method == 'OPTIONS' or not request.path.startswith('/api/'):
         return None
     key = f"{request.remote_addr}:{'auth' if request.path.startswith('/api/auth/') else 'api'}"
@@ -367,7 +371,33 @@ def packages_collection():
         return jsonify({'success': True, 'packages': [], 'offline': True})
     try:
         with conn.cursor() as cursor:
-            cursor.execute("SELECT * FROM packages WHERE is_active = 1 ORDER BY package_id ASC")
+            where = ["is_active = 1"]
+            params = []
+            q = (request.args.get('q') or '').strip()[:100]
+            if q:
+                like = f"%{q}%"
+                where.append("(title LIKE %s OR location LIKE %s OR description LIKE %s)")
+                params.extend([like, like, like])
+            category = (request.args.get('category') or '').strip()[:100]
+            if category and category.lower() not in ('all', 'all packages'):
+                where.append("LOWER(category) LIKE %s")
+                params.append(f"%{category.lower()}%")
+            max_price = request.args.get('maxPrice')
+            if max_price:
+                try:
+                    where.append("price <= %s")
+                    params.append(float(max_price))
+                except (TypeError, ValueError):
+                    pass
+            sort_key = (request.args.get('sort') or '').strip().lower()
+            order_by = "package_id ASC"
+            if sort_key == 'price':
+                order_by = "price ASC, package_id ASC"
+            elif sort_key == 'price_desc':
+                order_by = "price DESC, package_id ASC"
+            elif sort_key == 'rating':
+                order_by = "rating DESC, package_id ASC"
+            cursor.execute(f"SELECT * FROM packages WHERE {' AND '.join(where)} ORDER BY {order_by}", tuple(params))
             packages = cursor.fetchall()
         return jsonify({'success': True, 'packages': packages})
     except Exception:
@@ -2304,6 +2334,186 @@ def flask_reject_provider(role, provider_id):
         return jsonify({'success': True, 'message': f"Provider #{provider_id} ({role}) rejected."})
     finally:
         conn.close()
+
+
+# ----------------- UNIFIED PARTNER & ADMIN PROFILE PERSISTENCE -----------------
+@app.route('/api/provider/profile', methods=['GET', 'PUT'])
+@require_auth
+def flask_provider_profile():
+    uid = int(g.auth['sub'])
+    role = str(g.auth.get('role') or '').upper()
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            if role in ('ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN'):
+                if request.method == 'GET':
+                    cursor.execute("SELECT admin_id AS id, name, email, phone, avatar_url FROM admin WHERE admin_id = %s", (uid,))
+                    return jsonify({'success': True, 'profile': cursor.fetchone() or {}})
+                data = request.get_json(silent=True) or {}
+                cursor.execute(
+                    "UPDATE admin SET name = COALESCE(%s, name), phone = COALESCE(%s, phone), avatar_url = COALESCE(%s, avatar_url) WHERE admin_id = %s",
+                    (
+                        str(data['name']).strip()[:100] if data.get('name') else None,
+                        str(data['phone']).strip()[:40] if 'phone' in data else None,
+                        str(data['avatarUrl'] if 'avatarUrl' in data else data.get('photoUrl')).strip()[:500] if ('avatarUrl' in data or 'photoUrl' in data) else None,
+                        uid
+                    )
+                )
+                cursor.execute("SELECT admin_id AS id, name, email, phone, avatar_url FROM admin WHERE admin_id = %s", (uid,))
+                return jsonify({'success': True, 'profile': cursor.fetchone() or {}, 'message': 'Admin profile saved to database.'})
+
+            if role == 'TRANSPORT_PROVIDER':
+                if request.method == 'GET':
+                    cursor.execute("SELECT * FROM transport_providers WHERE user_id = %s LIMIT 1", (uid,))
+                    return jsonify({'success': True, 'profile': cursor.fetchone() or {}})
+                data = request.get_json(silent=True) or {}
+                vtypes = data.get('vehicleTypes')
+                vregions = data.get('operatingRegions')
+                vtypes_json = json.dumps([s.strip() for s in str(vtypes).split(',') if s.strip()]) if isinstance(vtypes, str) else (json.dumps(vtypes) if isinstance(vtypes, list) else None)
+                vreg_json = json.dumps([s.strip() for s in str(vregions).split(',') if s.strip()]) if isinstance(vregions, str) else (json.dumps(vregions) if isinstance(vregions, list) else None)
+                fleet_val = None
+                if data.get('fleetSize') is not None and str(data.get('fleetSize')) != '':
+                    try:
+                        fleet_val = max(1, min(10000, int(data['fleetSize'])))
+                    except (TypeError, ValueError):
+                        fleet_val = None
+                cursor.execute(
+                    """UPDATE transport_providers
+                       SET company_name = COALESCE(%s, company_name),
+                           business_license = COALESCE(%s, business_license),
+                           fleet_size = COALESCE(%s, fleet_size),
+                           vehicle_types = COALESCE(%s, vehicle_types),
+                           service_regions = COALESCE(%s, service_regions),
+                           contact_email = COALESCE(%s, contact_email),
+                           contact_phone = COALESCE(%s, contact_phone),
+                           office_address = COALESCE(%s, office_address)
+                       WHERE user_id = %s""",
+                    (
+                        str(data['companyName']).strip()[:150] if data.get('companyName') else None,
+                        str(data['licenseNumber']).strip()[:100] if 'licenseNumber' in data else None,
+                        fleet_val,
+                        vtypes_json,
+                        vreg_json,
+                        str(data['contactEmail']).strip()[:150] if 'contactEmail' in data else None,
+                        str(data['contactPhone']).strip()[:30] if 'contactPhone' in data else None,
+                        str(data['registeredAddress']).strip()[:500] if 'registeredAddress' in data else None,
+                        uid
+                    )
+                )
+                cursor.execute("SELECT * FROM transport_providers WHERE user_id = %s LIMIT 1", (uid,))
+                return jsonify({'success': True, 'profile': cursor.fetchone() or {}, 'message': 'Transport profile saved to database.'})
+
+            if role == 'HOTEL_MANAGER':
+                if request.method == 'GET':
+                    cursor.execute("SELECT hm.*, u.name AS manager_name, u.phone AS manager_phone FROM hotel_managers hm JOIN users u ON u.user_id = hm.user_id WHERE hm.user_id = %s LIMIT 1", (uid,))
+                    return jsonify({'success': True, 'profile': cursor.fetchone() or {}})
+                data = request.get_json(silent=True) or {}
+                if data.get('fullName') or data.get('phone'):
+                    cursor.execute(
+                        "UPDATE users SET name = COALESCE(%s, name), phone = COALESCE(%s, phone) WHERE user_id = %s",
+                        (str(data['fullName']).strip()[:100] if data.get('fullName') else None, str(data['phone']).strip()[:40] if 'phone' in data else None, uid)
+                    )
+                cursor.execute(
+                    "UPDATE hotel_managers SET hotel_name = COALESCE(%s, hotel_name), contact_phone = COALESCE(%s, contact_phone), contact_email = COALESCE(%s, contact_email) WHERE user_id = %s",
+                    (
+                        str(data['propertyAssigned']).strip()[:150] if data.get('propertyAssigned') else None,
+                        str(data['phone']).strip()[:30] if 'phone' in data else None,
+                        str(data['email']).strip()[:150] if 'email' in data else None,
+                        uid
+                    )
+                )
+                cursor.execute("SELECT * FROM hotel_managers WHERE user_id = %s LIMIT 1", (uid,))
+                return jsonify({'success': True, 'profile': cursor.fetchone() or {}, 'message': 'Hotel manager profile saved to database.'})
+
+            if role == 'TOUR_GUIDE':
+                if request.method == 'GET':
+                    cursor.execute("SELECT * FROM tour_guides WHERE user_id = %s LIMIT 1", (uid,))
+                    return jsonify({'success': True, 'profile': cursor.fetchone() or {}})
+                data = request.get_json(silent=True) or {}
+                langs = data.get('languages')
+                langs_json = json.dumps([s.strip() for s in str(langs).split(',') if s.strip()]) if isinstance(langs, str) else (json.dumps(langs) if isinstance(langs, list) else None)
+                rate_val = None
+                if data.get('dailyRate') is not None and str(data.get('dailyRate')) != '':
+                    try:
+                        rate_val = max(1.0, min(100000.0, float(data['dailyRate'])))
+                    except (TypeError, ValueError):
+                        rate_val = None
+                active_val = None
+                if 'status' in data:
+                    active_val = 0 if str(data['status']).lower() in ('unavailable', 'offline', 'paused') else 1
+                cursor.execute(
+                    """UPDATE tour_guides
+                       SET name = COALESCE(%s, name),
+                           bio = COALESCE(%s, bio),
+                           location = COALESCE(%s, location),
+                           languages = COALESCE(%s, languages),
+                           price_per_day = COALESCE(%s, price_per_day),
+                           photo_url = COALESCE(%s, photo_url),
+                           is_active = COALESCE(%s, is_active)
+                       WHERE user_id = %s""",
+                    (
+                        str(data['name']).strip()[:100] if data.get('name') else None,
+                        str(data['bio']).strip()[:2000] if 'bio' in data else None,
+                        str(data['location']).strip()[:200] if 'location' in data else None,
+                        langs_json,
+                        rate_val,
+                        str(data['avatarUrl']).strip()[:500] if data.get('avatarUrl') else None,
+                        active_val,
+                        uid
+                    )
+                )
+                cursor.execute("SELECT * FROM tour_guides WHERE user_id = %s LIMIT 1", (uid,))
+                return jsonify({'success': True, 'profile': cursor.fetchone() or {}, 'message': 'Tour guide profile saved to database.'})
+
+            if role == 'TRAVEL_AGENT':
+                if request.method == 'GET':
+                    cursor.execute("SELECT * FROM travel_agents WHERE user_id = %s LIMIT 1", (uid,))
+                    return jsonify({'success': True, 'profile': cursor.fetchone() or {}})
+                data = request.get_json(silent=True) or {}
+                cursor.execute(
+                    """UPDATE travel_agents
+                       SET agency_name = COALESCE(%s, agency_name),
+                           license_number = COALESCE(%s, license_number),
+                           contact_email = COALESCE(%s, contact_email),
+                           contact_phone = COALESCE(%s, contact_phone),
+                           office_address = COALESCE(%s, office_address)
+                       WHERE user_id = %s""",
+                    (
+                        str(data['agencyName']).strip()[:150] if data.get('agencyName') else None,
+                        str(data['licenseNumber']).strip()[:100] if 'licenseNumber' in data else None,
+                        str(data['contactEmail']).strip()[:150] if 'contactEmail' in data else None,
+                        str(data['contactPhone']).strip()[:30] if 'contactPhone' in data else None,
+                        str(data['officeAddress']).strip()[:500] if 'officeAddress' in data else None,
+                        uid
+                    )
+                )
+                cursor.execute("SELECT * FROM travel_agents WHERE user_id = %s LIMIT 1", (uid,))
+                return jsonify({'success': True, 'profile': cursor.fetchone() or {}, 'message': 'Agency profile saved to database.'})
+
+            return jsonify({'success': False, 'message': 'Profile endpoint is restricted to staff and partner roles.'}), 403
+    finally:
+        conn.close()
+
+
+# ----------------- STRUCTURED JSON API ERROR HANDLERS -----------------
+@app.errorhandler(404)
+def api_not_found(_err):
+    return jsonify({'success': False, 'message': 'Endpoint not found.', 'requestId': getattr(g, 'request_id', '')}), 404
+
+
+@app.errorhandler(405)
+def api_method_not_allowed(_err):
+    return jsonify({'success': False, 'message': 'HTTP method not allowed for this endpoint.', 'requestId': getattr(g, 'request_id', '')}), 405
+
+
+@app.errorhandler(413)
+def api_payload_too_large(_err):
+    return jsonify({'success': False, 'message': 'Request payload is too large.', 'requestId': getattr(g, 'request_id', '')}), 413
+
+
+@app.errorhandler(500)
+def api_server_error(_err):
+    return jsonify({'success': False, 'message': 'An unexpected server error occurred.', 'requestId': getattr(g, 'request_id', '')}), 500
 
 
 if __name__ == '__main__':
