@@ -31,7 +31,7 @@ if (missingReferences.length > 0) {
 
 // Permanent security gate: fail the build if any plaintext demo/seed password leaks into production JS bundles
 const assetsDir = resolve(distDir, 'assets');
-const forbiddenPasswordPattern = /(?:admin|customer|agent|hotel|transport|guide)@2026|Sphere(?:Admin|Customer|Agent|Hotel|Transport|Guide)@2026|(?:admin|customer|agent|hotel|transport|guide)@1234|Reset123|demo123|password123/i;
+const forbiddenPasswordPattern = /(?:admin|customer|agent|hotel|transport|guide)(?:@2026|_ps2027)|Sphere(?:Admin|Customer|Agent|Hotel|Transport|Guide)@2026|(?:admin|customer|agent|hotel|transport|guide)@1234|Reset123|demo123|password123/i;
 if (existsSync(assetsDir)) {
   for (const file of readdirSync(assetsDir)) {
     if (!file.endsWith('.js')) continue;

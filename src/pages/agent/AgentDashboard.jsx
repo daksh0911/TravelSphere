@@ -141,7 +141,7 @@ const AgentDashboard = () => {
       commission_rate: 12.5,
       experience_years: 14,
       destinations_covered: 'Japan, Greece, Switzerland, Maldives, UAE, France',
-      contact_email: user?.email || 'agent@travelsphere.org',
+      contact_email: user?.email || 'agent@travelmail.com',
       contact_phone: '+1 (212) 555-0199',
       office_address: '123 Horizon Blvd, Suite 800, New York, NY 10001',
       accreditation: 'IATA & ASTA Certified Premier Agency'
@@ -158,7 +158,7 @@ const AgentDashboard = () => {
       fullName: user?.name || 'Sarah Jenkins',
       staffId: 'AGT-STAFF-4402',
       title: 'Senior Tour Operations Specialist',
-      email: user?.email || 'agent@travelsphere.org',
+      email: user?.email || 'agent@travelmail.com',
       phone: user?.phone || '+1 (212) 555-0199',
       avatarUrl: user?.avatar_url || '/guide-avatar.svg',
       branchAssigned: 'New York Global Flagship',
@@ -1227,7 +1227,7 @@ const AgentDashboard = () => {
                                     generateBookingPDF({
                                       id: b.id,
                                       guestName: b.customerName,
-                                      email: 'customer@travelsphere.org',
+                                      email: 'customer@travelmail.com',
                                       title: b.packageTitle,
                                       amount: b.amount,
                                       currency,

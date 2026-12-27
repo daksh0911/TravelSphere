@@ -564,27 +564,17 @@ def login():
     if not email or not password:
         return jsonify({'success': False, 'message': 'Email and password are required.'}), 400
 
-    EMAIL_ALIASES = {
-        'admin@travelsphere.org': 'admin@mail.com',
-        'customer@travelsphere.org': 'customer@mail.com',
-        'agent@travelsphere.org': 'agent@mail.com',
-        'hotel@travelsphere.org': 'hotel@mail.com',
-        'transport@travelsphere.org': 'transport@mail.com',
-        'guide@travelsphere.org': 'guide@mail.com'
-    }
-    target_email = EMAIL_ALIASES.get(email, email)
-
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
             table = 'users'
-            cursor.execute("SELECT * FROM users WHERE LOWER(TRIM(email)) = %s OR LOWER(TRIM(email)) = %s", (email, target_email))
+            cursor.execute("SELECT * FROM users WHERE LOWER(TRIM(email)) = %s", (email,))
             user = cursor.fetchone()
             if not user:
                 table = 'admin'
                 cursor.execute(
-                    "SELECT admin_id AS user_id, admin_id AS id, name, email, password, phone, avatar_url, 'ADMIN' AS role, is_active, created_at FROM admin WHERE LOWER(TRIM(email)) = %s OR LOWER(TRIM(email)) = %s",
-                    (email, target_email)
+                    "SELECT admin_id AS user_id, admin_id AS id, name, email, password, phone, avatar_url, 'ADMIN' AS role, is_active, created_at FROM admin WHERE LOWER(TRIM(email)) = %s",
+                    (email,)
                 )
                 user = cursor.fetchone()
 

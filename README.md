@@ -26,7 +26,7 @@ TravelSphere is a full-stack, multi-role Travel Package Management System engine
 | **Tour Guide** | `/#/guide-dashboard` | Incoming tour requests, accept/reject actions, schedule & availability view, DB-backed guide profile |
 | **Customer** | `/#/user-dashboard` | Destination/package/hotel/vehicle browsing, live room availability (`51` room types across `17` hotels), bookings, wishlist, reviews, trip plans, PDF vouchers, multi-currency checkout demo |
 
-*Demo seed accounts use the `<role>@mail.com` pattern (`admin`, `agent`, `hotel`, `transport`, `guide`, `customer`) seeded in `database/seed.sql` with pure bcrypt hashes. Passwords are intentionally excluded from production JS bundles and this README.*
+*Demo seed accounts use the `<role>@travelmail.com` pattern (`admin`, `agent`, `hotel`, `transport`, `guide`, `customer`) seeded in `database/seed.sql` with pure bcrypt hashes. Passwords are intentionally excluded from production JS bundles and this README.*
 
 ---
 

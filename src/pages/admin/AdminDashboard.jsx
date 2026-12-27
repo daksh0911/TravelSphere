@@ -102,7 +102,7 @@ const AdminDashboard = () => {
     } catch { /* ignore */ }
     return {
       name: user?.name || 'System Administrator',
-      email: user?.email || 'admin@travelsphere.org',
+      email: user?.email || 'admin@travelmail.com',
       phone: user?.phone || '+1-555-0100',
       avatar_url: user?.avatar_url || user?.photo_url || '/guide-avatar.svg',
       lastLogin: user?.last_login || ''

@@ -7,17 +7,17 @@ import { formatCurrencyPrice, getStoredCurrency } from '../utils/currencyFormat.
 
 // Initial Mock Seed Data for Dashboards
 const SEED_USERS = [
-  { id: 100, name: 'Admin User', email: 'admin@travelsphere.org', role: 'ADMIN', phone: '+1-555-0100', status: 'ACTIVE', created_at: '2026-05-01' },
-  { id: 101, name: 'Customer User', email: 'customer@travelsphere.org', role: 'CUSTOMER', phone: '+1-555-0192', status: 'ACTIVE', created_at: '2026-08-10' },
+  { id: 100, name: 'Admin User', email: 'admin@travelmail.com', role: 'ADMIN', phone: '+1-555-0100', status: 'ACTIVE', created_at: '2026-05-01' },
+  { id: 101, name: 'Customer User', email: 'customer@travelmail.com', role: 'CUSTOMER', phone: '+1-555-0192', status: 'ACTIVE', created_at: '2026-08-10' },
   { id: 102, name: 'Robert Vance', email: 'robert@example.com', role: 'CUSTOMER', phone: '+1-555-0144', status: 'ACTIVE', created_at: '2026-08-14' },
   { id: 103, name: 'Sophia Reed', email: 'sophia@example.com', role: 'CUSTOMER', phone: '+1-555-0188', status: 'ACTIVE', created_at: '2026-08-20' },
-  { id: 104, name: 'Travel Agent', email: 'agent@travelsphere.org', role: 'TRAVEL_AGENT', phone: '+1-555-0101', status: 'ACTIVE', company: 'Horizon Escapes', created_at: '2026-07-12' },
+  { id: 104, name: 'Travel Agent', email: 'agent@travelmail.com', role: 'TRAVEL_AGENT', phone: '+1-555-0101', status: 'ACTIVE', company: 'Horizon Escapes', created_at: '2026-07-12' },
   { id: 105, name: 'David Miller', email: 'david@wanderlust.com', role: 'TRAVEL_AGENT', phone: '+1-555-0104', status: 'PENDING', company: 'Wanderlust Tours', created_at: '2026-09-01' },
-  { id: 106, name: 'Hotel Manager', email: 'hotel@travelsphere.org', role: 'HOTEL_MANAGER', phone: '+81-75-498-5000', status: 'ACTIVE', company: 'Aman Kyoto', created_at: '2026-06-15' },
+  { id: 106, name: 'Hotel Manager', email: 'hotel@travelmail.com', role: 'HOTEL_MANAGER', phone: '+81-75-498-5000', status: 'ACTIVE', company: 'Aman Kyoto', created_at: '2026-06-15' },
   { id: 107, name: 'Amira Al-Mansoor', email: 'amira@almaharesort.com', role: 'HOTEL_MANAGER', phone: '+971-4-832-9900', status: 'PENDING', company: 'Al Maha Desert Resort & Spa', created_at: '2026-09-04' },
-  { id: 108, name: 'Transport Provider', email: 'transport@travelsphere.org', role: 'TRANSPORT_PROVIDER', phone: '+1-555-0102', status: 'ACTIVE', company: 'Apex Luxury Transports', created_at: '2026-05-11' },
+  { id: 108, name: 'Transport Provider', email: 'transport@travelmail.com', role: 'TRANSPORT_PROVIDER', phone: '+1-555-0102', status: 'ACTIVE', company: 'Apex Luxury Transports', created_at: '2026-05-11' },
   { id: 109, name: 'Carlos Rodriguez', email: 'carlos@speedyfleets.com', role: 'TRANSPORT_PROVIDER', phone: '+1-555-0105', status: 'PENDING', company: 'Speedy Fleet Express', created_at: '2026-09-08' },
-  { id: 110, name: 'Tour Guide', email: 'guide@travelsphere.org', role: 'TOUR_GUIDE', phone: '+1-555-0199', status: 'ACTIVE', company: 'Independent Alpine Guide', created_at: '2026-08-01' },
+  { id: 110, name: 'Tour Guide', email: 'guide@travelmail.com', role: 'TOUR_GUIDE', phone: '+1-555-0199', status: 'ACTIVE', company: 'Independent Alpine Guide', created_at: '2026-08-01' },
   { id: 111, name: 'Yuki Tanaka', email: 'yuki@tokyoguides.jp', role: 'TOUR_GUIDE', phone: '+81-90-5551', status: 'PENDING', company: 'Tokyo Heritage Guides', created_at: '2026-09-10' }
 ];
 
@@ -392,7 +392,7 @@ const SEED_CUSTOM_TRIP_PLANS = [
 
 const SEED_ADMIN_PROFILE = {
   name: 'System Administrator',
-  email: 'admin@travelsphere.org',
+  email: 'admin@travelmail.com',
   phone: '+1-555-0100',
   photoUrl: '/destination-images/swiss-alps.webp',
   role: 'SUPER_ADMIN',

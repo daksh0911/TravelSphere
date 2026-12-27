@@ -93,7 +93,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const res = await login({ email: finalEmail, password });
-      const userRole = res?.user?.role || (finalEmail === 'admin@travelsphere.org' || finalEmail === 'admin@mail.com' ? 'ADMIN' : 'CUSTOMER');
+      const userRole = res?.user?.role || (finalEmail === 'admin@travelmail.com' ? 'ADMIN' : 'CUSTOMER');
       navigate(target(userRole), { replace: true });
     } catch (err) {
       setErrorMessage(err.message || 'Login failed. Please check your credentials.');

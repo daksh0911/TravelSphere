@@ -90,7 +90,7 @@ const HotelDashboard = () => {
       fullName: user?.name || 'Kenji Sato',
       staffId: 'MGR-HTL-9921',
       title: 'General Property Manager',
-      email: user?.email || 'hotel@travelsphere.org',
+      email: user?.email || 'hotel@travelmail.com',
       phone: user?.phone || '+81-75-498-5000',
       propertyAssigned: 'Aman Kyoto Luxury Pavilions',
       avatarUrl: user?.avatar_url || '/guide-avatar.svg',
@@ -356,7 +356,7 @@ const HotelDashboard = () => {
       hotel: `${hotelInfo.name || 'Aman Kyoto'} (${res.roomType})`,
       transport: 'Complimentary Valet & Luggage Courier',
       guestName: res.guestName,
-      email: res.email || 'guest@travelsphere.org'
+      email: res.email || 'guest@travelmail.com'
     });
   };
 

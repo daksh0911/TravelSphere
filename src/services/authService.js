@@ -31,18 +31,12 @@ const saveLocalUsers = (users) => {
 
 // Metadata only — NEVER embed plaintext passwords in exported module objects (prevents leaking credentials in production bundles).
 export const BUILT_IN_DEMO_ACCOUNTS = {
-  'admin@mail.com': { id: 'admin-1', name: 'Global Administrator', role: 'ADMIN', phone: '+1 555-0100' },
-  'agent@mail.com': { id: 'agent-1', name: 'Sarah Jenkins', role: 'TRAVEL_AGENT', phone: '+1 555-0101' },
-  'hotel@mail.com': { id: 'hotel-1', name: 'Kenji Sato', role: 'HOTEL_MANAGER', phone: '+81 75-498-5000' },
-  'transport@mail.com': { id: 'transport-1', name: 'Michael Chang', role: 'TRANSPORT_PROVIDER', phone: '+1 555-0102' },
-  'guide@mail.com': { id: 'guide-1', name: 'Marco Rossi', role: 'TOUR_GUIDE', phone: '+1 555-0199' },
-  'customer@mail.com': { id: 'customer-1', name: 'Alice Walker', role: 'CUSTOMER', phone: '+91 9876543210' },
-  'admin@travelsphere.org': { id: 'admin-1', name: 'Global Administrator', role: 'ADMIN', phone: '+1 555-0100' },
-  'agent@travelsphere.org': { id: 'agent-1', name: 'Sarah Jenkins', role: 'TRAVEL_AGENT', phone: '+1 555-0101' },
-  'hotel@travelsphere.org': { id: 'hotel-1', name: 'Kenji Sato', role: 'HOTEL_MANAGER', phone: '+81 75-498-5000' },
-  'transport@travelsphere.org': { id: 'transport-1', name: 'Michael Chang', role: 'TRANSPORT_PROVIDER', phone: '+1 555-0102' },
-  'guide@travelsphere.org': { id: 'guide-1', name: 'Marco Rossi', role: 'TOUR_GUIDE', phone: '+1 555-0199' },
-  'customer@travelsphere.org': { id: 'customer-1', name: 'Alice Walker', role: 'CUSTOMER', phone: '+91 9876543210' }
+  'admin@travelmail.com': { id: 'admin-1', name: 'Global Administrator', role: 'ADMIN', phone: '+1 555-0100' },
+  'agent@travelmail.com': { id: 'agent-1', name: 'Sarah Jenkins', role: 'TRAVEL_AGENT', phone: '+1 555-0101' },
+  'hotel@travelmail.com': { id: 'hotel-1', name: 'Kenji Sato', role: 'HOTEL_MANAGER', phone: '+81 75-498-5000' },
+  'transport@travelmail.com': { id: 'transport-1', name: 'Michael Chang', role: 'TRANSPORT_PROVIDER', phone: '+1 555-0102' },
+  'guide@travelmail.com': { id: 'guide-1', name: 'Marco Rossi', role: 'TOUR_GUIDE', phone: '+1 555-0199' },
+  'customer@travelmail.com': { id: 'customer-1', name: 'Alice Walker', role: 'CUSTOMER', phone: '+91 9876543210' }
 };
 
 // Strictly eliminated by Vite dead-code elimination in production builds.
@@ -50,7 +44,7 @@ const getDevDemoPasswords = (email) => {
   if (!import.meta.env.DEV) return null;
   const prefix = String(email || '').split('@')[0];
   if (!['admin', 'agent', 'hotel', 'transport', 'guide', 'customer'].includes(prefix)) return null;
-  return [`${prefix}@2026`];
+  return [`${prefix}_ps2027`];
 };
 
 export const registerUser = async (userData) => {

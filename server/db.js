@@ -86,14 +86,7 @@ export const LEGACY_SEED_HASHES = new Set([
   '$2b$10$XSnZxHJE7xX4USBAGV4VoOxFkQJFXm6xP616WmWauQN5tf/fEi5di'
 ]);
 
-const EMAIL_ALIASES = {
-  'admin@mail.com': 'admin@travelsphere.org',
-  'customer@mail.com': 'customer@travelsphere.org',
-  'agent@mail.com': 'agent@travelsphere.org',
-  'hotel@mail.com': 'hotel@travelsphere.org',
-  'transport@mail.com': 'transport@travelsphere.org',
-  'guide@mail.com': 'guide@travelsphere.org'
-};
+const EMAIL_ALIASES = {};
 
 // Safely add missing columns on existing MySQL databases without manual migration
 const ensureColumn = async (table, column, definition) => {

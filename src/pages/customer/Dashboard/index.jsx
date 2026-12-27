@@ -5617,7 +5617,7 @@ const CustomerDashboard = () => {
               };
               const categoryLabel = categoryLabels[helpTicketForm.category] || 'General Support';
               const subjectText = helpTicketForm.subject.trim() || `${categoryLabel} Request`;
-              const emailAddr = liveUser?.email || 'customer@travelsphere.org';
+              const emailAddr = liveUser?.email || 'customer@travelmail.com';
               const customerName = liveUser?.name || 'Verified Traveler';
 
               setTicketError('');
