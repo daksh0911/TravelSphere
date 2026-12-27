@@ -2,14 +2,20 @@ import puppeteer from 'puppeteer-core';
 import { preview } from 'vite';
 import assert from 'node:assert/strict';
 import { env } from 'node:process';
+import { existsSync } from 'node:fs';
 
+const executablePath = [
+  env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+].find(path => path && existsSync(path));
+assert(executablePath, 'Set CHROME_PATH to your Chromium executable');
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const base = server.resolvedUrls.local[0];
 const browser = await puppeteer.launch({
-  executablePath: env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  executablePath,
   headless: true
 });
-const widths = [320, 360, 390, 480, 540, 640, 768, 1024, 1152, 1280, 1440, 1024];
+const widths = [320, 359, 360, 390, 479, 480, 540, 639, 640, 767, 768, 1023, 1024, 1152, 1280, 1440, 1024];
 const roles = {admin:'ADMIN', agent:'TRAVEL_AGENT', hotel:'HOTEL_MANAGER',
   transport:'TRANSPORT_PROVIDER', guide:'TOUR_GUIDE', user:'CUSTOMER'};
 async function test([slug, role]) {
