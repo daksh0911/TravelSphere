@@ -36,12 +36,32 @@ export default function DashboardNavbar({
   const alertsOpen = openMenu === `alerts:${routeKey}`;
   const moreOpen = openMenu === `more:${routeKey}`;
 
-  const desktopPrimary = maxDesktopTabs > 0 && sections.length > maxDesktopTabs
-    ? sections.slice(0, maxDesktopTabs)
-    : sections;
-  const desktopOverflow = maxDesktopTabs > 0 && sections.length > maxDesktopTabs
-    ? sections.slice(maxDesktopTabs)
-    : [];
+  const tabsRef = useRef(null);
+  const lastWidth = useRef(0);
+  const [fitCount, setFitCount] = useState(Infinity);
+  const limit = Math.min(maxDesktopTabs || sections.length, fitCount);
+  const desktopPrimary = sections.slice(0, limit);
+  const desktopOverflow = sections.slice(limit);
+
+  // Measure the space left by the role, currency and account controls. Refit
+  // after fonts or badges change, including the width of the More button.
+  useEffect(() => {
+    const nav = tabsRef.current;
+    const observer = new ResizeObserver(() => {
+      const width = nav.clientWidth;
+      const grew = width > lastWidth.current;
+      lastWidth.current = width;
+      if (!width) return;
+      if (grew && limit < Math.min(maxDesktopTabs || sections.length, sections.length)) {
+        setFitCount(Infinity);
+      } else if (limit > 0 && nav.lastElementChild?.getBoundingClientRect().right > nav.getBoundingClientRect().right) {
+        setFitCount(limit - 1);
+      }
+    });
+    observer.observe(nav);
+    for (const item of nav.children) observer.observe(item);
+    return () => observer.disconnect();
+  }, [limit, maxDesktopTabs, sections.length]);
   const overflowHasActive = desktopOverflow.some(s => s.id === activeTab);
   const overflowBadgeTotal = desktopOverflow.reduce((sum, s) => sum + (Number(s.badge) || 0), 0);
   const overflowHasAlert = desktopOverflow.some(s => s.alert && Number(s.badge) > 0);
@@ -116,7 +136,7 @@ export default function DashboardNavbar({
           </div>
 
           {/* Center: Desktop Horizontal Pill Tab Switcher */}
-          <nav className="ts-dash-desktop-tabs" aria-label={`${roleLabel} sections`}>
+          <nav ref={tabsRef} className="ts-dash-desktop-tabs" aria-label={`${roleLabel} sections`}>
             {desktopPrimary.map(({ id, icon: Icon, name, badge, alert }) => {
               const isActive = activeTab === id;
               return (

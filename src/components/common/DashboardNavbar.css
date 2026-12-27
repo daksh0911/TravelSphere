@@ -467,8 +467,8 @@
   }
 }
 
-/* Condense secondary chrome below 480px while keeping TravelSphere brand visible */
-@media (max-width: 479px) {
+/* Keep account controls reachable until the full header fits. */
+@media (max-width: 639px) {
   .ts-dash-navbar-inner {
     padding: 0 0.75rem;
     gap: 0.45rem;
@@ -525,6 +525,24 @@
   }
   .ts-dash-wordmark {
     font-size: 0.94rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .ts-dash-navbar .ts-currency-globe {
+    display: none;
+  }
+  .ts-dash-navbar .ts-currency-switcher {
+    padding-inline: 0.25rem;
+  }
+  .ts-dash-wordmark {
+    font-size: 0.84rem;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 767px) {
+  .ts-dash-role-pill {
+    display: none;
   }
 }
 
