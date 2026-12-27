@@ -11,7 +11,7 @@ TravelSphere is a full-stack, multi-role Travel Package Management System engine
 - **Frontend:** React 19, Vite, React Router (`HashRouter`), Framer Motion, Recharts, Leaflet, jsPDF, Lucide Icons
 - **Production API:** Python Flask serverless (`api/index.py` → `server/app.py`) with PyMySQL TLS connection reuse, Vercel Edge CDN caching on public catalog GETs (`60–307ms` warm hits), structured JSON error responses (`404`/`405`/`413`/`500`), and `X-Request-Id` tracing
 - **Database:** TiDB Cloud MySQL (`travel_db`, **24 relational tables**) with `DB_SSL=true` TLS enforcement
-- **Local Alt Backends:** Node/Express (`server/server.js`) and Django (`django_backend/`) remain available for local reference/development
+- **Local Alt Backend:** Node/Express (`server/server.js`) remains available for local reference and automated tests
 
 ---
 

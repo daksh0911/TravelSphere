@@ -61,8 +61,6 @@ export default defineConfig({
           if (/leaflet/.test(id)) return 'leaflet';
           // Smooth scroll — lazy loaded at runtime
           if (/lenis/.test(id)) return 'lenis';
-          // GSAP — lazy loaded for homepage gallery
-          if (/gsap/.test(id)) return 'gsap';
           // Sanitizer — used by API service
           if (/dompurify|isomorphic-dompurify/.test(id)) return 'purify';
         },
