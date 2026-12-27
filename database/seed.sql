@@ -222,4 +222,4 @@ INSERT INTO reviews (review_id, user_id, booking_id, package_id, package_title, 
 
 -- 20. Table: Support_tickets
 INSERT INTO support_tickets (ticket_id, ticket_code, user_id, name, email, category, topic, subject, message, status, response, responded_at) VALUES
-(1, 'TS-880101', 1, 'Alice Walker', 'customer@mail.com', 'Hotel Stay', 'hotel', 'Early Check-In Request', 'Can we request an early check-in for our Santorini Caldera suite arrival?', 'resolved', 'Early check-in has been noted and confirmed with Canaves Oia concierge.', NOW());
+(1, 'TS-880101', 1, 'Alice Walker', 'customer@travelmail.com', 'Hotel Stay', 'hotel', 'Early Check-In Request', 'Can we request an early check-in for our Santorini Caldera suite arrival?', 'resolved', 'Early check-in has been noted and confirmed with Canaves Oia concierge.', NOW());
