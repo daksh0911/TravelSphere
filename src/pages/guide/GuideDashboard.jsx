@@ -94,18 +94,30 @@ const GuideDashboard = () => {
     setTimeout(() => setActionMsg(''), 2000);
   };
 
-  const handleEditMeetingPoint = (tourId, currentLoc) => {
+  const handleEditMeetingPoint = async (tourId, currentLoc) => {
     const newLoc = window.prompt('Enter new tour meeting point:', currentLoc);
     if (newLoc && newLoc.trim()) {
+      try {
+        await dashboardService.saveGuideArrangement(tourId, { meetingPoint: newLoc.trim() });
+      } catch (error) {
+        setActionMsg(error.response?.data?.message || 'Could not update tour.');
+        return;
+      }
       setRequests(prev => prev.map(r => r.id === tourId ? { ...r, location: newLoc.trim() } : r));
       setActionMsg(`Meeting point for tour #${tourId} updated.`);
       setTimeout(() => setActionMsg(''), 3000);
     }
   };
 
-  const handleRescheduleTour = (tourId, currentDate) => {
+  const handleRescheduleTour = async (tourId, currentDate) => {
     const newDate = window.prompt('Enter rescheduled tour date (YYYY-MM-DD):', currentDate);
     if (newDate && newDate.trim()) {
+      try {
+        await dashboardService.saveGuideArrangement(tourId, { tourDate: newDate.trim() });
+      } catch (error) {
+        setActionMsg(error.response?.data?.message || 'Could not update tour.');
+        return;
+      }
       setRequests(prev => prev.map(r => r.id === tourId ? { ...r, requestDate: newDate.trim() } : r));
       setActionMsg(`Tour #${tourId} rescheduled to ${newDate.trim()}.`);
       setTimeout(() => setActionMsg(''), 3000);
@@ -116,27 +128,33 @@ const GuideDashboard = () => {
     e.preventDefault();
     const cleaned = {
       ...profileFormData,
+      languages: String(profileFormData.languages || '').split(',').map(s => s.trim()).filter(Boolean),
       hourlyRate: Math.max(1, parseFloat(profileFormData.hourlyRate) || 60),
       dailyRate: Math.max(1, parseFloat(profileFormData.dailyRate) || 350),
       avatarUrl: String(profileFormData.avatarUrl || '').trim() || '/guide-avatar.svg',
     };
-    setProfile(cleaned);
-    setProfileFormData(cleaned);
     try {
       await dashboardService.saveGuideProfile(cleaned);
+      setProfile(cleaned);
+      setProfileFormData(cleaned);
+      setShowProfileModal(false);
       setActionMsg('Tour Guide Profile & Rates saved to database!');
     } catch (err) {
       setActionMsg(err.response?.data?.message || 'Could not save guide profile. Please try again.');
     }
-    setShowProfileModal(false);
     setTimeout(() => setActionMsg(''), 3000);
   };
 
   const handleQuickAvailabilityStatus = async (newStatus) => {
     const updatedProfile = { ...profile, status: newStatus };
+    try {
+      await dashboardService.saveGuideProfile(updatedProfile, true);
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || 'Could not save availability.');
+      return;
+    }
     setProfile(updatedProfile);
     setProfileFormData(updatedProfile);
-    await dashboardService.saveGuideProfile(updatedProfile);
     setActionMsg(`Guide availability status updated to "${newStatus}".`);
     setTimeout(() => setActionMsg(''), 3000);
   };
@@ -155,8 +173,13 @@ const GuideDashboard = () => {
   };
 
   const handleRequestStatus = async (requestId, status) => {
+    try {
+      await dashboardService.updateGuideRequestStatus(requestId, status);
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || 'Could not update tour request.');
+      return;
+    }
     setRequests(prev => prev.map(r => r.id === requestId ? { ...r, status } : r));
-    await dashboardService.updateGuideRequestStatus(requestId, status);
     setActionMsg(`Tour Request #${requestId} updated to ${status}`);
     setTimeout(() => setActionMsg(''), 3000);
   };
@@ -530,8 +553,7 @@ const GuideDashboard = () => {
                   type="text" 
                   value={Array.isArray(profileFormData.languages) ? profileFormData.languages.join(', ') : (profileFormData.languages || '')} 
                   onChange={e => {
-                    const parsed = e.target.value.split(',').map(s => s.trim()).filter(Boolean);
-                    setProfileFormData({ ...profileFormData, languages: parsed });
+                    setProfileFormData({ ...profileFormData, languages: e.target.value });
                   }}
                   placeholder="e.g. English, Italian, German, French"
                 />

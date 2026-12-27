@@ -98,13 +98,13 @@ const AdminDashboard = () => {
   const [adminProfile, setAdminProfile] = useState(() => {
     try {
       const stored = JSON.parse(localStorage.getItem('ts_admin_profile') || '{}');
-      if (stored.name) return stored;
+      if (stored.name && !isServerAuthenticated()) return { ...stored, avatar_url: stored.avatar_url || stored.photoUrl || '/guide-avatar.svg' };
     } catch { /* ignore */ }
     return {
       name: user?.name || 'System Administrator',
       email: user?.email || 'admin@travelsphere.org',
       phone: user?.phone || '+1-555-0100',
-      photoUrl: user?.photo_url || '/guide-avatar.svg',
+      avatar_url: user?.avatar_url || user?.photo_url || '/guide-avatar.svg',
       lastLogin: user?.last_login || ''
     };
   });
@@ -141,10 +141,18 @@ const AdminDashboard = () => {
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data load; state is set after the awaited request
     loadAdminData();
+    let active = true;
+    dashboardService.getProviderProfile().then(profile => {
+      if (active && profile?.id) setAdminProfile(prev => ({
+        ...prev, name: profile.name, email: profile.email, phone: profile.phone || '',
+        avatar_url: profile.avatar_url || '/guide-avatar.svg'
+      }));
+    }).catch(() => { /* Keep the authenticated user's profile. */ });
     const handleSupportSync = () => loadAdminData();
     window.addEventListener('ts_support_tickets_updated', handleSupportSync);
     window.addEventListener('storage', handleSupportSync);
     return () => {
+      active = false;
       window.removeEventListener('ts_support_tickets_updated', handleSupportSync);
       window.removeEventListener('storage', handleSupportSync);
     };
@@ -218,7 +226,12 @@ const AdminDashboard = () => {
   };
 
   const handleResolveComplaint = async (complaintId) => {
-    await dashboardService.resolveComplaint(complaintId, replyText);
+    try {
+      await dashboardService.resolveComplaint(complaintId, replyText);
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || 'Could not save the change. Please try again.');
+      return;
+    }
     setActionMsg('Complaint status updated to Resolved');
     setSelectedComplaint(null);
     setReplyText('');
@@ -352,15 +365,25 @@ const AdminDashboard = () => {
     setTimeout(() => setProfileMsg(''), 3000);
   };
 
-  const handleToggleDestActive = async (destId) => {
-    await dashboardService.toggleDestinationActive(destId);
+  const handleToggleDestActive = async (destId, active) => {
+    try {
+      await dashboardService.toggleDestinationActive(destId, active);
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || 'Could not save the change. Please try again.');
+      return;
+    }
     setActionMsg('Destination active status toggled.');
     setTimeout(() => setActionMsg(''), 2500);
     loadAdminData();
   };
 
-  const handleTogglePkgActive = async (pkgId) => {
-    await dashboardService.togglePackageActive(pkgId);
+  const handleTogglePkgActive = async (pkgId, active) => {
+    try {
+      await dashboardService.togglePackageActive(pkgId, active);
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || 'Could not save the change. Please try again.');
+      return;
+    }
     setActionMsg('Package active status toggled.');
     setTimeout(() => setActionMsg(''), 2500);
     loadAdminData();
@@ -437,7 +460,12 @@ const AdminDashboard = () => {
   // FAQ Handlers
   const handleSaveFaq = async (e) => {
     e.preventDefault();
-    await dashboardService.saveFaq(editingFaq ? { ...faqForm, id: editingFaq.id } : faqForm);
+    try {
+      await dashboardService.saveFaq(editingFaq ? { ...faqForm, id: editingFaq.id } : faqForm);
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || 'Could not save the change. Please try again.');
+      return;
+    }
     setActionMsg(editingFaq ? 'FAQ updated successfully!' : 'FAQ added successfully!');
     setShowFaqModal(false);
     setEditingFaq(null);
@@ -458,8 +486,13 @@ const AdminDashboard = () => {
     setShowFaqModal(true);
   };
 
-  const handleToggleFaqActive = async (faqId) => {
-    await dashboardService.toggleFaqActive(faqId);
+  const handleToggleFaqActive = async (faqId, active) => {
+    try {
+      await dashboardService.toggleFaqActive(faqId, active);
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || 'Could not save the change. Please try again.');
+      return;
+    }
     setActionMsg('FAQ visibility status updated.');
     setTimeout(() => setActionMsg(''), 3000);
     loadAdminData();
@@ -480,7 +513,12 @@ const AdminDashboard = () => {
 
   // Contact Messages Handlers
   const handleMarkContactRead = async (contactId) => {
-    await dashboardService.markContactMessageRead(contactId);
+    try {
+      await dashboardService.markContactMessageRead(contactId);
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || 'Could not save the change. Please try again.');
+      return;
+    }
     setData(prev => ({
       ...prev,
       contactMessages: (prev.contactMessages || []).map(m => String(m.id) === String(contactId) ? { ...m, is_read: 1 } : m)
@@ -612,7 +650,7 @@ const AdminDashboard = () => {
         roleLabel="Super Admin"
         title="TravelSphere Control Center"
         userName={adminProfile.name || 'Administrator'}
-        userAvatar={adminProfile.photoUrl || '/guide-avatar.svg'}
+        userAvatar={adminProfile.avatar_url || '/guide-avatar.svg'}
         userInitials="AD"
         accentColor="#0f172a"
         maxDesktopTabs={5}
@@ -945,7 +983,7 @@ const AdminDashboard = () => {
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem' }}>
                           <button
                             type="button"
-                            onClick={() => handleToggleDestActive(dest.id)}
+                            onClick={() => handleToggleDestActive(dest.id, dest.is_active === false)}
                             style={{
                               padding: '0.3rem 0.6rem',
                               borderRadius: '20px',
@@ -1001,7 +1039,7 @@ const AdminDashboard = () => {
                           </div>
                           <button
                             type="button"
-                            onClick={() => handleTogglePkgActive(pkg.id)}
+                            onClick={() => handleTogglePkgActive(pkg.id, pkg.is_active === false)}
                             style={{
                               padding: '0.2rem 0.55rem',
                               borderRadius: '20px',
@@ -1143,7 +1181,7 @@ const AdminDashboard = () => {
                             </span>
                             <button
                               type="button"
-                              onClick={() => handleToggleFaqActive(faq.id)}
+                              onClick={() => handleToggleFaqActive(faq.id, faq.is_active === false)}
                               style={{
                                 fontSize: '0.7rem',
                                 padding: '0.15rem 0.5rem',
@@ -1628,6 +1666,7 @@ const AdminDashboard = () => {
                         <input
                           type="email"
                           value={adminProfile.email}
+                          readOnly={isServerAuthenticated()}
                           onChange={e => setAdminProfile({ ...adminProfile, email: e.target.value })}
                           required
                           style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
@@ -1648,7 +1687,7 @@ const AdminDashboard = () => {
                     <div>
                       <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>Profile Photo Avatar URL</label>
                       <input
-                        type="url"
+                        type={adminProfile.avatar_url?.startsWith('/') ? 'text' : 'url'}
                         value={adminProfile.avatar_url}
                         onChange={e => setAdminProfile({ ...adminProfile, avatar_url: e.target.value })}
                         required

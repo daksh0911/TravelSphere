@@ -298,14 +298,28 @@ const TransportDashboard = () => {
     const target = services.find(s => s.id === serviceId);
     if (!target) return;
     const updated = { ...target, is_active: target.is_active === false };
-    await dashboardService.saveTransportService(updated);
+    try {
+      if (isServerAuthenticated()) {
+        await dashboardService.updateTransportSchedule(serviceId, { active: updated.is_active });
+      } else {
+        await dashboardService.saveTransportService(updated);
+      }
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || 'Could not update service availability.');
+      return;
+    }
     setActionMsg(`Service #${serviceId} active status updated.`);
     setTimeout(() => setActionMsg(''), 2500);
     loadTransportData();
   };
 
   const handleQuickUpdateSchedule = async (serviceId, patch) => {
-    await dashboardService.updateTransportSchedule(serviceId, patch);
+    try {
+      await dashboardService.updateTransportSchedule(serviceId, patch);
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || 'Could not save schedule.');
+      return;
+    }
     setActionMsg(`Schedule for route #${serviceId} updated successfully.`);
     setTimeout(() => setActionMsg(''), 2500);
     loadTransportData();
@@ -356,7 +370,12 @@ const TransportDashboard = () => {
       } : {})
     };
     const serviceToSave = editingService ? { ...normalizedService, id: editingService.id } : normalizedService;
-    await dashboardService.saveTransportService(serviceToSave);
+    try {
+      await dashboardService.saveTransportService(serviceToSave);
+    } catch (error) {
+      alert(error.response?.data?.message || 'Could not save transport service.');
+      return;
+    }
     setActionMsg(editingService ? 'Transport schedule updated!' : 'New transportation route added!');
     setShowServiceModal(false);
     setTimeout(() => setActionMsg(''), 3000);
@@ -374,7 +393,12 @@ const TransportDashboard = () => {
   };
 
   const handleBookingStatus = async (bookingId, status) => {
-    await dashboardService.updateTransportBookingStatus(bookingId, status);
+    try {
+      await dashboardService.updateTransportBookingStatus(bookingId, status);
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || 'Could not save the change. Please try again.');
+      return;
+    }
     setActionMsg(`Transport Ticket #${bookingId} updated to ${status}`);
     setTimeout(() => setActionMsg(''), 3000);
     loadTransportData();

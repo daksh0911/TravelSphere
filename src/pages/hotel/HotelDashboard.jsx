@@ -46,6 +46,7 @@ const HotelDashboard = () => {
   const initialHotelData = useMemo(() => {
     return dashboardService.getHotelDataSync ? dashboardService.getHotelDataSync() : { hotelInfo: {}, rooms: [], reservations: [] };
   }, []);
+  const [properties, setProperties] = useState([]);
   const [hotelInfo, setHotelInfo] = useState(initialHotelData.hotelInfo || {});
   const [rooms, setRooms] = useState(initialHotelData.rooms || []);
   const [reservations, setReservations] = useState(initialHotelData.reservations || []);
@@ -106,6 +107,7 @@ const HotelDashboard = () => {
   const loadHotelData = async () => {
     try {
       const res = await dashboardService.getHotelData();
+      setProperties(res.properties || []);
       setHotelInfo(res.hotelInfo || {});
       setRooms(res.rooms || []);
       setReservations(res.reservations || []);
@@ -133,6 +135,15 @@ const HotelDashboard = () => {
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data load; state is set after the awaited request
     loadHotelData();
+    let active = true;
+    if (role === 'HOTEL_MANAGER') dashboardService.getProviderProfile().then(row => {
+      if (!active || !row?.manager_id) return;
+      setManagerProfile(prev => ({
+        ...prev, fullName: row.manager_name || user.name, email: row.contact_email || user.email,
+        phone: row.contact_phone ?? row.manager_phone ?? '', propertyAssigned: row.hotel_name
+      }));
+    }).catch(() => setActionMsg('Could not load manager details. Please reload before editing.'));
+    return () => { active = false; };
   }, [user, navigate]);
 
   // Executive KPI metrics
@@ -233,8 +244,13 @@ const HotelDashboard = () => {
       imageUrl: hotelFormData.imageUrl || '/hotel-images/aman-kyoto.webp',
       facilities: facilitiesArray
     };
-    setHotelInfo(updated);
-    await dashboardService.saveHotelInfo(updated);
+    try {
+      const saved = await dashboardService.saveHotelInfo(updated, isRegisteringNewHotel);
+      setHotelInfo(saved);
+    } catch (error) {
+      alert(error.response?.data?.message || 'Unable to save property.');
+      return;
+    }
     setActionMsg(isRegisteringNewHotel ? 'New hotel registered successfully on platform!' : 'Hotel information, facilities and images updated successfully!');
     setShowHotelModal(false);
     setTimeout(() => setActionMsg(''), 3000);
@@ -270,16 +286,18 @@ const HotelDashboard = () => {
     e.preventDefault();
     const roomToSave = {
       ...(editingRoom ? { ...roomFormData, id: editingRoom.id } : { ...roomFormData, id: Date.now() }),
+      hotelId: editingRoom?.hotelId || hotelInfo.hotelId,
       pricePerNight: Number(roomFormData.pricePerNight) || 0,
       capacity: roomFormData.capacity || '2 Adults',
       status: roomFormData.status || 'Available',
       imageUrl: roomFormData.imageUrl || '/hotel-images/aman-kyoto.webp'
     };
-    setRooms(prev => editingRoom
-      ? prev.map(r => String(r.id) === String(editingRoom.id) ? roomToSave : r)
-      : [...prev, roomToSave]
-    );
-    await dashboardService.saveHotelRoom(roomToSave);
+    try {
+      await dashboardService.saveHotelRoom(roomToSave);
+    } catch (error) {
+      alert(error.response?.data?.message || 'Could not save room details.');
+      return;
+    }
     setActionMsg(editingRoom ? 'Room details updated!' : 'New room added to property!');
     setShowRoomModal(false);
     setTimeout(() => setActionMsg(''), 3000);
@@ -290,8 +308,12 @@ const HotelDashboard = () => {
     const targetRoom = rooms.find(r => String(r.id) === String(roomId));
     if (!targetRoom) return;
     const updatedRoom = { ...targetRoom, status: newStatus };
-    setRooms(prev => prev.map(r => String(r.id) === String(roomId) ? updatedRoom : r));
-    await dashboardService.saveHotelRoom(updatedRoom);
+    try {
+      await dashboardService.saveHotelRoom(updatedRoom);
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || 'Could not update room status.');
+      return;
+    }
     setActionMsg(`Room status set to ${newStatus}`);
     setTimeout(() => setActionMsg(''), 3000);
     loadHotelData();
@@ -308,7 +330,12 @@ const HotelDashboard = () => {
   };
 
   const handleReservationStatus = async (reservationId, status) => {
-    await dashboardService.updateReservationStatus(reservationId, status);
+    try {
+      await dashboardService.updateReservationStatus(reservationId, status);
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || 'Could not save the change. Please try again.');
+      return;
+    }
     setActionMsg(`Reservation #${reservationId} updated to ${status}`);
     setTimeout(() => setActionMsg(''), 3000);
     loadHotelData();
@@ -343,6 +370,7 @@ const HotelDashboard = () => {
       }
       try {
         await changePassword({ email: user.email, currentPassword, newPassword });
+        return;
       } catch (error) {
         alert(error.message);
         return;
@@ -563,6 +591,23 @@ const HotelDashboard = () => {
                   </div>
                 </div>
 
+                {properties.length > 1 && (
+                  <label>
+                    Manage property
+                    <select
+                      style={{ maxWidth: '100%', display: 'block', padding: '0.6rem', marginBottom: '1rem' }}
+                      value={hotelInfo.hotelId}
+                      onChange={event => {
+                        const selected = properties.find(item => String(item.hotelId) === event.target.value);
+                        if (!selected) return;
+                        setHotelInfo(selected);
+                        try { localStorage.setItem('ts_hotel_info', JSON.stringify(selected)); } catch { /* storage unavailable */ }
+                      }}
+                    >
+                      {properties.map(item => <option key={item.hotelId} value={item.hotelId}>{item.name}</option>)}
+                    </select>
+                  </label>
+                )}
                 <div className="hotel-profile-card">
                   <SmartImage
                     src={hotelInfo.imageUrl || '/hotel-images/aman-kyoto.webp'}

@@ -179,8 +179,17 @@ const AgentDashboard = () => {
       }
       try {
         await changePassword({ email: user.email, currentPassword, newPassword });
+        return;
       } catch (error) {
         alert(error.message);
+        return;
+      }
+    }
+    if (isServerAuthenticated() && user.role === 'TRAVEL_AGENT') {
+      try {
+        await dashboardService.saveAgencyProfile(agencyProfile, agentProfile);
+      } catch (error) {
+        setActionMsg(error.response?.data?.message || 'Could not save agency profile.');
         return;
       }
     }
@@ -419,8 +428,13 @@ const AgentDashboard = () => {
   };
 
   const handleUpdateBookingStatus = async (bookingId, newStatus) => {
+    try {
+      await dashboardService.updateAgentBookingStatus(bookingId, newStatus);
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || 'Could not update booking.');
+      return;
+    }
     setBookings(prev => prev.map(b => b.id === bookingId ? { ...b, status: newStatus } : b));
-    dashboardService.updateAgentBookingStatus(bookingId, newStatus);
     setActionMsg(`Booking #${bookingId} status updated to ${newStatus}`);
     setTimeout(() => setActionMsg(''), 3000);
   };
@@ -433,6 +447,21 @@ const AgentDashboard = () => {
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data load; state is set after the awaited request
     loadAgentData();
+    let active = true;
+    if (role === 'TRAVEL_AGENT') dashboardService.getProviderProfile().then(row => {
+      if (!active || !row?.tagent_id) return;
+      setAgencyProfile(prev => ({
+        ...prev, agency_name: row.agency_name, license_number: row.license_number,
+        contact_email: row.contact_email ?? '', contact_phone: row.contact_phone ?? '',
+        office_address: row.office_address ?? '', experience_years: row.experience_years,
+        destinations_covered: dashboardService.profileList(row.destinations_covered).join(', ')
+      }));
+      setAgentProfile(prev => ({
+        ...prev, fullName: row.staff_name || user.name, email: user.email,
+        phone: row.staff_phone ?? user.phone ?? '', avatarUrl: row.staff_avatar || '/guide-avatar.svg'
+      }));
+    }).catch(() => setActionMsg('Could not load agency details. Please reload before editing.'));
+    return () => { active = false; };
   }, [user, navigate]);
 
   const handleOpenNewPkgModal = () => {
@@ -483,8 +512,14 @@ const AgentDashboard = () => {
   };
 
   const handleTogglePkgActive = async (pkgId) => {
-    setPackages(prev => prev.map(p => p.id === pkgId ? { ...p, is_active: p.is_active === false } : p));
-    dashboardService.togglePackageActive(pkgId);
+    const active = packages.find(p => p.id === pkgId)?.is_active === false;
+    try {
+      await dashboardService.togglePackageActive(pkgId, active);
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || 'Unable to save package visibility.');
+      return;
+    }
+    setPackages(prev => prev.map(p => p.id === pkgId ? { ...p, is_active: active } : p));
     setActionMsg('Tour Package visibility updated.');
     setTimeout(() => setActionMsg(''), 2500);
   };
@@ -1613,6 +1648,7 @@ const AgentDashboard = () => {
                           <label>Agent Direct Email</label>
                           <input 
                             type="email" 
+                            readOnly={isServerAuthenticated()}
                             value={agentProfile.email} 
                             onChange={e => setAgentProfile({ ...agentProfile, email: e.target.value })} 
                             required 

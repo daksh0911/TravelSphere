@@ -192,7 +192,8 @@ def add_security_headers(response):
             '/api/reviews', '/api/coupons', '/api/faqs'
         )
         # Never CDN-cache room availability checks or private endpoints
-        if request.path.startswith(public_catalog_prefixes) and not request.path.endswith('/room-types'):
+        if (request.path.startswith(public_catalog_prefixes) and not request.path.endswith('/room-types')
+                and not (request.path == '/api/reviews' and request.args.get('userId'))):
             response.headers['Cache-Control'] = 'public, max-age=60, s-maxage=120, stale-while-revalidate=300'
         elif request.path.startswith('/api/'):
             response.headers['Cache-Control'] = 'no-store'
@@ -752,6 +753,60 @@ def flask_reset_password():
 
 
 # ----------------- BOOKINGS & CHECKOUT -----------------
+def include_guide_arrangements(cursor, bookings):
+    ids = tuple(b['booking_id'] for b in bookings if b.get('guide_id'))
+    if not ids:
+        return
+    placeholders = ','.join(['%s'] * len(ids))
+    try:
+        cursor.execute(f"SELECT * FROM guide_arrangements WHERE booking_id IN ({placeholders})", ids)
+    except Exception as error:
+        if error.args[:1] == (1146,):
+            return  # No guide has scheduled a meeting yet.
+        raise
+    details = {row['booking_id']: row for row in cursor.fetchall()}
+    for booking in bookings:
+        arrangement = details.get(booking['booking_id'])
+        if arrangement:
+            booking['meeting_point'] = arrangement['meeting_point']
+            booking['tour_date'] = str(arrangement['tour_date'] or '')
+
+
+@app.put('/api/guide/bookings/<int:booking_id>/arrangement')
+@role_or_admin('TOUR_GUIDE')
+def guide_arrangement(booking_id):
+    data = request.get_json(silent=True) or {}
+    place = str(data.get('meetingPoint') or '').strip()
+    date = data.get('tourDate') or None
+    if len(place) > 200 or not (place or date):
+        return jsonify({'success': False, 'message': 'Enter a meeting point or tour date.'}), 400
+    if date:
+        try:
+            if datetime.date.fromisoformat(str(date)) < datetime.date.today():
+                raise ValueError
+        except ValueError:
+            return jsonify({'success': False, 'message': 'Choose a current or future date (YYYY-MM-DD).'}), 400
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("""SELECT b.booking_id FROM bookings b JOIN tour_guides g ON g.guide_id=b.guide_id
+                              WHERE b.booking_id=%s AND g.user_id=%s AND b.status='confirmed'""",
+                           (booking_id, g.auth['sub']))
+            if not cursor.fetchone():
+                return jsonify({'success': False, 'message': 'No confirmed tour assigned to this guide.'}), 404
+            # A guided activity may be part of a longer package. Keep trip dates intact.
+            cursor.execute("""CREATE TABLE IF NOT EXISTS guide_arrangements (
+                booking_id INT PRIMARY KEY, meeting_point VARCHAR(200), tour_date DATE
+            )""")
+            cursor.execute("""INSERT INTO guide_arrangements (booking_id, meeting_point, tour_date)
+                              VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE
+                              meeting_point=COALESCE(%s, meeting_point), tour_date=COALESCE(%s, tour_date)""",
+                           (booking_id, place or None, date, place or None, date))
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
 @app.route('/api/bookings', methods=['GET', 'POST'])
 @require_auth
 def create_booking():
@@ -790,7 +845,10 @@ def create_booking():
                     """, (uid, uid))
                 else:
                     cursor.execute("SELECT * FROM bookings WHERE user_id = %s ORDER BY booking_id DESC", (uid,))
-                return jsonify({'success': True, 'bookings': cursor.fetchall()})
+                bookings = cursor.fetchall()
+                if role in ('TOUR_GUIDE', 'CUSTOMER', 'USER'):
+                    include_guide_arrangements(cursor, bookings)
+                return jsonify({'success': True, 'bookings': bookings})
         finally:
             conn.close()
 
@@ -1020,6 +1078,7 @@ def get_user_dashboard_data():
                 WHERE b.user_id = %s ORDER BY b.booking_id DESC
             """, (user_id,))
             bookings = cursor.fetchall()
+            include_guide_arrangements(cursor, bookings)
             for b in bookings:
                 b['package_title'] = b.pop('resolved_title', b.get('package_title'))
 
@@ -1036,6 +1095,10 @@ def get_user_dashboard_data():
             notifications = cursor.fetchall()
             cursor.execute("SELECT * FROM trip_plans WHERE user_id = %s ORDER BY tplan_id DESC", (user_id,))
             trip_plans = cursor.fetchall()
+            cursor.execute("""SELECT *, COALESCE(ticket_code, CONCAT('TS-',ticket_id)) AS id,
+                              created_at AS createdAt, responded_at AS respondedAt
+                              FROM support_tickets WHERE user_id = %s ORDER BY ticket_id DESC""", (user_id,))
+            tickets = cursor.fetchall()
 
         user.pop('password', None)
         user['id'] = user.get('user_id') or user.get('id')
@@ -1047,6 +1110,7 @@ def get_user_dashboard_data():
             'reviews': user_reviews,
             'notifications': notifications,
             'tripPlans': trip_plans,
+            'supportTickets': tickets,
             'allPackages': all_packages
         })
     finally:
@@ -1082,7 +1146,11 @@ def user_profile():
             return jsonify({'success': False, 'message': 'Full Name must contain only alphabetic characters and spaces.'}), 400
         phone = str(data.get('phone') or '').strip()[:40]
         with conn.cursor() as cursor:
-            cursor.execute("UPDATE users SET name = %s, phone = %s WHERE user_id = %s", (name, phone, user_id))
+            avatar = data.get('avatar_url')
+            if avatar and (not isinstance(avatar, str) or len(avatar) > 500 or not avatar.startswith(('/', 'https://', 'http://'))):
+                return jsonify({'success': False, 'message': 'Use an image URL of up to 500 characters.'}), 400
+            cursor.execute("UPDATE users SET name = %s, phone = %s, avatar_url = COALESCE(%s, avatar_url) WHERE user_id = %s",
+                           (name, phone, avatar, user_id))
             cursor.execute("SELECT user_id, user_id AS id, name, email, phone, avatar_url, role, is_active, created_at FROM users WHERE user_id = %s", (user_id,))
             user = cursor.fetchone()
         return jsonify({'success': True, 'message': 'Profile updated successfully!', 'user': user})
@@ -1773,6 +1841,46 @@ def flask_hotel_room_types(hotel_id):
         conn.close()
 
 
+@app.route('/api/hotel/properties', methods=['GET', 'POST', 'PUT'])
+@role_or_admin('HOTEL_MANAGER')
+def manager_properties():
+    if is_admin():
+        return jsonify({'success': False, 'message': 'Use a hotel manager account.'}), 403
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT manager_id FROM hotel_managers WHERE user_id=%s AND status='ACTIVE' LIMIT 1", (g.auth['sub'],))
+            manager = cursor.fetchone()
+            if not manager:
+                return jsonify({'success': False, 'message': 'No active manager profile found.'}), 404
+            manager_id = manager['manager_id']
+            if request.method == 'GET':
+                cursor.execute("""SELECT hotel_id AS hotelId, name, description, address, image_url AS imageUrl,
+                                  amenities, rating FROM hotels WHERE manager_id=%s ORDER BY hotel_id""", (manager_id,))
+                return jsonify({'success': True, 'properties': cursor.fetchall()})
+            data = request.get_json(silent=True) or {}
+            name = str(data.get('name') or '').strip()[:200]
+            facilities = data.get('facilities', [])
+            if not name or not isinstance(facilities, list) or not all(isinstance(s, str) for s in facilities):
+                return jsonify({'success': False, 'message': 'Enter a property name and valid amenities.'}), 400
+            fields = (name, str(data.get('description') or ''), str(data.get('address') or '')[:300],
+                      str(data.get('imageUrl') or '')[:500], json.dumps(facilities), manager_id)
+            if request.method == 'POST':
+                cursor.execute("""INSERT INTO hotels (name, description, address, image_url, amenities, manager_id)
+                                  VALUES (%s,%s,%s,%s,%s,%s)""", fields)
+                hotel_id = cursor.lastrowid
+            else:
+                hotel_id = data.get('hotelId')
+                cursor.execute('SELECT hotel_id FROM hotels WHERE manager_id=%s AND hotel_id=%s', (manager_id, hotel_id))
+                if not cursor.fetchone():
+                    return jsonify({'success': False, 'message': 'Property not found.'}), 404
+                cursor.execute("""UPDATE hotels SET name=%s, description=%s, address=%s, image_url=%s, amenities=%s
+                                  WHERE manager_id=%s AND hotel_id=%s""", (*fields, hotel_id))
+            return jsonify({'success': True, 'hotelId': hotel_id}), 201 if request.method == 'POST' else 200
+    finally:
+        conn.close()
+
+
 @app.route('/api/hotel/room-types', methods=['GET', 'POST'])
 @require_auth
 def manage_hotel_room_types():
@@ -1812,14 +1920,15 @@ def manage_hotel_room_types():
             room_type = str(data.get('roomType') or '').strip()[:150]
             if hotel_id not in owned_hotels or len(room_type) < 2 or not (0 < price <= 1000000) or not (1 <= capacity <= 30) or not (1 <= total_rooms <= 10000):
                 return jsonify({'success': False, 'message': 'Room details are invalid or the hotel is not assigned to this account.'}), 400
+            active = 0 if str(data.get('status') or '').lower() in ('booked', 'unavailable') else 1
             cursor.execute(
-                "INSERT INTO hotel_room_types (hotel_id, room_type, nightly_price, guest_capacity, total_rooms) VALUES (%s, %s, %s, %s, %s)",
-                (hotel_id, room_type, price, capacity, total_rooms)
+                "INSERT INTO hotel_room_types (hotel_id, room_type, nightly_price, guest_capacity, total_rooms, is_active) VALUES (%s, %s, %s, %s, %s, %s)",
+                (hotel_id, room_type, price, capacity, total_rooms, active)
             )
             return jsonify({'success': True, 'roomType': {
                 'id': cursor.lastrowid, 'hotelId': hotel_id, 'roomType': room_type,
                 'pricePerNight': price, 'guestCapacity': capacity, 'totalRooms': total_rooms,
-                'is_active': 1
+                'is_active': active
             }}), 201
     finally:
         conn.close()
@@ -1877,6 +1986,33 @@ def update_hotel_room_type(room_type_id):
         conn.close()
 
 
+def prepare_vehicle_schedule(cursor, data):
+    if 'status' not in data and 'travelDate' not in data:
+        return
+    status = data.get('status')
+    travel_date = data.get('travelDate') or None
+    if status is not None and status not in ('On Schedule', 'Delayed', 'Departed', 'Cancelled'):
+        raise ValueError('Invalid schedule status.')
+    if travel_date:
+        datetime.date.fromisoformat(str(travel_date))
+    # Additive storage for existing installations. Never alter existing vehicle rows.
+    cursor.execute("""CREATE TABLE IF NOT EXISTS vehicle_schedules (
+        vehicle_id INT PRIMARY KEY, travel_date DATE, schedule_status VARCHAR(30)
+    )""")
+    return travel_date, status
+
+
+def save_vehicle_schedule(cursor, vehicle_id, schedule):
+    if not schedule:
+        return
+    travel_date, status = schedule
+    cursor.execute("""INSERT INTO vehicle_schedules (vehicle_id, travel_date, schedule_status)
+                      VALUES (%s, %s, %s) ON DUPLICATE KEY UPDATE
+                      travel_date = COALESCE(%s, travel_date),
+                      schedule_status = COALESCE(%s, schedule_status)""",
+                   (vehicle_id, travel_date, status, travel_date, status))
+
+
 @app.route('/api/vehicles', methods=['GET', 'POST'])
 @app.route('/api/transport', methods=['GET'])
 def flask_vehicles():
@@ -1907,7 +2043,14 @@ def flask_vehicles():
                 if not is_admin():
                     cursor.execute("SELECT tprovider_id FROM transport_providers WHERE user_id = %s LIMIT 1", (int(g.auth['sub']),))
                     tp = cursor.fetchone()
-                    tprovider_id = tp['tprovider_id'] if tp else None
+                    if not tp:
+                        return jsonify({'success': False, 'message': 'Transport profile not found.'}), 404
+                    tprovider_id = tp['tprovider_id']
+                try:
+                    schedule = prepare_vehicle_schedule(cursor, data)
+                except ValueError:
+                    return jsonify({'success': False, 'message': 'Invalid schedule status or date.'}), 400
+                conn.begin()
                 cursor.execute(
                     """INSERT INTO vehicles
                        (tprovider_id, type, model, capacity, price_per_day, origin, destination, departure_time, arrival_time, duration, image_url, is_active)
@@ -1923,8 +2066,13 @@ def flask_vehicles():
                     )
                 )
                 vid = cursor.lastrowid
+                save_vehicle_schedule(cursor, vid, schedule)
+                conn.commit()
                 cursor.execute("SELECT * FROM vehicles WHERE vehicle_id = %s", (vid,))
                 return jsonify({'success': True, 'vehicle': cursor.fetchone()}), 201
+        except Exception:
+            conn.rollback()
+            raise
         finally:
             conn.close()
 
@@ -1942,6 +2090,38 @@ def flask_vehicles():
         conn.close()
 
 
+@app.get('/api/provider/vehicles')
+@role_or_admin('TRANSPORT_PROVIDER')
+def provider_vehicles():
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            if is_admin():
+                cursor.execute('SELECT * FROM vehicles ORDER BY vehicle_id')
+            else:
+                cursor.execute("""SELECT v.* FROM vehicles v JOIN transport_providers p
+                                  ON p.tprovider_id = v.tprovider_id
+                                  WHERE p.user_id = %s ORDER BY v.vehicle_id""", (g.auth['sub'],))
+            vehicles = cursor.fetchall()
+            if vehicles:
+                try:
+                    ids = tuple(v['vehicle_id'] for v in vehicles)
+                    placeholders = ','.join(['%s'] * len(ids))
+                    cursor.execute(f"SELECT * FROM vehicle_schedules WHERE vehicle_id IN ({placeholders})", ids)
+                    schedules = {row['vehicle_id']: row for row in cursor.fetchall()}
+                except Exception as error:
+                    if error.args[:1] != (1146,):  # No schedules have been saved yet.
+                        raise
+                    schedules = {}
+                for vehicle in vehicles:
+                    schedule = schedules.get(vehicle['vehicle_id'], {})
+                    vehicle['travelDate'] = str(schedule.get('travel_date') or '')
+                    vehicle['status'] = schedule.get('schedule_status') or 'On Schedule'
+            return jsonify({'success': True, 'vehicles': vehicles})
+    finally:
+        conn.close()
+
+
 @app.route('/api/vehicles/<int:vehicle_id>', methods=['PUT', 'DELETE'])
 @role_or_admin('TRANSPORT_PROVIDER')
 def flask_vehicle_item(vehicle_id):
@@ -1954,6 +2134,21 @@ def flask_vehicle_item(vehicle_id):
                     return jsonify({'success': False, 'message': 'Vehicle not found.'}), 404
                 return jsonify({'success': True, 'message': f'Vehicle #{vehicle_id} removed.'})
             data = request.get_json(silent=True) or {}
+            if not is_admin():
+                cursor.execute("""SELECT v.vehicle_id FROM vehicles v JOIN transport_providers p
+                                  ON p.tprovider_id = v.tprovider_id
+                                  WHERE v.vehicle_id = %s AND p.user_id = %s""", (vehicle_id, g.auth['sub']))
+                if not cursor.fetchone():
+                    return jsonify({'success': False, 'message': 'Route not found.'}), 404
+            schedule = None
+            if 'status' in data or 'travelDate' in data:
+                cursor.execute('SELECT vehicle_id FROM vehicles WHERE vehicle_id = %s', (vehicle_id,))
+                if not cursor.fetchone():
+                    return jsonify({'success': False, 'message': 'Route not found.'}), 404
+                try:
+                    schedule = prepare_vehicle_schedule(cursor, data)
+                except ValueError:
+                    return jsonify({'success': False, 'message': 'Invalid schedule status or date.'}), 400
             price_val = None
             if data.get('pricePerDay') is not None or data.get('price_per_day') is not None or data.get('price') is not None:
                 try:
@@ -1966,6 +2161,7 @@ def flask_vehicle_item(vehicle_id):
                     cap_val = max(1, min(1000, int(data.get('capacity'))))
                 except (TypeError, ValueError):
                     return jsonify({'success': False, 'message': 'Capacity must be a valid integer.'}), 400
+            conn.begin()
             cursor.execute(
                 """UPDATE vehicles
                    SET type = COALESCE(%s, type),
@@ -1977,7 +2173,8 @@ def flask_vehicle_item(vehicle_id):
                        departure_time = COALESCE(%s, departure_time),
                        arrival_time = COALESCE(%s, arrival_time),
                        duration = COALESCE(%s, duration),
-                       image_url = COALESCE(%s, image_url)
+                       image_url = COALESCE(%s, image_url),
+                       is_active = COALESCE(%s, is_active)
                    WHERE vehicle_id = %s""",
                 (
                     str(data.get('type') or data.get('serviceType')).strip().lower()[:100] if (data.get('type') or data.get('serviceType')) else None,
@@ -1990,14 +2187,20 @@ def flask_vehicle_item(vehicle_id):
                     str(data.get('arrivalTime') or data.get('arrival_time')).strip()[:40] if ('arrivalTime' in data or 'arrival_time' in data) else None,
                     str(data['duration']).strip()[:40] if 'duration' in data else None,
                     str(data.get('imageUrl') or data.get('image_url')).strip()[:500] if (data.get('imageUrl') or data.get('image_url')) else None,
+                    int(data['active']) if isinstance(data.get('active'), bool) else None,
                     vehicle_id,
                 )
             )
+            save_vehicle_schedule(cursor, vehicle_id, schedule)
+            conn.commit()
             cursor.execute("SELECT * FROM vehicles WHERE vehicle_id = %s", (vehicle_id,))
             row = cursor.fetchone()
             if not row:
                 return jsonify({'success': False, 'message': 'Vehicle not found.'}), 404
             return jsonify({'success': True, 'vehicle': row})
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 
@@ -2039,6 +2242,75 @@ def flask_faqs():
             return jsonify({'success': True, 'faqs': cursor.fetchall()})
     except Exception:
         return jsonify({'success': True, 'faqs': [], 'offline': True})
+    finally:
+        conn.close()
+
+
+@app.get('/api/admin/catalog/<kind>')
+@role_or_admin('TRAVEL_AGENT')
+def admin_catalog(kind):
+    if not is_admin() and kind != 'packages':
+        return jsonify({'success': False, 'message': 'Administrator access required.'}), 403
+    # Inactive records must remain reachable for reactivation, outside CDN-cached public lists.
+    queries = {
+        'packages': 'SELECT * FROM packages ORDER BY package_id',
+        'destinations': 'SELECT * FROM destinations ORDER BY destination_id',
+        'faqs': 'SELECT * FROM faqs ORDER BY sort_order, faq_id',
+    }
+    if kind not in queries:
+        return jsonify({'success': False, 'message': 'Unknown catalogue.'}), 404
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(queries[kind])
+            return jsonify({'success': True, kind: cursor.fetchall()})
+    finally:
+        conn.close()
+
+
+@app.put('/api/admin/catalog/<kind>/<int:item_id>/visibility')
+@role_or_admin('TRAVEL_AGENT')
+def admin_visibility(kind, item_id):
+    if not is_admin() and kind != 'packages':
+        return jsonify({'success': False, 'message': 'Administrator access required.'}), 403
+    keys = {'packages': 'package_id', 'destinations': 'destination_id', 'faqs': 'faq_id'}
+    value = (request.get_json(silent=True) or {}).get('active')
+    if kind not in keys or not isinstance(value, bool):
+        return jsonify({'success': False, 'message': 'Invalid visibility setting.'}), 400
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(f"UPDATE {kind} SET is_active = %s WHERE {keys[kind]} = %s", (int(value), item_id))
+            if not cursor.rowcount:
+                cursor.execute(f"SELECT 1 FROM {kind} WHERE {keys[kind]} = %s", (item_id,))
+                if not cursor.fetchone():
+                    return jsonify({'success': False, 'message': 'Record not found.'}), 404
+            return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.put('/api/faqs/<int:faq_id>')
+@admin_only
+def edit_faq(faq_id):
+    data = request.get_json(silent=True) or {}
+    question = str(data.get('question') or '').strip()
+    answer = str(data.get('answer') or '').strip()
+    try:
+        order = int(data.get('sort_order') or 1)
+    except (ValueError, TypeError):
+        return jsonify({'success': False, 'message': 'Invalid sort order.'}), 400
+    if not question or not answer:
+        return jsonify({'success': False, 'message': 'Question and answer are required.'}), 400
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute('SELECT faq_id FROM faqs WHERE faq_id = %s', (faq_id,))
+            if not cursor.fetchone():
+                return jsonify({'success': False, 'message': 'FAQ not found.'}), 404
+            cursor.execute('UPDATE faqs SET question=%s, answer=%s, category=%s, sort_order=%s WHERE faq_id=%s',
+                           (question, answer, str(data.get('category') or 'General')[:100], order, faq_id))
+        return jsonify({'success': True})
     finally:
         conn.close()
 
@@ -2213,6 +2485,21 @@ def flask_contact_messages():
         with conn.cursor() as cursor:
             cursor.execute("SELECT * FROM contact_messages ORDER BY contact_id DESC")
             return jsonify({'success': True, 'messages': cursor.fetchall()})
+    finally:
+        conn.close()
+
+
+@app.put('/api/contact/messages/<int:contact_id>/read')
+@admin_only
+def mark_contact_read(contact_id):
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute('SELECT contact_id FROM contact_messages WHERE contact_id = %s', (contact_id,))
+            if not cursor.fetchone():
+                return jsonify({'success': False, 'message': 'Message not found.'}), 404
+            cursor.execute('UPDATE contact_messages SET is_read = 1 WHERE contact_id = %s', (contact_id,))
+        return jsonify({'success': True})
     finally:
         conn.close()
 
@@ -2426,6 +2713,10 @@ def flask_provider_profile():
                 return jsonify({'success': True, 'profile': cursor.fetchone() or {}, 'message': 'Hotel manager profile saved to database.'})
 
             if role == 'TOUR_GUIDE':
+                if request.method == 'PUT':
+                    cursor.execute("SELECT guide_id FROM tour_guides WHERE user_id = %s", (uid,))
+                    if not cursor.fetchone():
+                        return jsonify({'success': False, 'message': 'Tour guide profile not found.'}), 404
                 if request.method == 'GET':
                     cursor.execute("SELECT * FROM tour_guides WHERE user_id = %s LIMIT 1", (uid,))
                     return jsonify({'success': True, 'profile': cursor.fetchone() or {}})
@@ -2440,7 +2731,7 @@ def flask_provider_profile():
                         rate_val = None
                 active_val = None
                 if 'status' in data:
-                    active_val = 0 if str(data['status']).lower() in ('unavailable', 'offline', 'paused') else 1
+                    active_val = 0 if str(data['status']).lower() in ('unavailable', 'offline', 'paused', 'off duty') else 1
                 cursor.execute(
                     """UPDATE tour_guides
                        SET name = COALESCE(%s, name),
@@ -2467,19 +2758,29 @@ def flask_provider_profile():
 
             if role == 'TRAVEL_AGENT':
                 if request.method == 'GET':
-                    cursor.execute("SELECT * FROM travel_agents WHERE user_id = %s LIMIT 1", (uid,))
+                    cursor.execute("SELECT a.*, u.name AS staff_name, u.phone AS staff_phone, u.avatar_url AS staff_avatar FROM travel_agents a JOIN users u ON u.user_id = a.user_id WHERE a.user_id = %s LIMIT 1", (uid,))
                     return jsonify({'success': True, 'profile': cursor.fetchone() or {}})
                 data = request.get_json(silent=True) or {}
+                cursor.execute("SELECT tagent_id FROM travel_agents WHERE user_id = %s", (uid,))
+                if not cursor.fetchone():
+                    return jsonify({'success': False, 'message': 'Agency profile not found.'}), 404
+                try:
+                    years = int(data['experienceYears']) if 'experienceYears' in data else None
+                except (ValueError, TypeError):
+                    return jsonify({'success': False, 'message': 'Invalid experience.'}), 400
+                destinations = json.dumps([s.strip() for s in str(data['destinations']).split(',') if s.strip()]) if 'destinations' in data else None
                 cursor.execute(
                     """UPDATE travel_agents
                        SET agency_name = COALESCE(%s, agency_name),
+                           experience_years = COALESCE(%s, experience_years),
+                           destinations_covered = COALESCE(%s, destinations_covered),
                            license_number = COALESCE(%s, license_number),
                            contact_email = COALESCE(%s, contact_email),
                            contact_phone = COALESCE(%s, contact_phone),
                            office_address = COALESCE(%s, office_address)
                        WHERE user_id = %s""",
                     (
-                        str(data['agencyName']).strip()[:150] if data.get('agencyName') else None,
+                        str(data['agencyName']).strip()[:150] if data.get('agencyName') else None, years, destinations,
                         str(data['licenseNumber']).strip()[:100] if 'licenseNumber' in data else None,
                         str(data['contactEmail']).strip()[:150] if 'contactEmail' in data else None,
                         str(data['contactPhone']).strip()[:30] if 'contactPhone' in data else None,
@@ -2487,6 +2788,10 @@ def flask_provider_profile():
                         uid
                     )
                 )
+                if data.get('fullName'):
+                    cursor.execute("UPDATE users SET name=%s, phone=COALESCE(%s, phone), avatar_url=COALESCE(%s, avatar_url) WHERE user_id=%s",
+                                   (str(data['fullName']).strip()[:100], str(data['phone'])[:30] if 'phone' in data else None,
+                                    str(data['avatarUrl'])[:500] if 'avatarUrl' in data else None, uid))
                 cursor.execute("SELECT * FROM travel_agents WHERE user_id = %s LIMIT 1", (uid,))
                 return jsonify({'success': True, 'profile': cursor.fetchone() or {}, 'message': 'Agency profile saved to database.'})
 

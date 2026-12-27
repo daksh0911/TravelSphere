@@ -646,10 +646,10 @@ export const dashboardService = {
       ] = await Promise.allSettled([
         api.get('/users'),
         api.get('/admin/provider-applications'),
-        api.get('/packages'),
-        api.get('/destinations'),
+        api.get('/admin/catalog/packages'),
+        api.get('/admin/catalog/destinations'),
         api.get('/coupons'),
-        api.get('/faqs'),
+        api.get('/admin/catalog/faqs'),
         api.get('/reviews'),
         api.get('/bookings'),
         api.get('/support/tickets'),
@@ -692,20 +692,20 @@ export const dashboardService = {
         : [];
 
       const packages = pkgsData?.success && Array.isArray(pkgsData.packages)
-        ? pkgsData.packages.map(p => ({ ...p, id: p.package_id || p.id, imageUrl: p.image_url || p.imageUrl }))
-        : syncData.packages;
+        ? pkgsData.packages.map(p => ({ ...p, is_active: Boolean(p.is_active), id: p.package_id || p.id, imageUrl: p.image_url || p.imageUrl }))
+        : [];
 
       const destinations = destsData?.success && Array.isArray(destsData.destinations)
-        ? destsData.destinations.map(d => ({ ...d, id: d.destination_id || d.id }))
-        : syncData.destinations;
+        ? destsData.destinations.map(d => ({ ...d, is_active: Boolean(d.is_active), id: d.destination_id || d.id }))
+        : [];
 
       const coupons = couponsData?.success && Array.isArray(couponsData.coupons)
         ? couponsData.coupons.map(c => ({ ...c, id: c.coupon_id || c.id }))
         : syncData.coupons;
 
       const faqs = faqsData?.success && Array.isArray(faqsData.faqs)
-        ? faqsData.faqs.map(f => ({ ...f, id: f.faq_id || f.id }))
-        : syncData.faqs;
+        ? faqsData.faqs.map(f => ({ ...f, is_active: Boolean(f.is_active), id: f.faq_id || f.id }))
+        : [];
 
       const reviews = reviewsData?.success && Array.isArray(reviewsData.reviews)
         ? reviewsData.reviews.map(r => ({ ...r, id: r.review_id || r.id }))
@@ -727,13 +727,15 @@ export const dashboardService = {
             ...t,
             id: t.ticket_id || t.id,
             subject: t.subject || t.title || 'Support Ticket',
-            status: t.status || 'Open',
+            customerName: t.customer_name || t.name || t.email,
+            createdAt: t.created_at,
+            status: String(t.status).toLowerCase() === 'resolved' ? 'Resolved' : t.status || 'Open',
           }))
-        : syncData.complaints;
+        : [];
 
       const contactMessages = contactsData?.success && Array.isArray(contactsData.messages)
         ? contactsData.messages.map(m => ({ ...m, id: m.contact_id || m.id }))
-        : syncData.contactMessages;
+        : [];
 
       const totalRevenue = statsData?.stats?.revenue !== undefined
         ? Number(statsData.stats.revenue)
@@ -776,6 +778,7 @@ export const dashboardService = {
 
   // Contact Messages Handlers
   markContactMessageRead: async (contactId) => {
+    if (isServerAuthenticated()) await api.put('/contact/messages/' + contactId + '/read');
     const messages = getStored('ts_admin_contacts', SEED_CONTACT_MESSAGES);
     const updated = messages.map(m => String(m.id) === String(contactId) ? { ...m, is_read: 1 } : m);
     setStored('ts_admin_contacts', updated);
@@ -807,7 +810,8 @@ export const dashboardService = {
   },
 
   // FAQ Toggle Active Status
-  toggleFaqActive: async (faqId) => {
+  toggleFaqActive: async (faqId, active) => {
+    if (isServerAuthenticated()) return api.put('/admin/catalog/faqs/' + faqId + '/visibility', { active });
     const faqs = getStored('ts_admin_faqs', SEED_ADMIN_FAQS);
     const updated = faqs.map(f => String(f.id) === String(faqId) ? { ...f, is_active: f.is_active === false ? true : false } : f);
     setStored('ts_admin_faqs', updated);
@@ -924,6 +928,7 @@ export const dashboardService = {
     const faqs = getStored('ts_admin_faqs', SEED_ADMIN_FAQS);
     let updated;
     if (faq.id) {
+      if (isServerAuthenticated()) await api.put('/faqs/' + faq.id, faq);
       updated = faqs.map(f => String(f.id) === String(faq.id) ? { ...f, ...faq } : f);
     } else {
       let savedId = Date.now();
@@ -963,6 +968,11 @@ export const dashboardService = {
   },
 
   resolveComplaint: async (complaintId, responseText) => {
+    if (isServerAuthenticated()) {
+      await api.put('/support/tickets/' + complaintId, {
+        status: 'resolved', response: responseText || 'Resolved by Administrator'
+      });
+    }
     const complaints = getStored('ts_admin_complaints', SEED_COMPLAINTS);
     const updated = complaints.map(c => String(c.id) === String(complaintId) ? {
       ...c,
@@ -1069,7 +1079,7 @@ export const dashboardService = {
       const [plansRes, inqRes, pkgsRes, bksRes] = await Promise.allSettled([
         api.get('/trip-plans'),
         api.get('/agent/inquiries'),
-        api.get('/packages'),
+        api.get('/admin/catalog/packages'),
         api.get('/bookings'),
       ]);
       const plansData = plansRes.status === 'fulfilled' ? plansRes.value?.data : null;
@@ -1084,9 +1094,9 @@ export const dashboardService = {
         setStored('ts_customer_trip_plans', livePlans);
       }
       const liveInquiries = Array.isArray(inqData?.inquiries) ? inqData.inquiries : [];
-      const livePackages = Array.isArray(pkgsData?.packages) && pkgsData.packages.length > 0
-        ? pkgsData.packages.map(p => ({ ...p, id: p.package_id || p.id, imageUrl: p.image_url || p.imageUrl }))
-        : data.packages;
+      const livePackages = Array.isArray(pkgsData?.packages)
+        ? pkgsData.packages.map(p => ({ ...p, is_active: Boolean(p.is_active), id: p.package_id || p.id, imageUrl: p.image_url || p.imageUrl }))
+        : [];
       const liveBookings = Array.isArray(bksData?.bookings)
         ? bksData.bookings.map(b => ({
             id: `BK-${b.booking_id || b.id}`,
@@ -1219,9 +1229,10 @@ export const dashboardService = {
   getHotelData: async () => {
     const localData = dashboardService.getHotelDataSync();
     if (!isServerAuthenticated()) return localData;
-    const [roomsRes, bksRes] = await Promise.allSettled([
+    const [roomsRes, bksRes, propertiesRes] = await Promise.allSettled([
       api.get('/hotel/room-types'),
       api.get('/bookings'),
+      api.get('/hotel/properties'),
     ]);
     const roomsData = roomsRes.status === 'fulfilled' ? roomsRes.value?.data : null;
     const bksData = bksRes.status === 'fulfilled' ? bksRes.value?.data : null;
@@ -1257,16 +1268,37 @@ export const dashboardService = {
           paymentStatus: 'Paid'
         }))
       : [];
+    const properties = propertiesRes.value?.data?.properties || [];
+    const options = properties.map(item => {
+      const facilities = dashboardService.profileList(item.amenities);
+      const fallback = item.hotelId === localData.hotelInfo.hotelId ? localData.hotelInfo : SEED_HOTEL_INFO;
+      return {
+        ...getStored('ts_hotel_info_' + item.hotelId, fallback), ...item,
+        facilities, amenities: facilities.join(', ')
+      };
+    });
+    const property = options.find(h => h.hotelId === localData.hotelInfo.hotelId) || options[0];
     return {
-      hotelInfo: { ...localData.hotelInfo, hotelId: roomsData?.hotelId || null },
+      properties: options,
+      hotelInfo: property || { ...localData.hotelInfo, hotelId: roomsData?.hotelId || null },
       rooms,
       reservations
     };
   },
 
-  saveHotelInfo: async (info) => {
-    setStored('ts_hotel_info', info);
-    return { success: true };
+  saveHotelInfo: async (info, create) => {
+    let saved = info;
+    if (isServerAuthenticated()) {
+      const { data } = await api.request({
+        method: create ? 'post' : 'put', url: '/hotel/properties',
+        data: { hotelId: info.hotelId, name: info.name, address: info.address,
+          description: info.description, facilities: info.facilities, imageUrl: info.imageUrl }
+      });
+      saved = { ...info, hotelId: data.hotelId };
+    }
+    if (saved.hotelId) setStored('ts_hotel_info_' + saved.hotelId, saved);
+    setStored('ts_hotel_info', saved);
+    return saved;
   },
 
   saveHotelRoom: async (room) => {
@@ -1275,7 +1307,7 @@ export const dashboardService = {
       hotelId: room.hotelId,
       roomType: room.roomType,
       pricePerNight: Number(room.pricePerNight),
-      guestCapacity: Number(room.guestCapacity || String(room.capacity || '').match(/\d+/)?.[0] || 2),
+      guestCapacity: Number(String(room.capacity || '').match(/\d+/)?.[0] || room.guestCapacity || 2),
       totalRooms: Number(room.totalRooms || 1),
       status: room.status
     };
@@ -1342,12 +1374,12 @@ export const dashboardService = {
     if (!isServerAuthenticated()) return localData;
     try {
       const [vehRes, bksRes] = await Promise.allSettled([
-        api.get('/vehicles'),
+        api.get('/provider/vehicles'),
         api.get('/bookings'),
       ]);
       const vehData = vehRes.status === 'fulfilled' ? vehRes.value?.data : null;
       const bksData = bksRes.status === 'fulfilled' ? bksRes.value?.data : null;
-      const liveServices = Array.isArray(vehData?.vehicles) && vehData.vehicles.length > 0
+      const liveServices = Array.isArray(vehData?.vehicles)
         ? vehData.vehicles.map(v => {
             const kind = String(v.type || 'car').toLowerCase();
             const serviceLabel = kind === 'flight' ? 'Scheduled Flight Service' : kind === 'train' ? 'High-Speed Rail Service' : kind === 'bus' ? 'Executive Coach Service' : 'Chauffeur & Self-Drive';
@@ -1364,13 +1396,14 @@ export const dashboardService = {
               seatsTotal: Number(v.capacity || 4),
               seatsAvailable: Number(v.capacity || 4),
               vehicleName: serviceLabel,
-              model: `${Number(v.capacity || 4)} seats`,
+              model: v.model || '',
               imageUrl: v.image_url || '/vehicle-images/mercedes-e-class.webp',
-              status: 'On Schedule',
-              is_active: true
+              status: v.status || 'On Schedule',
+              travelDate: v.travelDate || '',
+              is_active: Boolean(v.is_active)
             };
           })
-        : localData.services;
+        : [];
       const liveBookings = Array.isArray(bksData?.bookings)
         ? bksData.bookings.map(b => ({
             id: `TRP-${b.booking_id || b.id}`,
@@ -1395,6 +1428,9 @@ export const dashboardService = {
     const payload = {
       type: service.serviceType,
       model: service.title,
+      travelDate: service.travelDate,
+      status: service.status,
+      active: service.is_active,
       capacity: service.seatsTotal || service.seatsAvailable || 4,
       pricePerDay: service.price,
       origin: service.origin,
@@ -1518,39 +1554,76 @@ export const dashboardService = {
     const localData = dashboardService.getGuideDataSync();
     if (!isServerAuthenticated()) return localData;
     try {
-      const bksRes = await api.get('/bookings');
+      const [bksRes, guide] = await Promise.all([
+        api.get('/bookings'), dashboardService.getProviderProfile().catch(() => null)
+      ]);
+      const profile = { ...localData.profile };
+      if (guide?.guide_id) {
+        Object.assign(profile, {
+          fullName: guide.name, city: guide.location || '', bio: guide.bio || '',
+          languages: dashboardService.profileList(guide.languages),
+          dailyRate: Number(guide.price_per_day), avatarUrl: guide.photo_url || guide.image_url || '/guide-avatar.svg',
+          completedTours: guide.tours_completed, rating: guide.rating,
+          status: guide.is_active ? (profile.status === 'On Tour' ? 'On Tour' : 'Available') : 'Off Duty'
+        });
+      }
       const liveRequests = Array.isArray(bksRes.data?.bookings)
         ? bksRes.data.bookings.map(b => ({
             id: `G-${b.booking_id || b.id}`,
             customerName: b.customer_name || 'Verified Traveler',
             phone: b.phone || 'On file',
             tourName: b.package_title || 'Private Guided Tour',
-            location: b.destination_name || 'Interlaken, Switzerland',
-            requestDate: String(b.start_date || ''),
+            location: b.meeting_point || b.destination_name || 'Meeting point pending',
+            requestDate: String(b.tour_date || b.start_date || ''),
             guests: Number(b.guests || 2),
             totalAmount: Number(b.total_amount || b.amount || 0),
-            status: String(b.status || '').toLowerCase() === 'confirmed' || String(b.status || '').toLowerCase() === 'completed'
-              ? 'Accepted'
+            status: String(b.status || '').toLowerCase() === 'completed' ? 'Completed'
+              : String(b.status || '').toLowerCase() === 'confirmed' ? 'Accepted'
               : (String(b.status || '').toLowerCase() === 'cancelled' ? 'Rejected' : 'Pending'),
             specialNotes: b.notes || 'Confirmed tour assignment.'
           }))
         : localData.requests;
-      return { profile: localData.profile, requests: liveRequests };
+      return { profile, requests: liveRequests };
     } catch {
       return localData;
     }
   },
 
-  saveGuideProfile: async (profileData) => {
+  profileList: value => {
+    if (typeof value === 'string') {
+      try { value = JSON.parse(value); } catch { value = value.split(','); }
+    }
+    return Array.isArray(value) ? value : [];
+  },
+
+  saveAgencyProfile: async (agency, staff) => {
+    await api.put('/provider/profile', {
+      agencyName: agency.agency_name, licenseNumber: agency.license_number,
+      contactEmail: agency.contact_email, contactPhone: agency.contact_phone,
+      officeAddress: agency.office_address, destinations: agency.destinations_covered,
+      experienceYears: agency.experience_years, fullName: staff.fullName,
+      phone: staff.phone, avatarUrl: staff.avatarUrl
+    });
+  },
+
+  saveGuideProfile: async (profileData, statusOnly = false) => {
     if (isServerAuthenticated()) {
-      await api.put('/provider/profile', profileData);
+      await api.put('/provider/profile', statusOnly ? { status: profileData.status } : {
+        ...profileData, name: profileData.fullName, location: profileData.city
+      });
     }
     setStored('ts_guide_profile', profileData);
     return { success: true };
   },
 
+  saveGuideArrangement: async (tourId, changes) => {
+    if (!isServerAuthenticated()) return;
+    const id = String(tourId).replace(/^G-/, '');
+    await api.put('/guide/bookings/' + id + '/arrangement', changes);
+  },
+
   updateGuideRequestStatus: async (requestId, status) => {
-    const mappedBookingStatus = status === 'Accepted' || status === 'Completed' ? 'Confirmed' : (status === 'Rejected' ? 'Cancelled' : status);
+    const mappedBookingStatus = status === 'Accepted' ? 'Confirmed' : (status === 'Rejected' ? 'Cancelled' : status);
     const cleanId = String(requestId).replace(/\D/g, '') || 1;
     if (isServerAuthenticated()) await api.put(`/agent-bookings/${cleanId}/status`, { action: mappedBookingStatus });
 
@@ -1571,7 +1644,7 @@ export const dashboardService = {
 
   saveAdminProfile: async (profile) => {
     if (isServerAuthenticated()) {
-      await api.put('/provider/profile', profile);
+      await api.put('/provider/profile', { ...profile, avatarUrl: profile.avatar_url ?? profile.photoUrl });
     }
     setStored('ts_admin_profile', profile);
     return { success: true };
@@ -1599,14 +1672,16 @@ export const dashboardService = {
     return res.data?.profile || null;
   },
 
-  toggleDestinationActive: async (destId) => {
+  toggleDestinationActive: async (destId, active) => {
+    if (isServerAuthenticated()) return api.put('/admin/catalog/destinations/' + destId + '/visibility', { active });
     const destinations = getStored('ts_admin_destinations', SEED_ADMIN_DESTINATIONS);
     const updated = destinations.map(d => String(d.id) === String(destId) ? { ...d, is_active: d.is_active === false } : d);
     setStored('ts_admin_destinations', updated);
     return { success: true };
   },
 
-  togglePackageActive: async (pkgId) => {
+  togglePackageActive: async (pkgId, active) => {
+    if (isServerAuthenticated()) return api.put('/admin/catalog/packages/' + pkgId + '/visibility', { active });
     const packages = getStored('ts_agent_packages', SEED_AGENT_PACKAGES);
     const updated = packages.map(p => String(p.id) === String(pkgId) ? { ...p, is_active: p.is_active === false, availability: p.is_active === false ? 'Available' : 'Unavailable' } : p);
     setStored('ts_agent_packages', updated);
@@ -1629,6 +1704,7 @@ export const dashboardService = {
   },
 
   updateTransportSchedule: async (serviceId, scheduleUpdate) => {
+    if (isServerAuthenticated()) await api.put('/vehicles/' + serviceId, scheduleUpdate);
     const services = getStored('ts_transport_services', SEED_TRANSPORT_SERVICES);
     const updated = services.map(s => String(s.id) === String(serviceId) ? { ...s, ...scheduleUpdate } : s);
     setStored('ts_transport_services', updated);

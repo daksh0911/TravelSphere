@@ -867,7 +867,9 @@ const loadDashboardState = async ({
     }
 
     const { data } = dashRes.value;
-    setDbUser(data.user);
+    const localPhoto = localStorage.getItem(activeAvatarKey);
+    const devicePhoto = localPhoto?.startsWith('data:image/') ? localPhoto : null;
+    setDbUser(devicePhoto ? { ...data.user, avatar_url: devicePhoto } : data.user);
 
     // Authoritative bookings from MySQL
     const serverBookings = Array.isArray(data.bookings) ? data.bookings : [];
@@ -942,7 +944,7 @@ const loadDashboardState = async ({
     setProfileData(prev => ({
       name: data.user?.name || user?.name || 'Alice Walker',
       phone: parsedPhone.digits,
-      avatar_url: data.user?.avatar_url || prev.avatar_url || localStorage.getItem(activeAvatarKey) || '/destination-images/swiss-alps.webp'
+      avatar_url: devicePhoto || data.user?.avatar_url || prev.avatar_url || localStorage.getItem(activeAvatarKey) || '/destination-images/swiss-alps.webp'
     }));
   } catch (err) {
     if (isServerAuthenticated()) {
@@ -1360,6 +1362,8 @@ const CustomerDashboard = () => {
   const [openFaq, setOpenFaq] = useState(0);
   const [helpTicketForm, setHelpTicketForm] = useState({ category: 'booking', subject: '', message: '' });
   const [helpTicketSent, setHelpTicketSent] = useState('');
+  const [ticketError, setTicketError] = useState('');
+  const [sendingTicket, setSendingTicket] = useState(false);
   const [userSupportTickets, setUserSupportTickets] = useState(() => {
     try {
       return dashboardService.getCustomerSupportTickets?.(getActiveEmail()) || [];
@@ -1410,6 +1414,7 @@ const CustomerDashboard = () => {
 
   // Synchronize support ticket history & admin replies
   useEffect(() => {
+    if (isServerAuthenticated()) return;
     const syncTickets = () => {
       try {
         const list = dashboardService.getCustomerSupportTickets?.(userEmail || getActiveEmail()) || [];
@@ -1987,24 +1992,23 @@ const CustomerDashboard = () => {
           name: trimmedName,
           phone: fullPhoneNumber,
           countryCode: activeCountry.dialCode,
-          avatar_url: profileData.avatar_url
+          avatar_url: profileData.avatar_url?.startsWith('data:image/') ? undefined : profileData.avatar_url
         });
         if (data.success && data.user) {
-          setDbUser(data.user);
+          setDbUser({ ...data.user, avatar_url: profileData.avatar_url || data.user.avatar_url });
           if (profileData.avatar_url) {
             try { localStorage.setItem(avatarKey, profileData.avatar_url); } catch { /* ignore */ }
           }
-          setProfileSavedMsg('Profile updated successfully!');
+          setProfileSavedMsg(profileData.avatar_url?.startsWith('data:image/') ? 'Profile updated. Uploaded photos are stored on this device.' : 'Profile updated successfully!');
           setIsSavingProfile(false);
           setTimeout(() => setProfileSavedMsg(''), 4000);
           return;
         }
+        throw new Error('Profile update was not confirmed.');
       } catch (err) {
-        if (err.response?.status && err.response.status < 500) {
-          setProfileError(err.response.data?.message || 'Unable to update profile.');
-          setIsSavingProfile(false);
-          return;
-        }
+        setProfileError(err.response?.data?.message || 'Unable to update profile. Please try again.');
+        setIsSavingProfile(false);
+        return;
       }
     }
 
@@ -2969,6 +2973,7 @@ const CustomerDashboard = () => {
                           <tr key={b.booking_id}>
                             <td>
                               <div style={{ fontWeight: 800, color: 'var(--color-text-dark)' }}>{b.package_title}</div>
+                              <GuideArrangement booking={b} />
                               <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Ref: {b.display_id || `TS-${b.booking_id}`}</div>
                             </td>
                             <td>
@@ -3072,6 +3077,7 @@ const CustomerDashboard = () => {
 
                         <div>
                           <div className="ts-card-booking-title">{b.package_title}</div>
+                          <GuideArrangement booking={b} />
                           <div className="ts-card-booking-ref">Ref: {b.display_id || `TS-${b.booking_id}`}</div>
                         </div>
 
@@ -4127,6 +4133,7 @@ const CustomerDashboard = () => {
                         <tr key={b.booking_id || b.display_id}>
                           <td>
                             <div style={{ fontWeight: 800, color: 'var(--color-text-dark)' }}>{b.package_title}</div>
+                            <GuideArrangement booking={b} />
                             <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Ref: {b.display_id || `TS-${b.booking_id}`}</div>
                           </td>
                           <td>
@@ -4286,6 +4293,7 @@ const CustomerDashboard = () => {
 
                       <div>
                         <div className="ts-card-booking-title">{b.package_title}</div>
+                        <GuideArrangement booking={b} />
                         <div className="ts-card-booking-ref">Ref: {b.display_id || `TS-${b.booking_id}`}</div>
                       </div>
 
@@ -5160,6 +5168,7 @@ const CustomerDashboard = () => {
                               <span style={{ color: '#64748b' }}>Service Date:</span>
                               <strong>{b.start_date ? formatDate(b.start_date) : (b.travel_date || 'Upcoming')}</strong>
                             </div>
+                            <GuideArrangement booking={b} />
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                               <span style={{ color: '#64748b' }}>Travelers:</span>
                               <strong>{b.guests || 2} Persons</strong>
@@ -5405,7 +5414,7 @@ const CustomerDashboard = () => {
                             Upload from File Manager
                           </button>
                           <input 
-                            type="url" 
+                            type={profileData.avatar_url?.startsWith('/') ? 'text' : 'url'}
                             style={{ flex: 1, minWidth: '160px', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
                             value={profileData.avatar_url || ''}
                             onChange={e => setProfileData(prev => ({ ...prev, avatar_url: e.target.value }))}
@@ -5568,7 +5577,7 @@ const CustomerDashboard = () => {
             ];
             let adminFaqs = [];
             try {
-              const storedFaqs = dashboardService.getAdminDataSync?.().faqs;
+              const storedFaqs = isServerAuthenticated() ? [] : dashboardService.getAdminDataSync?.().faqs;
               if (Array.isArray(storedFaqs) && storedFaqs.length > 0) {
                 adminFaqs = storedFaqs.filter(f => f.is_active !== false).map(f => ({
                   category: f.category || 'General',
@@ -5611,30 +5620,27 @@ const CustomerDashboard = () => {
               const emailAddr = liveUser?.email || 'customer@travelsphere.org';
               const customerName = liveUser?.name || 'Verified Traveler';
 
-              await dashboardService.submitSupportTicket({
-                ticket,
-                customerName,
-                email: emailAddr,
-                category: categoryLabel,
-                subject: subjectText,
-                message: helpTicketForm.message.trim()
-              });
-
-              if (isServerAuthenticated()) {
-                try {
-                  await api.post('/support/tickets', {
-                    name: customerName,
-                    email: emailAddr,
-                    category: categoryLabel,
-                    topic: categoryLabel,
-                    subject: subjectText,
-                    message: helpTicketForm.message.trim(),
-                    ticket
+              setTicketError('');
+              setSendingTicket(true);
+              try {
+                if (isServerAuthenticated()) {
+                  const { data } = await api.post('/support/tickets', {
+                    name: customerName, email: emailAddr, category: categoryLabel, topic: categoryLabel,
+                    subject: subjectText, message: helpTicketForm.message.trim(), ticket
                   });
-                } catch { /* offline fallback */ }
+                  if (!data.success) throw new Error('Ticket not confirmed');
+                }
+                const result = await dashboardService.submitSupportTicket({
+                  ticket, customerName, email: emailAddr, category: categoryLabel,
+                  subject: subjectText, message: helpTicketForm.message.trim()
+                });
+                setUserSupportTickets(prev => [result.ticket, ...prev.filter(t => t.id !== ticket)]);
+              } catch (error) {
+                setTicketError(error.response?.data?.message || 'Unable to send ticket. Please try again.');
+                return;
+              } finally {
+                setSendingTicket(false);
               }
-
-              setUserSupportTickets(dashboardService.getCustomerSupportTickets(emailAddr));
               setHelpTicketSent(ticket);
               setHelpTicketForm({ category: 'booking', subject: '', message: '' });
             };
@@ -5773,8 +5779,9 @@ const CustomerDashboard = () => {
                             style={{ width: '100%', padding: '0.65rem 0.8rem', borderRadius: '10px', border: '1px solid #cbd5e1', marginTop: '0.3rem', fontSize: '0.86rem', resize: 'vertical' }}
                           />
                         </div>
-                        <button type="submit" className="ts-btn-primary" style={{ justifyContent: 'center', padding: '0.7rem' }}>
-                          Submit Support Ticket
+                        {ticketError && <p role="alert">{ticketError}</p>}
+                        <button type="submit" disabled={sendingTicket} className="ts-btn-primary" style={{ justifyContent: 'center', padding: '0.7rem' }}>
+                          {sendingTicket ? 'Sending…' : 'Submit Support Ticket'}
                         </button>
                       </form>
                     )}
@@ -6052,5 +6059,15 @@ const CustomerDashboard = () => {
     </div>
   );
 };
+
+function GuideArrangement({ booking }) {
+  if (!booking.meeting_point && !booking.tour_date) return null;
+  return (
+    <div style={{ overflowWrap: 'anywhere', fontSize: '0.85rem' }}>
+      {booking.tour_date && <div>Guided tour · {booking.tour_date}</div>}
+      {booking.meeting_point && <div>Meet at {booking.meeting_point}</div>}
+    </div>
+  );
+}
 
 export default CustomerDashboard;
