@@ -788,6 +788,13 @@ def guide_arrangement(booking_id):
             cursor.execute("""CREATE TABLE IF NOT EXISTS guide_arrangements (
                 booking_id INT PRIMARY KEY, meeting_point VARCHAR(200), tour_date DATE
             )""")
+            cursor.execute("""
+                INSERT INTO guide_arrangements (booking_id, meeting_point, tour_date)
+                VALUES (%s, %s, %s)
+                ON DUPLICATE KEY UPDATE
+                    meeting_point = COALESCE(VALUES(meeting_point), meeting_point),
+                    tour_date = COALESCE(VALUES(tour_date), tour_date)
+            """, (booking_id, place or None, date))
         return jsonify({'success': True})
     finally:
         conn.close()
