@@ -309,6 +309,12 @@ CREATE TABLE IF NOT EXISTS bookings (
     FOREIGN KEY (coupon_id) REFERENCES coupons(coupon_id) ON DELETE SET NULL
 );
 
+CREATE TABLE IF NOT EXISTS guide_arrangements (
+    booking_id INT PRIMARY KEY,
+    meeting_point VARCHAR(200),
+    tour_date DATE
+);
+
 -- 14. Table: Wishlist
 CREATE TABLE IF NOT EXISTS wishlist (
     wishlist_id INT(11) AUTO_INCREMENT PRIMARY KEY,
