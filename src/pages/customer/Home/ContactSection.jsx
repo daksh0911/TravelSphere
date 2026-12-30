@@ -121,27 +121,6 @@ const ContactSection = () => {
 
   const [submitError, setSubmitError] = useState(false);
 
-  const saveContactLocally = (subjectLine) => {
-    try {
-      const existing = JSON.parse(localStorage.getItem('ts_admin_contacts') || '[]');
-      const record = {
-        id: Date.now(),
-        name: formData.fullName.trim(),
-        email: formData.email.trim(),
-        subject: subjectLine,
-        message: formData.message.trim(),
-        is_read: 0,
-        replied_at: null,
-        reply: '',
-        created_at: new Date().toISOString().replace('T', ' ').slice(0, 19)
-      };
-      localStorage.setItem('ts_admin_contacts', JSON.stringify([record, ...(Array.isArray(existing) ? existing : [])]));
-      return true;
-    } catch {
-      return false;
-    }
-  };
-
   const resetFormFields = () => {
     setFormData({
       fullName: '',
@@ -185,26 +164,20 @@ const ContactSection = () => {
       }, { timeout: 15000 });
       if (data?.success) {
         setSubmitted(true);
+        setSubmitError(false);
         setSubmitMessage('Message sent successfully! Our travel team will contact you shortly.');
         resetFormFields();
       } else {
-        const savedLocal = saveContactLocally(subjectLine);
-        if (savedLocal) resetFormFields();
-        setSubmitError(false);
-        setSubmitMessage(
-          savedLocal
-            ? 'Thank you — your message has been saved on this device. For immediate assistance, email support@travelsphere.com.'
-            : (data?.message || 'Unable to send your message right now. Please email support@travelsphere.com directly.')
-        );
+        setSubmitted(false);
+        setSubmitError(true);
+        setSubmitMessage(data?.message || 'Unable to send your message right now. Please try again or email support@travelsphere.com.');
       }
-    } catch {
-      const savedLocal = saveContactLocally(subjectLine);
-      if (savedLocal) resetFormFields();
-      setSubmitError(!savedLocal);
+    } catch (err) {
+      setSubmitted(false);
+      setSubmitError(true);
       setSubmitMessage(
-        savedLocal
-          ? 'Thank you — your message has been saved on this device. For immediate assistance, email support@travelsphere.com.'
-          : 'Message could not be delivered right now because the messaging service is unavailable. Please email support@travelsphere.com directly.'
+        err.response?.data?.message ||
+        'Message could not be delivered right now because the messaging service is unavailable. Please try again or email support@travelsphere.com.'
       );
     } finally {
       setSubmitting(false);
@@ -340,7 +313,29 @@ const ContactSection = () => {
             {submitted && (
               <div className="submit-success-alert">
                 <CheckCircle2 size={18} />
-                <span>Thank you! Your message has been sent successfully. We will contact you shortly.</span>
+                <span>{submitMessage || 'Thank you! Your message has been sent successfully. We will contact you shortly.'}</span>
+              </div>
+            )}
+
+            {submitError && submitMessage && (
+              <div
+                role="alert"
+                style={{
+                  marginBottom: '1rem',
+                  padding: '0.85rem 1rem',
+                  borderRadius: '10px',
+                  background: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  color: '#991b1b',
+                  fontSize: '0.88rem',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem'
+                }}
+              >
+                <AlertCircle size={18} aria-hidden="true" />
+                <span>{submitMessage}</span>
               </div>
             )}
 

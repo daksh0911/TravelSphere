@@ -21,6 +21,7 @@ import {
   DollarSign,
   Save,
   TrendingUp,
+  AlertCircle,
   Bell,
   Search,
   FileDown,
@@ -48,6 +49,7 @@ const AgentDashboard = () => {
 
   const [activeTab, setActiveTab] = useState('overview');
   const initialAgentData = useMemo(() => {
+    if (isServerAuthenticated()) return { packages: [], inquiries: [], bookings: [], tripPlans: [] };
     return dashboardService.getAgentDataSync ? dashboardService.getAgentDataSync() : { packages: [], inquiries: [], bookings: [], tripPlans: [] };
   }, []);
   const [packages, setPackages] = useState(initialAgentData.packages || []);
@@ -73,6 +75,7 @@ const AgentDashboard = () => {
     status: 'Draft'
   });
   const [loading, setLoading] = useState(() => isServerAuthenticated());
+  const [loadError, setLoadError] = useState('');
   const [actionMsg, setActionMsg] = useState('');
   const [replyingInquiryId, setReplyingInquiryId] = useState(null);
   const [sendingQuoteId, setSendingQuoteId] = useState(null);
@@ -131,10 +134,12 @@ const AgentDashboard = () => {
 
   // Agency Profile State (PDF Compliance)
   const [agencyProfile, setAgencyProfile] = useState(() => {
-    try {
-      const stored = localStorage.getItem('ts_agency_profile');
-      if (stored) return JSON.parse(stored);
-    } catch { /* ignore */ }
+    if (!isServerAuthenticated()) {
+      try {
+        const stored = localStorage.getItem('ts_agency_profile');
+        if (stored) return JSON.parse(stored);
+      } catch { /* ignore */ }
+    }
     return {
       agency_name: 'Horizon Escapes & Global Expeditions Ltd.',
       license_number: 'AGT-8829-NY-2026',
@@ -150,10 +155,12 @@ const AgentDashboard = () => {
 
   // Agent Personal Profile State
   const [agentProfile, setAgentProfile] = useState(() => {
-    try {
-      const stored = localStorage.getItem('ts_agent_personal_profile');
-      if (stored) return JSON.parse(stored);
-    } catch { /* ignore */ }
+    if (!isServerAuthenticated()) {
+      try {
+        const stored = localStorage.getItem('ts_agent_personal_profile');
+        if (stored) return JSON.parse(stored);
+      } catch { /* ignore */ }
+    }
     return {
       fullName: user?.name || 'Sarah Jenkins',
       staffId: 'AGT-STAFF-4402',
@@ -192,11 +199,12 @@ const AgentDashboard = () => {
         setActionMsg(error.response?.data?.message || 'Could not save agency profile.');
         return;
       }
+    } else {
+      try {
+        localStorage.setItem('ts_agency_profile', JSON.stringify(agencyProfile));
+        localStorage.setItem('ts_agent_personal_profile', JSON.stringify(agentProfile));
+      } catch { /* ignore */ }
     }
-    try {
-      localStorage.setItem('ts_agency_profile', JSON.stringify(agencyProfile));
-      localStorage.setItem('ts_agent_personal_profile', JSON.stringify(agentProfile));
-    } catch { /* ignore */ }
     setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
     setActionMsg('Agency and personal profile details updated successfully!');
     setTimeout(() => setActionMsg(''), 4000);
@@ -213,6 +221,7 @@ const AgentDashboard = () => {
   const [replyText, setReplyText] = useState('');
 
   const loadAgentData = async () => {
+    setLoadError('');
     try {
       const res = await dashboardService.getAgentData();
       setPackages(res.packages || []);
@@ -237,7 +246,9 @@ const AgentDashboard = () => {
       console.error('Failed to load agent data:', err);
       setInquiries([]);
       setTripPlans([]);
-      setActionMsg(err.response?.data?.message || 'Live agent inquiries and trip plans are unavailable. Check the API connection.');
+      const msg = err.response?.data?.message || err.message || 'Live agent data is unavailable. Check the API connection and retry.';
+      setLoadError(msg);
+      setActionMsg(msg);
     } finally {
       setLoading(false);
     }
@@ -590,10 +601,14 @@ const AgentDashboard = () => {
     setTimeout(() => setActionMsg(''), 3000);
   };
 
-  // Automated Payment Reminder
+  // Payment Reminder persisted in TiDB
   const handleSendPaymentReminder = async (bookingId, customerName, amount) => {
-    await dashboardService.sendPaymentReminder(bookingId, customerName, amount);
-    setActionMsg(`Automatic payment reminder dispatched to ${customerName} for booking #${bookingId}!`);
+    try {
+      await dashboardService.sendPaymentReminder(bookingId, customerName, amount);
+      setActionMsg(`Payment reminder sent to ${customerName} for booking #${bookingId}!`);
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || error.message || 'Could not send payment reminder. Please try again.');
+    }
     setTimeout(() => setActionMsg(''), 4000);
   };
 
@@ -727,6 +742,18 @@ const AgentDashboard = () => {
           <div className="agent-loading-state">
             <Clock size={32} className="spin-icon" />
             <p>Loading agent portal data...</p>
+          </div>
+        ) : loadError ? (
+          <div className="agent-loading-state" role="alert" style={{ gap: '0.75rem' }}>
+            <AlertCircle size={32} color="#dc2626" />
+            <p style={{ color: '#991b1b', fontWeight: 700, margin: 0 }}>{loadError}</p>
+            <button
+              type="button"
+              onClick={() => { setLoading(true); loadAgentData(); }}
+              style={{ padding: '0.55rem 1.15rem', borderRadius: '8px', border: 'none', background: '#065f46', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
+            >
+              Retry
+            </button>
           </div>
         ) : (
           <>

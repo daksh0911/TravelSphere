@@ -251,6 +251,65 @@ class FakeCursor:
         if "FROM SUPPORT_TICKETS" in upper:
             self._rows = list(self.state["support_tickets"])
             return
+        if "FROM TOUR_GUIDES WHERE USER_ID" in upper:
+            uid = str(params[0])
+            self._rows = [dict(g) for g in self.state.get("tour_guides", []) if str(g.get("user_id")) == uid]
+            return
+        if "FROM GUIDE_DATE_AVAILABILITY" in upper:
+            gid = str(params[0])
+            self._rows = [dict(r) for r in self.state.get("guide_date_availability", []) if str(r["guide_id"]) == gid]
+            return
+        if upper.startswith("INSERT INTO GUIDE_DATE_AVAILABILITY"):
+            gid, d_iso, st = params[0], params[1], params[2]
+            rows = self.state.setdefault("guide_date_availability", [])
+            for r in rows:
+                if r["guide_id"] == gid and str(r["avail_date"]) == str(d_iso):
+                    r["status"] = st
+                    self.rowcount = 1
+                    return
+            rows.append({"guide_id": gid, "avail_date": d_iso, "status": st})
+            self.rowcount = 1
+            return
+        if "FROM VEHICLES WHERE VEHICLE_ID" in upper:
+            vid = str(params[0])
+            self._rows = [dict(v) for v in self.state.get("vehicles", []) if str(v["vehicle_id"]) == vid]
+            return
+        if upper.startswith("UPDATE VEHICLES SET AVAILABLE_SEATS = COALESCE(AVAILABLE_SEATS, CAPACITY) -"):
+            cnt, vid, req_cnt = int(params[0]), str(params[1]), int(params[2])
+            for v in self.state.get("vehicles", []):
+                cur_avail = v["available_seats"] if v.get("available_seats") is not None else v["capacity"]
+                if str(v["vehicle_id"]) == vid and cur_avail >= req_cnt:
+                    v["available_seats"] = cur_avail - cnt
+                    self.rowcount = 1
+                    return
+            return
+        if upper.startswith("UPDATE VEHICLES SET AVAILABLE_SEATS = LEAST"):
+            cnt, vid = int(params[0]), str(params[1])
+            for v in self.state.get("vehicles", []):
+                cur_avail = v["available_seats"] if v.get("available_seats") is not None else v["capacity"]
+                if str(v["vehicle_id"]) == vid:
+                    v["available_seats"] = min(v["capacity"], cur_avail + cnt)
+                    self.rowcount = 1
+                    return
+            return
+        if upper.startswith("INSERT INTO NOTIFICATIONS"):
+            self.state["next_id"] += 1
+            nid = self.state["next_id"]
+            row = {
+                "notification_id": nid,
+                "user_id": params[0],
+                "title": params[1],
+                "message": params[2],
+                "is_read": 0,
+            }
+            self.state["notifications"].insert(0, row)
+            self.lastrowid = nid
+            self.rowcount = 1
+            return
+        if "FROM NOTIFICATIONS WHERE NOTIFICATION_ID" in upper:
+            nid = str(params[0])
+            self._rows = [n for n in self.state["notifications"] if str(n["notification_id"]) == nid]
+            return
 
     def fetchone(self):
         return self._rows[0] if self._rows else None
@@ -262,6 +321,9 @@ class FakeCursor:
 class FakeConn:
     def __init__(self, state):
         self.state = state
+
+    def begin(self):
+        pass
 
     def cursor(self):
         return FakeCursor(self.state)
@@ -318,6 +380,9 @@ class FlaskRuntimeTestCase(unittest.TestCase):
             "notifications": [{"notification_id": 1, "user_id": 10, "title": "Hi", "is_read": 0}],
             "support_tickets": [],
             "password_resets": [],
+            "tour_guides": [{"guide_id": 1, "user_id": 30, "name": "Marco Rossi"}],
+            "guide_date_availability": [],
+            "vehicles": [{"vehicle_id": 5, "model": "Range Rover Sport", "capacity": 7, "available_seats": 7, "is_active": 1}],
         }
 
     def test_health_and_offline_catalog_fallbacks(self):
@@ -464,6 +529,46 @@ class FlaskRuntimeTestCase(unittest.TestCase):
 
             # Admin route forbidden for customer
             self.assertEqual(self.client.get("/api/users", headers=headers).status_code, 403)
+
+    def test_guide_availability_transport_seats_and_payment_reminders(self):
+        with patch.object(flask_app, "get_db_connection", side_effect=lambda: FakeConn(self.state)):
+            pw_hash = flask_app.hash_password_bcrypt("Partner@2027")
+            self.state["users"].extend([
+                {"user_id": 30, "id": 30, "name": "Marco", "email": "guide@example.test", "password": pw_hash, "role": "TOUR_GUIDE", "is_active": 1},
+                {"user_id": 31, "id": 31, "name": "Sarah", "email": "agent@example.test", "password": pw_hash, "role": "TRAVEL_AGENT", "is_active": 1},
+            ])
+            cust_tok = self.client.post("/api/auth/login", json={"email": "customer@travelsphere.org", "password": "SphereCustomer@2026"}).get_json()["token"]
+            guide_tok = self.client.post("/api/auth/login", json={"email": "guide@example.test", "password": "Partner@2027"}).get_json()["token"]
+            agent_tok = self.client.post("/api/auth/login", json={"email": "agent@example.test", "password": "Partner@2027"}).get_json()["token"]
+            cust_hdr = {"Authorization": f"Bearer {cust_tok}"}
+            guide_hdr = {"Authorization": f"Bearer {guide_tok}"}
+            agent_hdr = {"Authorization": f"Bearer {agent_tok}"}
+
+            # Guide availability: RBAC + persist + invalid validation
+            self.assertEqual(self.client.get("/api/guide/availability", headers=cust_hdr).status_code, 403)
+            self.assertEqual(self.client.put("/api/guide/availability", headers=guide_hdr, json={"date": "bad-date", "status": "Blocked"}).status_code, 400)
+            r_avail = self.client.put("/api/guide/availability", headers=guide_hdr, json={"date": "2099-05-01", "status": "Blocked"})
+            self.assertEqual(r_avail.status_code, 200)
+            self.assertEqual(r_avail.get_json()["dates"].get("2099-05-01"), "Blocked")
+            self.assertEqual(self.client.get("/api/guide/availability", headers=guide_hdr).get_json()["dates"].get("2099-05-01"), "Blocked")
+
+            # Transport seats: atomic decrement, prevent negative seats (409), restore clamped at capacity
+            r_dec = self.client.post("/api/vehicles/5/seats", headers=cust_hdr, json={"action": "decrement", "count": 5})
+            self.assertEqual(r_dec.status_code, 200)
+            self.assertEqual(r_dec.get_json()["availableSeats"], 2)
+            r_over = self.client.post("/api/vehicles/5/seats", headers=cust_hdr, json={"action": "decrement", "count": 5})
+            self.assertEqual(r_over.status_code, 409)
+            r_rest = self.client.post("/api/vehicles/5/seats", headers=cust_hdr, json={"action": "restore", "count": 10})
+            self.assertEqual(r_rest.status_code, 200)
+            self.assertEqual(r_rest.get_json()["availableSeats"], 7)
+
+            # Payment reminder persisted in notifications table & readable by traveler
+            self.assertEqual(self.client.post("/api/notifications/payment-reminder", headers=cust_hdr, json={"bookingId": "BK-101"}).status_code, 403)
+            self.assertEqual(self.client.post("/api/notifications/payment-reminder", headers=agent_hdr, json={"bookingId": "BK-99999"}).status_code, 404)
+            r_rem = self.client.post("/api/notifications/payment-reminder", headers=agent_hdr, json={"bookingId": "BK-101", "customerName": "Alice Walker", "amount": 2090})
+            self.assertEqual(r_rem.status_code, 201)
+            notifs = self.client.get("/api/notifications", headers=cust_hdr).get_json()["notifications"]
+            self.assertTrue(any("101" in n["title"] for n in notifs))
 
 
 if __name__ == "__main__":

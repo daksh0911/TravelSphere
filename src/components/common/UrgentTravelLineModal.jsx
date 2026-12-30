@@ -70,38 +70,31 @@ export default function UrgentTravelLineModal({ isOpen, onClose, initialTopic = 
     setSubmitting(true);
 
     const priorityTicket = `TS-URG-${Date.now().toString().slice(-6)}`;
-    const record = {
-      ticket: priorityTicket,
-      category: 'Urgent Travel Line',
-      bookingRef: bookingRef.trim() || 'N/A',
-      phone: contactPhone.trim(),
-      topic: issueType,
-      message: `[URGENT CALLBACK] Ref: ${bookingRef.trim() || 'None'} · Phone: ${contactPhone.trim()} · ${details.trim()}`,
-      createdAt: new Date().toISOString(),
-      status: 'Priority Open'
-    };
+    const recordMessage = `[URGENT CALLBACK] Ref: ${bookingRef.trim() || 'None'} · Phone: ${contactPhone.trim()} · ${details.trim()}`;
 
     try {
-      const existing = JSON.parse(localStorage.getItem('ts_support_tickets') || '[]');
-      localStorage.setItem('ts_support_tickets', JSON.stringify([record, ...existing]));
-    } catch { /* ignore */ }
-
-    try {
-      await api.post('/support/tickets', {
+      const { data } = await api.post('/support/tickets', {
         email: contactPhone.trim(),
         topic: `Urgent: ${issueType}`,
-        message: record.message,
+        message: recordMessage,
         ticket: priorityTicket
       });
-    } catch {
-      /* fallback saved locally */
+      if (!data?.success) {
+        setFormError(data?.message || 'Unable to submit your urgent callback request. Please call our urgent phone line directly.');
+        return;
+      }
+      setTicketId(data.ticketCode || priorityTicket);
+      setBookingRef('');
+      setContactPhone('');
+      setDetails('');
+    } catch (err) {
+      setFormError(
+        err.response?.data?.message ||
+        'Unable to reach the urgent dispatch queue right now. Please call one of the 24/7 phone numbers above.'
+      );
+    } finally {
+      setSubmitting(false);
     }
-
-    setTicketId(priorityTicket);
-    setSubmitting(false);
-    setBookingRef('');
-    setContactPhone('');
-    setDetails('');
   };
 
   return createPortal(

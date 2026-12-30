@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useCurrency } from '../../../context/useCurrency';
 import usePageTitle from '../../../hooks/usePageTitle';
+import api from '../../../services/api';
 import CheckoutModal from '../../../components/common/CheckoutModal/CheckoutModal';
 import './Transit.css';
 
@@ -272,15 +273,13 @@ export default function TransitPage() {
   
   const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
-  const [selectedMode, setSelectedMode] = useState(() => resolveTransitMode(pathname, searchParams.get('mode')));
+  const urlMode = resolveTransitMode(pathname, searchParams.get('mode'));
+  const [modeSelection, setModeSelection] = useState({ url: urlMode, mode: urlMode });
+  const selectedMode = modeSelection.url === urlMode ? modeSelection.mode : urlMode;
+  const setSelectedMode = (nextMode) => setModeSelection({ url: urlMode, mode: nextMode });
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || searchParams.get('search') || '');
   const [selectedClass, setSelectedClass] = useState('all');
   const [sortBy, setSortBy] = useState('recommended');
-
-  useEffect(() => {
-    const nextMode = resolveTransitMode(pathname, searchParams.get('mode'));
-    setSelectedMode((prev) => (prev === nextMode ? prev : nextMode));
-  }, [pathname, searchParams]);
   
   // Pre-checkout traveler details + checkout modal state
   const todayIso = new Date().toLocaleDateString('en-CA');
@@ -295,43 +294,60 @@ export default function TransitPage() {
   const [passengerCount, setPassengerCount] = useState(1);
   const [transitFormError, setTransitFormError] = useState('');
   const [checkoutItem, setCheckoutItem] = useState(null);
+  const [liveProviderSchedules, setLiveProviderSchedules] = useState([]);
 
-  // Sync scheduled routes with Transport Provider fleet updates from localStorage
-  const combinedSchedules = useMemo(() => {
-    let customSchedules = [];
-    try {
-      const stored = JSON.parse(localStorage.getItem('ts_transport_services') || '[]');
-      customSchedules = stored.map(s => {
-        const mode = (s.serviceType || '').toLowerCase();
-        if (!['flight', 'train', 'bus'].includes(mode)) return null;
-        return {
-          id: `provider-${s.id}`,
-          mode,
-          code: s.title?.split(' ')?.[0]?.toUpperCase() || `TS-${mode.toUpperCase()}-${s.id}`,
-          carrier: s.vehicleName || s.title || 'TravelSphere Partner Fleet',
-          origin: s.origin || 'Origin City',
-          originCity: s.origin || 'Origin City',
-          destination: s.destination || 'Destination Hub',
-          destinationCity: s.destination || 'Destination Hub',
-          departureTime: s.departureTime || '09:00 AM',
-          arrivalTime: s.arrivalTime || '11:30 AM',
-          duration: s.duration || '2h 30m',
-          type: `${s.serviceType} Scheduled Route`,
-          aircraft: s.vehicleName || `${s.serviceType} Fleet`,
-          cabinClass: 'Standard Reserved',
-          price: Number(s.price || 99),
-          seatsLeft: Number(s.seatsAvailable || 15),
-          baggage: 'Included Luggage Allowance',
-          amenities: ['Direct Route', 'Air Conditioned', 'Priority Boarding'],
-          tag: 'Provider Route'
-        };
-      }).filter(Boolean);
-    } catch { /* ignore */ }
-
-    const existingIds = new Set(TRANSIT_SCHEDULES.map(t => t.id));
-    const newItems = customSchedules.filter(c => !existingIds.has(c.id));
-    return [...newItems, ...TRANSIT_SCHEDULES];
+  // Load scheduled public transit routes from live TiDB /api/vehicles
+  useEffect(() => {
+    let active = true;
+    const fetchTransit = async () => {
+      try {
+        const { data } = await api.get('/vehicles');
+        if (!active || !Array.isArray(data?.vehicles)) return;
+        const mapped = data.vehicles
+          .filter(v => ['flight', 'train', 'bus'].includes(String(v.type || '').toLowerCase()))
+          .map(v => {
+            const mode = String(v.type || '').toLowerCase();
+            return {
+              id: `provider-${v.vehicle_id}`,
+              vehicleId: v.vehicle_id,
+              mode,
+              code: v.model?.split(' ')?.[0]?.toUpperCase() || `TS-${mode.toUpperCase()}-${v.vehicle_id}`,
+              carrier: v.model || 'TravelSphere Partner Fleet',
+              origin: v.origin || 'Origin City',
+              originCity: v.origin || 'Origin City',
+              destination: v.destination || 'Destination Hub',
+              destinationCity: v.destination || 'Destination Hub',
+              departureTime: v.departure_time || '09:00 AM',
+              arrivalTime: v.arrival_time || '11:30 AM',
+              duration: v.duration || '2h 30m',
+              type: `${mode.charAt(0).toUpperCase() + mode.slice(1)} Scheduled Route`,
+              aircraft: v.model || `${mode} Fleet`,
+              cabinClass: 'Standard Reserved',
+              price: Number(v.price_per_day || 99),
+              seatsLeft: Number(v.available_seats ?? v.capacity ?? 15),
+              baggage: 'Included Luggage Allowance',
+              amenities: ['Direct Route', 'Air Conditioned', 'Priority Boarding'],
+              tag: 'Live Partner Route'
+            };
+          });
+        setLiveProviderSchedules(mapped);
+      } catch {
+        /* keep baseline curated schedules if public endpoint is unreachable */
+      }
+    };
+    fetchTransit();
+    window.addEventListener('ts_transport_services_updated', fetchTransit);
+    return () => {
+      active = false;
+      window.removeEventListener('ts_transport_services_updated', fetchTransit);
+    };
   }, []);
+
+  const combinedSchedules = useMemo(() => {
+    const existingIds = new Set(TRANSIT_SCHEDULES.map(t => t.id));
+    const newItems = liveProviderSchedules.filter(c => !existingIds.has(c.id));
+    return [...newItems, ...TRANSIT_SCHEDULES];
+  }, [liveProviderSchedules]);
 
   const filteredTransitPool = useMemo(() => {
     return combinedSchedules.filter(item => {
@@ -395,6 +411,8 @@ export default function TransitPage() {
     setSelectedTransit(null);
     setCheckoutItem({
       id: t.id,
+      vehicleId: t.vehicleId || null,
+      serviceId: t.vehicleId || null,
       title: `${t.carrier} · ${t.originCity.split(',')[0]} → ${t.destinationCity.split(',')[0]}`,
       price: t.price * pax,
       subtotal: t.price * pax,

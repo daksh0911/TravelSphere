@@ -22,6 +22,7 @@ import {
   UserCheck,
   Check,
   X,
+  XCircle,
   Sparkles,
   ArrowRight
 } from 'lucide-react';
@@ -44,6 +45,7 @@ const HotelDashboard = () => {
 
   const [activeTab, setActiveTab] = useState('overview');
   const initialHotelData = useMemo(() => {
+    if (isServerAuthenticated()) return { hotelInfo: {}, rooms: [], reservations: [] };
     return dashboardService.getHotelDataSync ? dashboardService.getHotelDataSync() : { hotelInfo: {}, rooms: [], reservations: [] };
   }, []);
   const [properties, setProperties] = useState([]);
@@ -51,6 +53,7 @@ const HotelDashboard = () => {
   const [rooms, setRooms] = useState(initialHotelData.rooms || []);
   const [reservations, setReservations] = useState(initialHotelData.reservations || []);
   const [loading, setLoading] = useState(() => isServerAuthenticated());
+  const [loadError, setLoadError] = useState('');
   const [actionMsg, setActionMsg] = useState('');
 
   // Notifications state
@@ -82,10 +85,12 @@ const HotelDashboard = () => {
 
   // Manager Profile state
   const [managerProfile, setManagerProfile] = useState(() => {
-    try {
-      const stored = localStorage.getItem('ts_hotel_manager_profile');
-      if (stored) return JSON.parse(stored);
-    } catch { /* ignore */ }
+    if (!isServerAuthenticated()) {
+      try {
+        const stored = localStorage.getItem('ts_hotel_manager_profile');
+        if (stored) return JSON.parse(stored);
+      } catch { /* ignore */ }
+    }
     return {
       fullName: user?.name || 'Kenji Sato',
       staffId: 'MGR-HTL-9921',
@@ -105,6 +110,7 @@ const HotelDashboard = () => {
   useBodyScrollLock(showHotelModal || showRoomModal);
 
   const loadHotelData = async () => {
+    setLoadError('');
     try {
       const res = await dashboardService.getHotelData();
       setProperties(res.properties || []);
@@ -122,6 +128,7 @@ const HotelDashboard = () => {
       setHotelFormData(res.hotelInfo || {});
     } catch (err) {
       console.error('Failed to load hotel data:', err);
+      setLoadError(err.response?.data?.message || err.message || 'Unable to load live hotel property data. Please retry.');
     } finally {
       setLoading(false);
     }
@@ -430,6 +437,18 @@ const HotelDashboard = () => {
             <Clock size={32} className="spin-icon" />
             <p>Loading hotel property data & reservations...</p>
           </div>
+        ) : loadError ? (
+          <div className="hotel-loading-state" role="alert" style={{ gap: '0.75rem' }}>
+            <XCircle size={32} color="#dc2626" />
+            <p style={{ color: '#991b1b', fontWeight: 700, margin: 0 }}>{loadError}</p>
+            <button
+              type="button"
+              onClick={() => { setLoading(true); loadHotelData(); }}
+              style={{ padding: '0.55rem 1.15rem', borderRadius: '8px', border: 'none', background: '#78350f', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
+            >
+              Retry
+            </button>
+          </div>
         ) : (
           <>
             {/* OVERVIEW & HOSPITALITY INTELLIGENCE TAB */}
@@ -601,7 +620,6 @@ const HotelDashboard = () => {
                         const selected = properties.find(item => String(item.hotelId) === event.target.value);
                         if (!selected) return;
                         setHotelInfo(selected);
-                        try { localStorage.setItem('ts_hotel_info', JSON.stringify(selected)); } catch { /* storage unavailable */ }
                       }}
                     >
                       {properties.map(item => <option key={item.hotelId} value={item.hotelId}>{item.name}</option>)}

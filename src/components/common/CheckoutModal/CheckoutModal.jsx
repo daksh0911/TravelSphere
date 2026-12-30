@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import api, { isServerAuthenticated } from '../../../services/api';
-import dashboardService from '../../../services/dashboardDataService';
 import { useAuth } from '../../../context/useAuth';
 import { useCurrency } from '../../../context/useCurrency';
 import { generateBookingPDF } from '../../../utils/pdfVoucher';
@@ -33,7 +32,6 @@ const TOUR_GUIDES = [
 const generateBookingId = (fallbackId) => fallbackId || Date.now();
 const generateDisplayId = () => `#TS-BK-${Math.floor(1000 + Math.random() * 9000)}`;
 const generateTxnRef = (ref) => ref || `TXN-${Date.now()}`;
-const generateLocalTxnRef = () => `TXN-LOCAL-${Date.now()}`;
 
 export default function CheckoutModal({ 
   isOpen, 
@@ -303,16 +301,16 @@ export default function CheckoutModal({
     };
 
     try {
-      // Post to payments endpoint only when authenticated against live server
-      let payRes = { data: null };
-      if (isServerAuthenticated()) {
-        payRes = await api.post('/payments', {
-          ...bookingPayload,
-          bookingId: bookingDetails.bookingId || null
-        });
-      } else {
-        throw new Error('Offline demo session');
+      if (!isServerAuthenticated()) {
+        setPayError('Please sign in to complete your booking online.');
+        setProcessing(false);
+        return;
       }
+
+      const payRes = await api.post('/payments', {
+        ...bookingPayload,
+        bookingId: bookingDetails.bookingId || null
+      });
 
       const confirmedBooking = {
         booking_id: generateBookingId(payRes.data?.booking_id || payRes.data?.bookingId || bookingDetails.bookingId),
@@ -339,66 +337,18 @@ export default function CheckoutModal({
         transaction_ref: generateTxnRef(payRes.data?.transaction_ref || payRes.data?.transactionRef)
       };
 
-      // Sync local storage for offline responsiveness (user-scoped to avoid cross-account bleed)
-      try {
-        const tripKey = user?.email
-          ? `ts_trip_requests_${String(user.email).trim().toLowerCase().replace(/[^a-z0-9]/g, '_')}`
-          : 'ts_trip_requests';
-        const stored = JSON.parse(localStorage.getItem(tripKey) || '[]');
-        localStorage.setItem(tripKey, JSON.stringify([confirmedBooking, ...stored]));
-      } catch { /* ignore */ }
       if (appliedCoupon?.code) markCouponUsed(appliedCoupon.code);
-      if (['flight', 'train', 'bus', 'car'].includes(bookingTypeLower)) {
-        dashboardService.decrementTransportSeats(bookingDetails.serviceId, bookingDetails.guests || 1, bookingDetails.title);
+      if (typeof window !== 'undefined' && ['flight', 'train', 'bus', 'car'].includes(bookingTypeLower)) {
+        window.dispatchEvent(new Event('ts_transport_services_updated'));
       }
 
       setPaymentSuccess(confirmedBooking);
       if (onSuccess) onSuccess(confirmedBooking);
     } catch (err) {
-      if (isServerAuthenticated() && err.response?.status && err.response.status < 500) {
-        setPayError(err.response.data?.message || 'Payment could not be processed. Please review your booking details.');
-        setProcessing(false);
-        return;
-      }
-      console.warn('Payment API error fallback:', err);
-      // Offline fallback transaction
-      const fallbackTxn = {
-        booking_id: generateBookingId(null),
-        display_id: generateDisplayId(),
-        package_id: bookingPayload.packageId,
-        package_title: bookingDetails.title,
-        departure_city: bookingDetails.departure || '',
-        destination_name: bookingDetails.destination || 'Destination',
-        booking_type: bookingDetails.type || 'package',
-        start_date: effectiveStartDate,
-        end_date: effectiveEndDate,
-        departure_time: bookingDetails.departureTime || '',
-        seat: bookingDetails.seat || '',
-        carrier: bookingDetails.carrier || '',
-        guests: bookingDetails.guests || 2,
-        guide_id: resolvedGuideId,
-        guide_name: resolvedGuideName,
-        total_amount: finalPayable,
-        status: 'confirmed',
-        payment_method: method,
-        notes: bookingDetails.notes || '',
-        transaction_ref: generateLocalTxnRef()
-      };
-
-      try {
-        const tripKey = user?.email
-          ? `ts_trip_requests_${String(user.email).trim().toLowerCase().replace(/[^a-z0-9]/g, '_')}`
-          : 'ts_trip_requests';
-        const stored = JSON.parse(localStorage.getItem(tripKey) || '[]');
-        localStorage.setItem(tripKey, JSON.stringify([fallbackTxn, ...stored]));
-      } catch { /* ignore */ }
-      if (appliedCoupon?.code) markCouponUsed(appliedCoupon.code);
-      if (['flight', 'train', 'bus', 'car'].includes(bookingTypeLower)) {
-        dashboardService.decrementTransportSeats(bookingDetails.serviceId, bookingDetails.guests || 1, bookingDetails.title);
-      }
-
-      setPaymentSuccess(fallbackTxn);
-      if (onSuccess) onSuccess(fallbackTxn);
+      setPayError(
+        err.response?.data?.message ||
+        'Payment could not be completed right now because the booking server did not confirm it. Please check your details and try again.'
+      );
     } finally {
       setProcessing(false);
     }

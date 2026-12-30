@@ -788,11 +788,97 @@ def guide_arrangement(booking_id):
             cursor.execute("""CREATE TABLE IF NOT EXISTS guide_arrangements (
                 booking_id INT PRIMARY KEY, meeting_point VARCHAR(200), tour_date DATE
             )""")
-            cursor.execute("""INSERT INTO guide_arrangements (booking_id, meeting_point, tour_date)
-                              VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE
-                              meeting_point=COALESCE(%s, meeting_point), tour_date=COALESCE(%s, tour_date)""",
-                           (booking_id, place or None, date, place or None, date))
         return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+def _resolve_guide_id(cursor, explicit_guide_id=None):
+    if is_admin() and explicit_guide_id:
+        try:
+            gid = int(explicit_guide_id)
+        except (TypeError, ValueError):
+            return None
+        cursor.execute("SELECT guide_id FROM tour_guides WHERE guide_id = %s LIMIT 1", (gid,))
+        row = cursor.fetchone()
+        return row['guide_id'] if row else None
+    cursor.execute("SELECT guide_id FROM tour_guides WHERE user_id = %s LIMIT 1", (int(g.auth['sub']),))
+    row = cursor.fetchone()
+    if row:
+        return row['guide_id']
+    if is_admin():
+        cursor.execute("SELECT guide_id FROM tour_guides ORDER BY guide_id ASC LIMIT 1")
+        fallback = cursor.fetchone()
+        return fallback['guide_id'] if fallback else None
+    return None
+
+
+@app.route('/api/guide/availability', methods=['GET', 'PUT', 'POST'])
+@role_or_admin('TOUR_GUIDE')
+def flask_guide_availability():
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            if request.method == 'GET':
+                guide_id = _resolve_guide_id(cursor, request.args.get('guideId'))
+                if not guide_id:
+                    return jsonify({'success': False, 'message': 'Tour guide profile not found.'}), 404
+                cursor.execute(
+                    """SELECT avail_date, status FROM guide_date_availability
+                       WHERE guide_id = %s AND avail_date >= CURDATE()
+                       ORDER BY avail_date ASC""",
+                    (guide_id,)
+                )
+                dates = {str(r['avail_date']): r['status'] for r in cursor.fetchall()}
+                return jsonify({'success': True, 'guideId': guide_id, 'dates': dates})
+
+            data = request.get_json(silent=True) or {}
+            guide_id = _resolve_guide_id(cursor, data.get('guideId'))
+            if not guide_id:
+                return jsonify({'success': False, 'message': 'Tour guide profile not found.'}), 404
+
+            entries = []
+            if isinstance(data.get('dates'), dict) and data['dates']:
+                entries = list(data['dates'].items())
+            elif data.get('date') and data.get('status'):
+                entries = [(data['date'], data['status'])]
+            else:
+                return jsonify({'success': False, 'message': 'Provide date availability updates.'}), 400
+
+            normalized = []
+            for date_str, st in entries:
+                try:
+                    parsed_date = datetime.date.fromisoformat(str(date_str).strip())
+                except ValueError:
+                    return jsonify({'success': False, 'message': f'Invalid date format: {date_str}. Use YYYY-MM-DD.'}), 400
+                status_val = 'Blocked' if str(st).strip().lower() == 'blocked' else ('Available' if str(st).strip().lower() == 'available' else '')
+                if not status_val:
+                    return jsonify({'success': False, 'message': f'Invalid availability status: {st}.'}), 400
+                normalized.append((guide_id, parsed_date.isoformat(), status_val))
+
+            conn.begin()
+            for gid, d_iso, st_val in normalized:
+                cursor.execute(
+                    """INSERT INTO guide_date_availability (guide_id, avail_date, status)
+                       VALUES (%s, %s, %s)
+                       ON DUPLICATE KEY UPDATE status = VALUES(status)""",
+                    (gid, d_iso, st_val)
+                )
+            conn.commit()
+            cursor.execute(
+                """SELECT avail_date, status FROM guide_date_availability
+                   WHERE guide_id = %s AND avail_date >= CURDATE()
+                   ORDER BY avail_date ASC""",
+                (guide_id,)
+            )
+            dates = {str(r['avail_date']): r['status'] for r in cursor.fetchall()}
+            return jsonify({'success': True, 'guideId': guide_id, 'dates': dates})
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise
     finally:
         conn.close()
 
@@ -891,7 +977,7 @@ def booking_status_action(booking_id):
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute("SELECT booking_id, user_id, status, end_date FROM bookings WHERE booking_id = %s", (booking_id,))
+            cursor.execute("SELECT booking_id, user_id, status, end_date, vehicle_id, guests FROM bookings WHERE booking_id = %s", (booking_id,))
             bk = cursor.fetchone()
             if not bk:
                 return jsonify({'success': False, 'message': 'Booking not found.'}), 404
@@ -900,11 +986,30 @@ def booking_status_action(booking_id):
                     return jsonify({'success': False, 'message': 'You can only update your own bookings.'}), 403
                 if action != 'cancelled':
                     return jsonify({'success': False, 'message': 'Customers can only cancel bookings.'}), 403
+            prev_status = str(bk.get('status', '')).lower()
             if action == 'cancelled':
-                if str(bk.get('status', '')).lower() == 'completed' or (bk.get('end_date') and str(bk['end_date']) < datetime.date.today().isoformat()):
+                if prev_status == 'completed' or (bk.get('end_date') and str(bk['end_date']) < datetime.date.today().isoformat()):
                     return jsonify({'success': False, 'message': 'Completed trips cannot be cancelled.'}), 400
+            restore_seats = (action == 'cancelled' and prev_status != 'cancelled' and bk.get('vehicle_id'))
+            if restore_seats:
+                conn.begin()
             cursor.execute("UPDATE bookings SET status = %s WHERE booking_id = %s", (action, booking_id))
+            if restore_seats:
+                seat_count = max(1, int(bk.get('guests') or 1))
+                cursor.execute(
+                    """UPDATE vehicles
+                       SET available_seats = LEAST(capacity, COALESCE(available_seats, capacity) + %s)
+                       WHERE vehicle_id = %s""",
+                    (seat_count, int(bk['vehicle_id']))
+                )
+                conn.commit()
         return jsonify({'success': True, 'message': f"Booking #{booking_id} status updated to {action}."})
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise
     finally:
         conn.close()
 
@@ -1463,16 +1568,82 @@ def flask_trip_plan_item(plan_id):
 
 
 # ----------------- NOTIFICATIONS, SUPPORT, PAYMENTS & PUBLIC LISTS -----------------
-@app.route('/api/notifications', methods=['GET'])
+@app.route('/api/notifications', methods=['GET', 'POST'])
 @require_auth
 def flask_notifications():
     uid = int(g.auth.get('sub'))
     conn = get_db_connection()
     try:
+        if request.method == 'POST':
+            role = str(g.auth.get('role', '')).upper()
+            if not (admin_key_matches() or role in ('ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN', 'TRAVEL_AGENT', 'HOTEL_MANAGER', 'TRANSPORT_PROVIDER')):
+                return jsonify({'success': False, 'message': 'Only authorized staff or administrators can send notifications.'}), 403
+            return _create_payment_reminder_row(conn, request.get_json(silent=True) or {})
         with conn.cursor() as cursor:
             cursor.execute("SELECT * FROM notifications WHERE user_id = %s ORDER BY notification_id DESC", (uid,))
             notifications = cursor.fetchall()
         return jsonify({'success': True, 'notifications': notifications})
+    finally:
+        conn.close()
+
+
+def _create_payment_reminder_row(conn, data):
+    raw_booking_id = data.get('bookingId') or data.get('booking_id')
+    numeric_booking_id = None
+    if raw_booking_id is not None and str(raw_booking_id).strip() != '':
+        digits = re.sub(r'\D', '', str(raw_booking_id))
+        if digits:
+            numeric_booking_id = int(digits)
+    target_uid = data.get('userId') or data.get('user_id')
+    customer_name = str(data.get('customerName') or '').strip()[:100]
+    amount = data.get('amount')
+    with conn.cursor() as cursor:
+        booking_row = None
+        if numeric_booking_id:
+            cursor.execute("SELECT booking_id, user_id, package_title, total_amount FROM bookings WHERE booking_id = %s LIMIT 1", (numeric_booking_id,))
+            booking_row = cursor.fetchone()
+            if booking_row and not target_uid:
+                target_uid = booking_row['user_id']
+        if not target_uid:
+            return jsonify({'success': False, 'message': 'Matching traveler booking was not found for this payment reminder.'}), 404
+        try:
+            target_uid = int(target_uid)
+        except (TypeError, ValueError):
+            return jsonify({'success': False, 'message': 'Invalid recipient user ID.'}), 400
+        cursor.execute("SELECT user_id, name FROM users WHERE user_id = %s LIMIT 1", (target_uid,))
+        recipient = cursor.fetchone()
+        if not recipient:
+            return jsonify({'success': False, 'message': 'Recipient user account not found.'}), 404
+        display_name = customer_name or recipient.get('name') or 'Traveler'
+        ref_label = f"#{raw_booking_id or booking_row['booking_id']}" if (raw_booking_id or booking_row) else ''
+        amt_val = amount if amount is not None else (float(booking_row['total_amount']) if booking_row else 0)
+        try:
+            amt_text = f" (${float(amt_val):.2f})" if float(amt_val) > 0 else ''
+        except (TypeError, ValueError):
+            amt_text = ''
+        title = str(data.get('title') or f"Payment Reminder: Booking {ref_label}".strip())[:200]
+        message = str(data.get('message') or f"Dear {display_name}, please review your remaining balance{amt_text} for booking {ref_label} before departure.").strip()[:2000]
+        cursor.execute(
+            "INSERT INTO notifications (user_id, title, message, is_read) VALUES (%s, %s, %s, 0)",
+            (target_uid, title, message)
+        )
+        nid = cursor.lastrowid
+        cursor.execute("SELECT * FROM notifications WHERE notification_id = %s", (nid,))
+        created = cursor.fetchone()
+    return jsonify({
+        'success': True,
+        'notification': created,
+        'message': f"Payment reminder sent to {display_name}!"
+    }), 201
+
+
+@app.route('/api/notifications/payment-reminder', methods=['POST'])
+@role_or_admin('TRAVEL_AGENT', 'HOTEL_MANAGER', 'TRANSPORT_PROVIDER')
+def flask_payment_reminder():
+    data = request.get_json(silent=True) or {}
+    conn = get_db_connection()
+    try:
+        return _create_payment_reminder_row(conn, data)
     finally:
         conn.close()
 
@@ -1597,9 +1768,19 @@ def flask_payments():
             room_type_id = int(room_type_id)
         except (TypeError, ValueError):
             return jsonify({'success': False, 'message': 'Selected room type is invalid.'}), 400
+    raw_vehicle_id = data.get('vehicleId')
+    vehicle_id = None
+    if raw_vehicle_id is not None and str(raw_vehicle_id).strip() != '':
+        try:
+            parsed_vid = int(raw_vehicle_id)
+            if parsed_vid > 0:
+                vehicle_id = parsed_vid
+        except (TypeError, ValueError):
+            vehicle_id = None
     conn = get_db_connection()
+    needs_tx = (not booking_id) and bool(room_type_id or vehicle_id)
     try:
-        if room_type_id and not booking_id:
+        if needs_tx:
             conn.begin()
         with conn.cursor() as cursor:
             if not booking_id:
@@ -1634,9 +1815,32 @@ def flask_payments():
                     amount = subtotal - discount
                     if amount <= 0:
                         return jsonify({'success': False, 'message': 'The final hotel price is invalid.'}), 400
+                if vehicle_id:
+                    seat_count = max(1, min(100, int(data.get('guests') or 1)))
+                    cursor.execute(
+                        """SELECT vehicle_id, capacity, COALESCE(available_seats, capacity) AS available_seats
+                           FROM vehicles WHERE vehicle_id = %s AND is_active = 1 FOR UPDATE""",
+                        (vehicle_id,)
+                    )
+                    veh_row = cursor.fetchone()
+                    if veh_row:
+                        if int(veh_row['available_seats']) < seat_count:
+                            conn.rollback()
+                            return jsonify({'success': False, 'message': 'Not enough seats remaining for this transport service.'}), 409
+                        cursor.execute(
+                            """UPDATE vehicles
+                               SET available_seats = COALESCE(available_seats, capacity) - %s
+                               WHERE vehicle_id = %s AND is_active = 1 AND COALESCE(available_seats, capacity) >= %s""",
+                            (seat_count, vehicle_id, seat_count)
+                        )
+                        if cursor.rowcount == 0:
+                            conn.rollback()
+                            return jsonify({'success': False, 'message': 'Not enough seats remaining for this transport service.'}), 409
+                    else:
+                        vehicle_id = None
                 cursor.execute(
                     "INSERT INTO bookings (user_id, package_id, hotel_id, room_type_id, vehicle_id, guide_id, coupon_id, booking_type, package_title, destination_name, start_date, end_date, guests, subtotal, discount, total_amount, status) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'confirmed')",
-                    (user_id, data.get('packageId'), data.get('hotelId'), room_type_id, data.get('vehicleId'), data.get('guideId'), data.get('couponId'),
+                    (user_id, data.get('packageId'), data.get('hotelId'), room_type_id, vehicle_id, data.get('guideId'), data.get('couponId'),
                      data.get('bookingType') or data.get('booking_type') or 'package', data.get('packageTitle') or data.get('title'),
                      data.get('destinationName') or data.get('destination'), data.get('startDate') or datetime.date.today().isoformat(),
                      data.get('endDate') or (datetime.date.today() + datetime.timedelta(days=5)).isoformat(),
@@ -1653,9 +1857,16 @@ def flask_payments():
                 "INSERT INTO notifications (user_id, title, message, is_read) VALUES (%s, 'Payment Successful', %s, 0)",
                 (user_id, f"Your payment of ${amount:.2f} for booking #BK-{booking_id} was confirmed (Ref: {txn_ref}).")
             )
-        if room_type_id and not data.get('bookingId'):
+        if needs_tx:
             conn.commit()
         return jsonify({'success': True, 'message': 'Payment confirmed!', 'booking_id': booking_id, 'bookingId': booking_id, 'transactionRef': txn_ref, 'amount': amount}), 201
+    except Exception:
+        if needs_tx:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        raise
     finally:
         conn.close()
 
@@ -2024,6 +2235,8 @@ def flask_vehicles():
         try:
             price = max(1.0, min(100000.0, float(data.get('pricePerDay') or data.get('price_per_day') or data.get('price') or 0)))
             capacity = max(1, min(1000, int(data.get('capacity') or 4)))
+            raw_avail = data.get('seatsAvailable') if data.get('seatsAvailable') is not None else data.get('available_seats')
+            avail_seats = max(0, min(capacity, int(raw_avail))) if raw_avail is not None else capacity
         except (TypeError, ValueError):
             return jsonify({'success': False, 'message': 'Price and capacity must be valid numbers.'}), 400
         conn = get_db_connection()
@@ -2043,10 +2256,10 @@ def flask_vehicles():
                 conn.begin()
                 cursor.execute(
                     """INSERT INTO vehicles
-                       (tprovider_id, type, model, capacity, price_per_day, origin, destination, departure_time, arrival_time, duration, image_url, is_active)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 1)""",
+                       (tprovider_id, type, model, capacity, available_seats, price_per_day, origin, destination, departure_time, arrival_time, duration, image_url, is_active)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 1)""",
                     (
-                        tprovider_id, vtype, model, capacity, price,
+                        tprovider_id, vtype, model, capacity, avail_seats, price,
                         str(data.get('origin') or '').strip()[:150] or None,
                         str(data.get('destination') or '').strip()[:150] or None,
                         str(data.get('departureTime') or data.get('departure_time') or '').strip()[:40] or None,
@@ -2058,7 +2271,7 @@ def flask_vehicles():
                 vid = cursor.lastrowid
                 save_vehicle_schedule(cursor, vid, schedule)
                 conn.commit()
-                cursor.execute("SELECT * FROM vehicles WHERE vehicle_id = %s", (vid,))
+                cursor.execute("SELECT *, COALESCE(available_seats, capacity) AS available_seats FROM vehicles WHERE vehicle_id = %s", (vid,))
                 return jsonify({'success': True, 'vehicle': cursor.fetchone()}), 201
         except Exception:
             conn.rollback()
@@ -2072,7 +2285,7 @@ def flask_vehicles():
         return jsonify({'success': True, 'vehicles': [], 'offline': True})
     try:
         with conn.cursor() as cursor:
-            cursor.execute("SELECT * FROM vehicles WHERE is_active = 1 ORDER BY vehicle_id ASC")
+            cursor.execute("SELECT *, COALESCE(available_seats, capacity) AS available_seats FROM vehicles WHERE is_active = 1 ORDER BY vehicle_id ASC")
             return jsonify({'success': True, 'vehicles': cursor.fetchall()})
     except Exception:
         return jsonify({'success': True, 'vehicles': [], 'offline': True})
@@ -2087,9 +2300,9 @@ def provider_vehicles():
     try:
         with conn.cursor() as cursor:
             if is_admin():
-                cursor.execute('SELECT * FROM vehicles ORDER BY vehicle_id')
+                cursor.execute('SELECT *, COALESCE(available_seats, capacity) AS available_seats FROM vehicles ORDER BY vehicle_id')
             else:
-                cursor.execute("""SELECT v.* FROM vehicles v JOIN transport_providers p
+                cursor.execute("""SELECT v.*, COALESCE(v.available_seats, v.capacity) AS available_seats FROM vehicles v JOIN transport_providers p
                                   ON p.tprovider_id = v.tprovider_id
                                   WHERE p.user_id = %s ORDER BY v.vehicle_id""", (g.auth['sub'],))
             vehicles = cursor.fetchall()
@@ -2151,12 +2364,20 @@ def flask_vehicle_item(vehicle_id):
                     cap_val = max(1, min(1000, int(data.get('capacity'))))
                 except (TypeError, ValueError):
                     return jsonify({'success': False, 'message': 'Capacity must be a valid integer.'}), 400
+            avail_val = None
+            raw_avail = data.get('seatsAvailable') if 'seatsAvailable' in data else data.get('available_seats')
+            if raw_avail is not None and str(raw_avail) != '':
+                try:
+                    avail_val = max(0, min(1000, int(raw_avail)))
+                except (TypeError, ValueError):
+                    return jsonify({'success': False, 'message': 'Available seats must be a valid integer.'}), 400
             conn.begin()
             cursor.execute(
                 """UPDATE vehicles
                    SET type = COALESCE(%s, type),
                        model = COALESCE(%s, model),
                        capacity = COALESCE(%s, capacity),
+                       available_seats = LEAST(COALESCE(%s, capacity), COALESCE(%s, available_seats, COALESCE(%s, capacity))),
                        price_per_day = COALESCE(%s, price_per_day),
                        origin = COALESCE(%s, origin),
                        destination = COALESCE(%s, destination),
@@ -2169,6 +2390,9 @@ def flask_vehicle_item(vehicle_id):
                 (
                     str(data.get('type') or data.get('serviceType')).strip().lower()[:100] if (data.get('type') or data.get('serviceType')) else None,
                     str(data.get('model') or data.get('title')).strip()[:150] if (data.get('model') or data.get('title')) else None,
+                    cap_val,
+                    cap_val,
+                    avail_val,
                     cap_val,
                     price_val,
                     str(data['origin']).strip()[:150] if 'origin' in data else None,
@@ -2183,13 +2407,69 @@ def flask_vehicle_item(vehicle_id):
             )
             save_vehicle_schedule(cursor, vehicle_id, schedule)
             conn.commit()
-            cursor.execute("SELECT * FROM vehicles WHERE vehicle_id = %s", (vehicle_id,))
+            cursor.execute("SELECT *, COALESCE(available_seats, capacity) AS available_seats FROM vehicles WHERE vehicle_id = %s", (vehicle_id,))
             row = cursor.fetchone()
             if not row:
                 return jsonify({'success': False, 'message': 'Vehicle not found.'}), 404
             return jsonify({'success': True, 'vehicle': row})
     except Exception:
         conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+@app.route('/api/vehicles/<int:vehicle_id>/seats', methods=['POST'])
+@require_auth
+def flask_vehicle_seats(vehicle_id):
+    data = request.get_json(silent=True) or {}
+    action = str(data.get('action') or 'decrement').strip().lower()
+    if action not in ('decrement', 'restore'):
+        return jsonify({'success': False, 'message': 'Seat action must be decrement or restore.'}), 400
+    try:
+        count = int(data.get('count') or 1)
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'message': 'Seat count must be an integer.'}), 400
+    if count < 1 or count > 100:
+        return jsonify({'success': False, 'message': 'Seat count must be between 1 and 100.'}), 400
+    conn = get_db_connection()
+    try:
+        conn.begin()
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT vehicle_id, capacity, COALESCE(available_seats, capacity) AS available_seats FROM vehicles WHERE vehicle_id = %s FOR UPDATE",
+                (vehicle_id,)
+            )
+            row = cursor.fetchone()
+            if not row:
+                conn.rollback()
+                return jsonify({'success': False, 'message': 'Transport service not found.'}), 404
+            if action == 'decrement':
+                cursor.execute(
+                    """UPDATE vehicles
+                       SET available_seats = COALESCE(available_seats, capacity) - %s
+                       WHERE vehicle_id = %s AND COALESCE(available_seats, capacity) >= %s""",
+                    (count, vehicle_id, count)
+                )
+                if cursor.rowcount == 0:
+                    conn.rollback()
+                    return jsonify({'success': False, 'message': 'Not enough seats remaining on this transport service.'}), 409
+            else:
+                cursor.execute(
+                    """UPDATE vehicles
+                       SET available_seats = LEAST(capacity, COALESCE(available_seats, capacity) + %s)
+                       WHERE vehicle_id = %s""",
+                    (count, vehicle_id)
+                )
+            cursor.execute("SELECT COALESCE(available_seats, capacity) AS available_seats FROM vehicles WHERE vehicle_id = %s", (vehicle_id,))
+            updated = cursor.fetchone()
+        conn.commit()
+        return jsonify({'success': True, 'vehicleId': vehicle_id, 'availableSeats': int(updated['available_seats'])})
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
         raise
     finally:
         conn.close()

@@ -796,7 +796,8 @@ const loadDashboardState = async ({
   setSavedTripPlans,
   setUserSupportTickets,
   setProfileCountryCode,
-  setProfileData
+  setProfileData,
+  setLoadError
 }) => {
   if (!user?.email) {
     return;
@@ -866,6 +867,7 @@ const loadDashboardState = async ({
       throw dashRes.reason || new Error('Dashboard fetch failed');
     }
 
+    setLoadError?.('');
     const { data } = dashRes.value;
     const localPhoto = localStorage.getItem(activeAvatarKey);
     const devicePhoto = localPhoto?.startsWith('data:image/') ? localPhoto : null;
@@ -932,10 +934,7 @@ const loadDashboardState = async ({
     try { localStorage.setItem(activePlansKey, JSON.stringify(normalizedPlans)); } catch { /* ignore */ }
 
     if (Array.isArray(data.supportTickets)) {
-      const localTickets = dashboardService.getCustomerSupportTickets?.(activeEmail) || [];
-      const seen = new Set(data.supportTickets.map(t => String(t.id || t.ticket_code || t.ticket_id)));
-      const mergedTickets = [...data.supportTickets, ...localTickets.filter(t => !seen.has(String(t.id)))];
-      setUserSupportTickets(mergedTickets);
+      setUserSupportTickets(data.supportTickets);
     }
 
     // Parse country code and phone number accurately using dialCode
@@ -948,7 +947,8 @@ const loadDashboardState = async ({
     }));
   } catch (err) {
     if (isServerAuthenticated()) {
-      console.warn('Using cached dashboard session:', err);
+      setLoadError?.(err.response?.data?.message || err.message || 'Unable to load your live dashboard data. Please check your connection and try again.');
+      return;
     }
     try {
       const storedTripsRaw = localStorage.getItem(activeTripKey);
@@ -1137,6 +1137,7 @@ const CustomerDashboard = () => {
     ).slice(0, 6);
   }, [searchQuery]);
   const [liveBookings, setLiveBookings] = useState(() => {
+    if (isServerAuthenticated()) return [];
     try {
       const stored = JSON.parse(localStorage.getItem(getUserStorageKey(getActiveEmail(), 'ts_trip_requests')) || '[]');
       if (Array.isArray(stored) && stored.length > 0) return stored;
@@ -1365,12 +1366,14 @@ const CustomerDashboard = () => {
   const [ticketError, setTicketError] = useState('');
   const [sendingTicket, setSendingTicket] = useState(false);
   const [userSupportTickets, setUserSupportTickets] = useState(() => {
+    if (isServerAuthenticated()) return [];
     try {
       return dashboardService.getCustomerSupportTickets?.(getActiveEmail()) || [];
     } catch {
       return [];
     }
   });
+  const [loadError, setLoadError] = useState('');
   const [bookingMsg, setBookingMsg] = useState('');
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [checkoutDetails, setCheckoutDetails] = useState(null);
@@ -1398,17 +1401,38 @@ const CustomerDashboard = () => {
 
   // Synchronize live Transport Provider services (flights, trains, buses, cars)
   useEffect(() => {
-    const syncTransport = () => {
+    const syncTransport = async () => {
+      if (isServerAuthenticated()) {
+        try {
+          const { data } = await api.get('/vehicles');
+          if (Array.isArray(data?.vehicles)) {
+            setLiveTransportServices(data.vehicles.map(v => ({
+              id: v.vehicle_id || v.id,
+              serviceType: String(v.type || 'car').charAt(0).toUpperCase() + String(v.type || 'car').slice(1),
+              title: v.model || 'Transport Service',
+              origin: v.origin || 'Main Hub',
+              destination: v.destination || 'City Center',
+              departureTime: v.departure_time || '09:00 AM',
+              arrivalTime: v.arrival_time || '12:00 PM',
+              duration: v.duration || '3h 00m',
+              price: Number(v.price_per_day || 0),
+              seatsTotal: Number(v.capacity || 4),
+              seatsAvailable: Number(v.available_seats ?? v.capacity ?? 4),
+              is_active: Boolean(v.is_active),
+            })));
+          }
+        } catch { /* keep current transport view */ }
+        return;
+      }
       try {
         const latest = dashboardService.getTransportDataSync?.().services || [];
         setLiveTransportServices(latest);
       } catch { /* ignore */ }
     };
+    syncTransport();
     window.addEventListener('ts_transport_services_updated', syncTransport);
-    window.addEventListener('storage', syncTransport);
     return () => {
       window.removeEventListener('ts_transport_services_updated', syncTransport);
-      window.removeEventListener('storage', syncTransport);
     };
   }, []);
 
@@ -1548,18 +1572,16 @@ const CustomerDashboard = () => {
       try {
         await api.put(`/bookings/${cleanNumericId}/status`, { action: 'cancelled' });
       } catch (err) {
-        if (err.response?.status && err.response.status < 500) {
-          setBookingMsg(err.response.data?.message || 'Unable to cancel this booking.');
-          setTimeout(() => setBookingMsg(''), 4000);
-          return;
-        }
+        setBookingMsg(err.response?.data?.message || 'Unable to cancel this booking right now. Please try again.');
+        setTimeout(() => setBookingMsg(''), 4000);
+        return;
       }
     }
 
     if (targetBooking && String(targetBooking.status || '').toLowerCase() !== 'cancelled') {
       const bType = getBookingType(targetBooking);
-      if (['flight', 'train', 'bus', 'car'].includes(bType)) {
-        dashboardService.restoreTransportSeats(targetBooking.service_id || targetBooking.serviceId, targetBooking.guests || 1, targetBooking.package_title);
+      if (['flight', 'train', 'bus', 'car'].includes(bType) && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('ts_transport_services_updated'));
       }
     }
 
@@ -1569,10 +1591,12 @@ const CustomerDashboard = () => {
         String(b.id) === String(bookingId) ||
         String(b.display_id) === String(bookingId)
       ) ? { ...b, status: 'Cancelled', booking_status: 'Cancelled' } : b);
-      try {
-        localStorage.setItem(tripKey, JSON.stringify(updated));
-      } catch (_err) {
-        void _err;
+      if (!isServerAuthenticated()) {
+        try {
+          localStorage.setItem(tripKey, JSON.stringify(updated));
+        } catch (_err) {
+          void _err;
+        }
       }
       return updated;
     });
@@ -1782,7 +1806,8 @@ const CustomerDashboard = () => {
     setSavedTripPlans,
     setUserSupportTickets,
     setProfileCountryCode,
-    setProfileData
+    setProfileData,
+    setLoadError
   });
 
   useEffect(() => {
@@ -1805,7 +1830,8 @@ const CustomerDashboard = () => {
       setSavedTripPlans,
       setUserSupportTickets,
       setProfileCountryCode,
-      setProfileData
+      setProfileData,
+      setLoadError
     });
   }, [user, navigate, formatPrice, isDemoUser]);
 
@@ -2572,6 +2598,19 @@ const CustomerDashboard = () => {
 
         {/* MAIN DASHBOARD CONTENT */}
         <main className="ts-main-content">
+
+          {loadError && (
+            <div role="alert" style={{ background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', padding: '0.9rem 1.25rem', borderRadius: '12px', marginBottom: '1.5rem', fontWeight: 700, fontSize: '0.9rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <span>{loadError}</span>
+              <button
+                type="button"
+                onClick={fetchLiveDashboard}
+                style={{ padding: '0.45rem 0.9rem', borderRadius: '8px', border: 'none', background: '#991b1b', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Retry
+              </button>
+            </div>
+          )}
 
           {bookingMsg && (
             <div style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '0.85rem 1.25rem', borderRadius: '12px', marginBottom: '1.5rem', fontWeight: 700, fontSize: '0.9rem' }}>

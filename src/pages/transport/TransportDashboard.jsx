@@ -7,6 +7,7 @@ import {
   Train, 
   Car,
   CheckCircle, 
+  XCircle,
   Plus, 
   Edit, 
   Trash2, 
@@ -42,19 +43,23 @@ const TransportDashboard = () => {
 
   const [activeTab, setActiveTab] = useState('services');
   const initialTransportData = useMemo(() => {
+    if (isServerAuthenticated()) return { services: [], bookings: [] };
     return dashboardService.getTransportDataSync ? dashboardService.getTransportDataSync() : { services: [], bookings: [] };
   }, []);
   const [services, setServices] = useState(initialTransportData.services || []);
   const [bookings, setBookings] = useState(initialTransportData.bookings || []);
   const [loading, setLoading] = useState(() => isServerAuthenticated());
+  const [loadError, setLoadError] = useState('');
   const [actionMsg, setActionMsg] = useState('');
 
   // Company Profile State (PDF Table 13)
   const [companyProfile, setCompanyProfile] = useState(() => {
-    try {
-      const stored = localStorage.getItem('ts_transport_company');
-      if (stored) return JSON.parse(stored);
-    } catch { /* ignore */ }
+    if (!isServerAuthenticated()) {
+      try {
+        const stored = localStorage.getItem('ts_transport_company');
+        if (stored) return JSON.parse(stored);
+      } catch { /* ignore */ }
+    }
     return {
       companyName: user?.company || user?.name || 'Transport Provider',
       licenseNumber: user?.license_number || '',
@@ -91,6 +96,7 @@ const TransportDashboard = () => {
   }));
 
   const loadTransportData = async () => {
+    setLoadError('');
     try {
       const [res, dbProf] = await Promise.all([
         dashboardService.getTransportData(),
@@ -120,6 +126,7 @@ const TransportDashboard = () => {
       }
     } catch (err) {
       console.error('Failed to load transport data:', err);
+      setLoadError(err.response?.data?.message || err.message || 'Unable to load live transport fleet data. Please retry.');
     } finally {
       setLoading(false);
     }
@@ -446,6 +453,18 @@ const TransportDashboard = () => {
           <div className="transport-loading-state">
             <Clock size={32} className="spin-icon" />
             <p>Loading transport fleet data...</p>
+          </div>
+        ) : loadError ? (
+          <div className="transport-loading-state" role="alert" style={{ gap: '0.75rem' }}>
+            <XCircle size={32} color="#dc2626" />
+            <p style={{ color: '#991b1b', fontWeight: 700, margin: 0 }}>{loadError}</p>
+            <button
+              type="button"
+              onClick={() => { setLoading(true); loadTransportData(); }}
+              style={{ padding: '0.55rem 1.15rem', borderRadius: '8px', border: 'none', background: '#0f172a', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
+            >
+              Retry
+            </button>
           </div>
         ) : (
           <>

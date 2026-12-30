@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { 
@@ -30,11 +30,13 @@ const GuideDashboard = () => {
 
   const [activeTab, setActiveTab] = useState('requests');
   const initialGuideData = useMemo(() => {
+    if (isServerAuthenticated()) return { profile: {}, requests: [] };
     return dashboardService.getGuideDataSync ? dashboardService.getGuideDataSync() : { profile: {}, requests: [] };
   }, []);
   const [profile, setProfile] = useState(initialGuideData.profile || {});
   const [requests, setRequests] = useState(initialGuideData.requests || []);
   const [loading, setLoading] = useState(() => isServerAuthenticated());
+  const [loadError, setLoadError] = useState('');
   const [actionMsg, setActionMsg] = useState('');
 
   // Profile Edit modal state
@@ -42,34 +44,37 @@ const GuideDashboard = () => {
   const [profileFormData, setProfileFormData] = useState({});
   const [selectedCustomerTour, setSelectedCustomerTour] = useState(null);
 
-  // Date-by-Date Availability State (PDF Table 10)
-  const [dateAvailability, setDateAvailability] = useState(() => {
-    try {
-      const stored = localStorage.getItem('ts_guide_date_avail');
-      if (stored) return JSON.parse(stored);
-    } catch { /* ignore */ }
+  const buildDefault14Days = useCallback((overrides = {}) => {
     const dates = {};
     for (let i = 0; i < 14; i++) {
       const d = new Date();
       d.setDate(d.getDate() + i);
       const key = d.toISOString().split('T')[0];
-      dates[key] = i % 4 === 3 ? 'Blocked' : 'Available';
+      dates[key] = overrides[key] || 'Available';
     }
     return dates;
-  });
+  }, []);
 
-  const loadGuideData = async () => {
+  // Date-by-Date Availability State (persisted in TiDB guide_date_availability)
+  const [dateAvailability, setDateAvailability] = useState(() => buildDefault14Days());
+
+  const loadGuideData = useCallback(async () => {
+    setLoadError('');
     try {
       const res = await dashboardService.getGuideData();
       setProfile(res.profile);
       setRequests(res.requests);
       setProfileFormData(res.profile);
+      if (res.dateAvailability) {
+        setDateAvailability(buildDefault14Days(res.dateAvailability));
+      }
     } catch (err) {
       console.error('Failed to load guide data:', err);
+      setLoadError(err.response?.data?.message || err.message || 'Unable to load live guide portal data. Please retry.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [buildDefault14Days]);
 
   useEffect(() => {
     const role = (user?.role || '').toUpperCase();
@@ -79,19 +84,21 @@ const GuideDashboard = () => {
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data load; state is set after the awaited request
     loadGuideData();
-  }, [user, navigate]);
+  }, [user, navigate, loadGuideData]);
 
-  const handleToggleDateAvail = (dateKey) => {
-    const updated = {
-      ...dateAvailability,
-      [dateKey]: dateAvailability[dateKey] === 'Available' ? 'Blocked' : 'Available'
-    };
-    setDateAvailability(updated);
+  const handleToggleDateAvail = async (dateKey) => {
+    const nextStatus = dateAvailability[dateKey] === 'Available' ? 'Blocked' : 'Available';
+    const prev = dateAvailability;
+    setDateAvailability({ ...prev, [dateKey]: nextStatus });
     try {
-      localStorage.setItem('ts_guide_date_avail', JSON.stringify(updated));
-    } catch { /* ignore */ }
-    setActionMsg(`Availability for ${dateKey} set to ${updated[dateKey]}.`);
-    setTimeout(() => setActionMsg(''), 2000);
+      const serverDates = await dashboardService.saveGuideAvailability({ date: dateKey, status: nextStatus });
+      setDateAvailability(buildDefault14Days({ ...prev, [dateKey]: nextStatus, ...serverDates }));
+      setActionMsg(`Availability for ${dateKey} saved as ${nextStatus}.`);
+    } catch (error) {
+      setDateAvailability(prev);
+      setActionMsg(error.response?.data?.message || error.message || 'Could not update availability.');
+    }
+    setTimeout(() => setActionMsg(''), 2500);
   };
 
   const handleEditMeetingPoint = async (tourId, currentLoc) => {
@@ -159,16 +166,21 @@ const GuideDashboard = () => {
     setTimeout(() => setActionMsg(''), 3000);
   };
 
-  const handleSetAllDatesStatus = (targetStatus) => {
+  const handleSetAllDatesStatus = async (targetStatus) => {
+    const prev = dateAvailability;
     const updated = {};
-    Object.keys(dateAvailability).forEach(k => {
+    Object.keys(prev).forEach(k => {
       updated[k] = targetStatus;
     });
     setDateAvailability(updated);
     try {
-      localStorage.setItem('ts_guide_date_avail', JSON.stringify(updated));
-    } catch { /* ignore */ }
-    setActionMsg(`All upcoming 14 days marked as ${targetStatus}.`);
+      const serverDates = await dashboardService.saveGuideAvailability({ dates: updated });
+      setDateAvailability(buildDefault14Days({ ...updated, ...serverDates }));
+      setActionMsg(`All upcoming 14 days saved as ${targetStatus}.`);
+    } catch (error) {
+      setDateAvailability(prev);
+      setActionMsg(error.response?.data?.message || error.message || 'Could not update availability dates.');
+    }
     setTimeout(() => setActionMsg(''), 2500);
   };
 
@@ -221,6 +233,18 @@ const GuideDashboard = () => {
           <div className="guide-loading-state">
             <Clock size={32} className="spin-icon" />
             <p>Loading tour guide portal data...</p>
+          </div>
+        ) : loadError ? (
+          <div className="guide-loading-state" role="alert" style={{ gap: '0.75rem' }}>
+            <X size={32} color="#dc2626" />
+            <p style={{ color: '#991b1b', fontWeight: 700, margin: 0 }}>{loadError}</p>
+            <button
+              type="button"
+              onClick={() => { setLoading(true); loadGuideData(); }}
+              style={{ padding: '0.55rem 1.15rem', borderRadius: '8px', border: 'none', background: '#9a3412', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
+            >
+              Retry
+            </button>
           </div>
         ) : (
           <>

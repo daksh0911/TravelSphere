@@ -451,6 +451,18 @@ describe('Global Currency Sync Across Dashboards & Vouchers', () => {
   });
 });
 
+describe('Strict TiDB API Persistence (No Silent localStorage Fallbacks)', () => {
+  test('provider approval, reminders, seat updates, and guide calendar fail loudly when offline/unauthenticated', async () => {
+    await assert.rejects(() => dashboardService.approveProvider(105, 'TRAVEL_AGENT'), /administrator/i);
+    await assert.rejects(() => dashboardService.rejectProvider(105, 'TRAVEL_AGENT'), /administrator/i);
+    await assert.rejects(() => dashboardService.sendPaymentReminder('BK-101', 'Alice Walker', 1200), /sign in/i);
+    await assert.rejects(() => dashboardService.decrementTransportSeats(5, 2), /sign in/i);
+    await assert.rejects(() => dashboardService.restoreTransportSeats(5, 2), /sign in/i);
+    await assert.rejects(() => dashboardService.saveGuideAvailability({ date: '2099-05-01', status: 'Blocked' }), /sign in/i);
+    await assert.rejects(() => dashboardService.saveHotelInfo({ name: 'Demo' }, false), /sign in/i);
+  });
+});
+
 
 
 

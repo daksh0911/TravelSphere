@@ -14,6 +14,7 @@ import {
   Filter, 
   TrendingUp, 
   AlertCircle, 
+  AlertTriangle,
   FileText,
   Edit,
   Check,
@@ -53,10 +54,14 @@ const AdminDashboard = () => {
 
   const [activeTab, setActiveTab] = useState('overview');
   const initialAdminData = useMemo(() => {
-    return dashboardService.getAdminDataSync ? dashboardService.getAdminDataSync() : { users: [], packages: [], complaints: [], contactMessages: [], bookings: [], destinations: [], coupons: [], faqs: [], reviews: [], stats: {} };
+    if (isServerAuthenticated()) {
+      return { users: [], applications: [], packages: [], complaints: [], contactMessages: [], bookings: [], destinations: [], coupons: [], faqs: [], reviews: [], stats: {} };
+    }
+    return dashboardService.getAdminDataSync ? dashboardService.getAdminDataSync() : { users: [], applications: [], packages: [], complaints: [], contactMessages: [], bookings: [], destinations: [], coupons: [], faqs: [], reviews: [], stats: {} };
   }, []);
   const [data, setData] = useState(initialAdminData);
   const [loading, setLoading] = useState(() => isServerAuthenticated());
+  const [loadError, setLoadError] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('ALL');
   const [userSearchQuery, setUserSearchQuery] = useState('');
   const [selectedComplaint, setSelectedComplaint] = useState(null);
@@ -123,11 +128,13 @@ const AdminDashboard = () => {
   const [faqForm, setFaqForm] = useState({ question: '', answer: '', category: 'General', sort_order: 1, is_active: true });
 
   const loadAdminData = async () => {
+    setLoadError('');
     try {
       const res = await dashboardService.getAdminData();
       setData(res);
     } catch (err) {
       console.error('Failed to load admin data:', err);
+      setLoadError(err.response?.data?.message || err.message || 'Unable to load live admin dashboard data. Please retry.');
     } finally {
       setLoading(false);
     }
@@ -161,68 +168,56 @@ const AdminDashboard = () => {
   const handleToggleUserStatus = async (userId, currentStatus) => {
     const nextStatus = currentStatus === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
     setBusyUserIds(prev => ({ ...prev, [userId]: true }));
-    setData(prev => ({
-      ...prev,
-      users: (prev.users || []).map(u => String(u.id) === String(userId) ? { ...u, status: nextStatus, is_active: nextStatus === 'ACTIVE' } : u)
-    }));
-    await dashboardService.updateUserStatus(userId, nextStatus);
-    setBusyUserIds(prev => ({ ...prev, [userId]: false }));
-    setActionMsg(`User account status updated to ${nextStatus}`);
-    setTimeout(() => setActionMsg(''), 3000);
+    try {
+      await dashboardService.updateUserStatus(userId, nextStatus);
+      await loadAdminData();
+      setActionMsg(`User account status updated to ${nextStatus}`);
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || error.message || 'Could not update user status. Please try again.');
+    } finally {
+      setBusyUserIds(prev => ({ ...prev, [userId]: false }));
+      setTimeout(() => setActionMsg(''), 3000);
+    }
   };
 
   const handleApproveProvider = async (providerOrId, role = 'agent') => {
     const isObj = providerOrId && typeof providerOrId === 'object';
     const targetId = isObj ? (providerOrId.applicationId || providerOrId.id) : providerOrId;
     setBusyUserIds(prev => ({ ...prev, [targetId]: true }));
-    if (isObj && providerOrId.is_partner_application) {
-      try {
-        await dashboardService.approveProvider(providerOrId, role);
-        setData(previous => ({ ...previous, applications: (previous.applications || []).filter(item => item.applicationId !== providerOrId.applicationId) }));
-        setActionMsg('Application approved for onboarding follow-up; no account access was granted.');
-      } catch (error) {
-        setActionMsg(error.response?.data?.message || 'Could not update this application. Please retry when the API is available.');
-      } finally {
-        setBusyUserIds(prev => ({ ...prev, [targetId]: false }));
-      }
-      setTimeout(() => setActionMsg(''), 3000);
-      return;
+    try {
+      await dashboardService.approveProvider(providerOrId, role);
+      await loadAdminData();
+      setActionMsg(
+        isObj && providerOrId.is_partner_application
+          ? 'Application approved for onboarding follow-up; no account access was granted.'
+          : 'Service Provider account approved successfully!'
+      );
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || error.message || 'Could not approve this provider. Please retry when the API is available.');
+    } finally {
+      setBusyUserIds(prev => ({ ...prev, [targetId]: false }));
+      setTimeout(() => setActionMsg(''), 3500);
     }
-    setData(prev => ({
-      ...prev,
-      users: (prev.users || []).map(u => String(u.id) === String(targetId) ? { ...u, status: 'ACTIVE', is_active: true } : u)
-    }));
-    await dashboardService.approveProvider(targetId, role);
-    setBusyUserIds(prev => ({ ...prev, [targetId]: false }));
-    setActionMsg('Service Provider account approved successfully!');
-    setTimeout(() => setActionMsg(''), 3000);
   };
 
   const handleRejectProvider = async (providerOrId, role = 'agent') => {
     const isObj = providerOrId && typeof providerOrId === 'object';
     const targetId = isObj ? (providerOrId.applicationId || providerOrId.id) : providerOrId;
     setBusyUserIds(prev => ({ ...prev, [targetId]: true }));
-    if (isObj && providerOrId.is_partner_application) {
-      try {
-        await dashboardService.rejectProvider(providerOrId, role);
-        setData(previous => ({ ...previous, applications: (previous.applications || []).filter(item => item.applicationId !== providerOrId.applicationId) }));
-        setActionMsg('Partner application rejected.');
-      } catch (error) {
-        setActionMsg(error.response?.data?.message || 'Could not update this application. Please retry when the API is available.');
-      } finally {
-        setBusyUserIds(prev => ({ ...prev, [targetId]: false }));
-      }
-      setTimeout(() => setActionMsg(''), 3000);
-      return;
+    try {
+      await dashboardService.rejectProvider(providerOrId, role);
+      await loadAdminData();
+      setActionMsg(
+        isObj && providerOrId.is_partner_application
+          ? 'Partner application rejected.'
+          : 'Service Provider account rejected and access blocked.'
+      );
+    } catch (error) {
+      setActionMsg(error.response?.data?.message || error.message || 'Could not reject this provider. Please retry when the API is available.');
+    } finally {
+      setBusyUserIds(prev => ({ ...prev, [targetId]: false }));
+      setTimeout(() => setActionMsg(''), 3500);
     }
-    setData(prev => ({
-      ...prev,
-      users: (prev.users || []).map(u => String(u.id) === String(targetId) ? { ...u, status: 'REJECTED', is_active: false } : u)
-    }));
-    await dashboardService.rejectProvider(targetId, role);
-    setBusyUserIds(prev => ({ ...prev, [targetId]: false }));
-    setActionMsg('Service Provider account rejected and access blocked.');
-    setTimeout(() => setActionMsg(''), 3000);
   };
 
   const handleResolveComplaint = async (complaintId) => {
@@ -704,6 +699,18 @@ const AdminDashboard = () => {
           <div className="admin-loading-state">
             <Clock size={32} className="spin-icon" />
             <p>Loading records...</p>
+          </div>
+        ) : loadError ? (
+          <div className="admin-loading-state" role="alert" style={{ gap: '0.75rem' }}>
+            <AlertTriangle size={32} color="#dc2626" />
+            <p style={{ color: '#991b1b', fontWeight: 700, margin: 0 }}>{loadError}</p>
+            <button
+              type="button"
+              onClick={() => { setLoading(true); loadAdminData(); }}
+              style={{ padding: '0.55rem 1.15rem', borderRadius: '8px', border: 'none', background: '#0f172a', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
+            >
+              Retry
+            </button>
           </div>
         ) : (
           <>

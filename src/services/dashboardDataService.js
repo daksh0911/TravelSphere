@@ -630,140 +630,142 @@ export const dashboardService = {
   getAdminData: async () => {
     const syncData = dashboardService.getAdminDataSync();
     if (!isServerAuthenticated()) return syncData;
-    try {
-      const [
-        usersRes,
-        appsRes,
-        pkgsRes,
-        destsRes,
-        couponsRes,
-        faqsRes,
-        reviewsRes,
-        bookingsRes,
-        ticketsRes,
-        contactsRes,
-        statsRes,
-      ] = await Promise.allSettled([
-        api.get('/users'),
-        api.get('/admin/provider-applications'),
-        api.get('/admin/catalog/packages'),
-        api.get('/admin/catalog/destinations'),
-        api.get('/coupons'),
-        api.get('/admin/catalog/faqs'),
-        api.get('/reviews'),
-        api.get('/bookings'),
-        api.get('/support/tickets'),
-        api.get('/contact/messages'),
-        api.get('/admin/stats'),
-      ]);
 
-      const ok = (r) => (r.status === 'fulfilled' ? r.value?.data : null);
-      const usersData = ok(usersRes);
-      const appsData = ok(appsRes);
-      const pkgsData = ok(pkgsRes);
-      const destsData = ok(destsRes);
-      const couponsData = ok(couponsRes);
-      const faqsData = ok(faqsRes);
-      const reviewsData = ok(reviewsRes);
-      const bookingsData = ok(bookingsRes);
-      const ticketsData = ok(ticketsRes);
-      const contactsData = ok(contactsRes);
-      const statsData = ok(statsRes);
+    const results = await Promise.allSettled([
+      api.get('/users'),
+      api.get('/admin/provider-applications'),
+      api.get('/admin/catalog/packages'),
+      api.get('/admin/catalog/destinations'),
+      api.get('/coupons'),
+      api.get('/admin/catalog/faqs'),
+      api.get('/reviews'),
+      api.get('/bookings'),
+      api.get('/support/tickets'),
+      api.get('/contact/messages'),
+      api.get('/admin/stats'),
+    ]);
+    const [
+      usersRes,
+      appsRes,
+      pkgsRes,
+      destsRes,
+      couponsRes,
+      faqsRes,
+      reviewsRes,
+      bookingsRes,
+      ticketsRes,
+      contactsRes,
+      statsRes,
+    ] = results;
 
-      const users = usersData?.success && Array.isArray(usersData.users)
-        ? usersData.users.map(u => ({
-            ...u,
-            id: u.user_id || u.id,
-            status: u.is_active === 0 || u.is_active === false ? 'INACTIVE' : 'ACTIVE',
-          }))
-        : syncData.users;
-
-      const applications = Array.isArray(appsData?.applications)
-        ? appsData.applications.map(application => ({
-            ...application,
-            id: application.application_id,
-            applicationId: application.application_id,
-            is_partner_application: true,
-            name: application.applicant_name,
-            company: application.business_name,
-            role: application.requested_role,
-            status: String(application.status || '').toUpperCase()
-          }))
-        : [];
-
-      const packages = pkgsData?.success && Array.isArray(pkgsData.packages)
-        ? pkgsData.packages.map(p => ({ ...p, is_active: Boolean(p.is_active), id: p.package_id || p.id, imageUrl: p.image_url || p.imageUrl }))
-        : [];
-
-      const destinations = destsData?.success && Array.isArray(destsData.destinations)
-        ? destsData.destinations.map(d => ({ ...d, is_active: Boolean(d.is_active), id: d.destination_id || d.id }))
-        : [];
-
-      const coupons = couponsData?.success && Array.isArray(couponsData.coupons)
-        ? couponsData.coupons.map(c => ({ ...c, id: c.coupon_id || c.id }))
-        : syncData.coupons;
-
-      const faqs = faqsData?.success && Array.isArray(faqsData.faqs)
-        ? faqsData.faqs.map(f => ({ ...f, is_active: Boolean(f.is_active), id: f.faq_id || f.id }))
-        : [];
-
-      const reviews = reviewsData?.success && Array.isArray(reviewsData.reviews)
-        ? reviewsData.reviews.map(r => ({ ...r, id: r.review_id || r.id }))
-        : syncData.reviews;
-
-      const bookings = bookingsData?.success && Array.isArray(bookingsData.bookings)
-        ? bookingsData.bookings.map(b => ({
-            ...b,
-            id: `BK-${b.booking_id || b.id}`,
-            booking_id: b.booking_id || b.id,
-            amount: Number(b.total_amount || b.amount || 0),
-            total_amount: Number(b.total_amount || b.amount || 0),
-            status: b.status ? String(b.status).charAt(0).toUpperCase() + String(b.status).slice(1) : 'Confirmed',
-          }))
-        : syncData.bookings;
-
-      const complaints = ticketsData?.success && Array.isArray(ticketsData.tickets)
-        ? ticketsData.tickets.map(t => ({
-            ...t,
-            id: t.ticket_id || t.id,
-            subject: t.subject || t.title || 'Support Ticket',
-            customerName: t.customer_name || t.name || t.email,
-            createdAt: t.created_at,
-            status: String(t.status).toLowerCase() === 'resolved' ? 'Resolved' : t.status || 'Open',
-          }))
-        : [];
-
-      const contactMessages = contactsData?.success && Array.isArray(contactsData.messages)
-        ? contactsData.messages.map(m => ({ ...m, id: m.contact_id || m.id }))
-        : [];
-
-      const totalRevenue = statsData?.stats?.revenue !== undefined
-        ? Number(statsData.stats.revenue)
-        : bookings.reduce((sum, b) => sum + (String(b.status).toLowerCase() === 'cancelled' ? 0 : Number(b.total_amount || 0)), 0);
-
-      return {
-        ...syncData,
-        users,
-        applications,
-        packages,
-        destinations,
-        coupons,
-        faqs,
-        reviews,
-        bookings,
-        complaints,
-        contactMessages,
-        stats: {
-          totalRevenue,
-          totalUsers: statsData?.stats?.users ?? users.length,
-          activePackages: statsData?.stats?.packages ?? packages.length,
-          openComplaints: statsData?.stats?.openTickets ?? complaints.filter(c => String(c.status).toLowerCase() !== 'resolved').length,
-          unreadContacts: statsData?.stats?.unreadMessages ?? contactMessages.filter(c => !c.is_read).length
-        }
-      };
-    } catch {
-      return syncData;
+    if (results.every(r => r.status === 'rejected') || [usersRes, pkgsRes, destsRes, bookingsRes].every(r => r.status === 'rejected')) {
+      const firstErr = results.find(r => r.status === 'rejected')?.reason;
+      throw firstErr || new Error('Unable to load live admin dashboard data. Please try again.');
     }
+
+    const ok = (r) => (r.status === 'fulfilled' ? r.value?.data : null);
+    const usersData = ok(usersRes);
+    const appsData = ok(appsRes);
+    const pkgsData = ok(pkgsRes);
+    const destsData = ok(destsRes);
+    const couponsData = ok(couponsRes);
+    const faqsData = ok(faqsRes);
+    const reviewsData = ok(reviewsRes);
+    const bookingsData = ok(bookingsRes);
+    const ticketsData = ok(ticketsRes);
+    const contactsData = ok(contactsRes);
+    const statsData = ok(statsRes);
+
+    const users = usersData?.success && Array.isArray(usersData.users)
+      ? usersData.users.map(u => ({
+          ...u,
+          id: u.user_id || u.id,
+          status: u.is_active === 0 || u.is_active === false ? 'INACTIVE' : 'ACTIVE',
+        }))
+      : [];
+
+    const applications = Array.isArray(appsData?.applications)
+      ? appsData.applications.map(application => ({
+          ...application,
+          id: application.application_id,
+          applicationId: application.application_id,
+          is_partner_application: true,
+          name: application.applicant_name,
+          company: application.business_name,
+          role: application.requested_role,
+          status: String(application.status || '').toUpperCase()
+        }))
+      : [];
+
+    const packages = pkgsData?.success && Array.isArray(pkgsData.packages)
+      ? pkgsData.packages.map(p => ({ ...p, is_active: Boolean(p.is_active), id: p.package_id || p.id, imageUrl: p.image_url || p.imageUrl }))
+      : [];
+
+    const destinations = destsData?.success && Array.isArray(destsData.destinations)
+      ? destsData.destinations.map(d => ({ ...d, is_active: Boolean(d.is_active), id: d.destination_id || d.id }))
+      : [];
+
+    const coupons = couponsData?.success && Array.isArray(couponsData.coupons)
+      ? couponsData.coupons.map(c => ({ ...c, id: c.coupon_id || c.id }))
+      : [];
+
+    const faqs = faqsData?.success && Array.isArray(faqsData.faqs)
+      ? faqsData.faqs.map(f => ({ ...f, is_active: Boolean(f.is_active), id: f.faq_id || f.id }))
+      : [];
+
+    const reviews = reviewsData?.success && Array.isArray(reviewsData.reviews)
+      ? reviewsData.reviews.map(r => ({ ...r, id: r.review_id || r.id }))
+      : [];
+
+    const bookings = bookingsData?.success && Array.isArray(bookingsData.bookings)
+      ? bookingsData.bookings.map(b => ({
+          ...b,
+          id: `BK-${b.booking_id || b.id}`,
+          booking_id: b.booking_id || b.id,
+          amount: Number(b.total_amount || b.amount || 0),
+          total_amount: Number(b.total_amount || b.amount || 0),
+          status: b.status ? String(b.status).charAt(0).toUpperCase() + String(b.status).slice(1) : 'Confirmed',
+        }))
+      : [];
+
+    const complaints = ticketsData?.success && Array.isArray(ticketsData.tickets)
+      ? ticketsData.tickets.map(t => ({
+          ...t,
+          id: t.ticket_id || t.id,
+          subject: t.subject || t.title || 'Support Ticket',
+          customerName: t.customer_name || t.name || t.email,
+          createdAt: t.created_at,
+          status: String(t.status).toLowerCase() === 'resolved' ? 'Resolved' : t.status || 'Open',
+        }))
+      : [];
+
+    const contactMessages = contactsData?.success && Array.isArray(contactsData.messages)
+      ? contactsData.messages.map(m => ({ ...m, id: m.contact_id || m.id }))
+      : [];
+
+    const totalRevenue = statsData?.stats?.revenue !== undefined
+      ? Number(statsData.stats.revenue)
+      : bookings.reduce((sum, b) => sum + (String(b.status).toLowerCase() === 'cancelled' ? 0 : Number(b.total_amount || 0)), 0);
+
+    return {
+      users,
+      applications,
+      packages,
+      destinations,
+      coupons,
+      faqs,
+      reviews,
+      bookings,
+      complaints,
+      contactMessages,
+      stats: {
+        totalRevenue,
+        totalUsers: statsData?.stats?.users ?? users.length,
+        activePackages: statsData?.stats?.packages ?? packages.length,
+        openComplaints: statsData?.stats?.openTickets ?? complaints.filter(c => String(c.status).toLowerCase() !== 'resolved').length,
+        unreadContacts: statsData?.stats?.unreadMessages ?? contactMessages.filter(c => !c.is_read).length
+      }
+    };
   },
 
   updateUserStatus: async (userId, newStatus) => {
@@ -818,50 +820,46 @@ export const dashboardService = {
     return { success: true };
   },
 
-  // Automated Payment Reminder (PDF Ch. 1.5 Future Scope)
+  // Payment Reminder persisted in TiDB notifications table
   sendPaymentReminder: async (bookingId, customerName, amount) => {
-    const notifications = getStored('ts_notifications', []);
+    if (!isServerAuthenticated()) {
+      throw new Error('Sign in with an authorized account to send payment reminders.');
+    }
     const formattedAmount = formatCurrencyPrice(amount, getStoredCurrency());
-    const reminder = {
-      id: Date.now(),
-      title: `💳 Payment Reminder: Booking #${bookingId}`,
-      message: `Dear ${customerName || 'Traveler'}, your booking #${bookingId} for ${formattedAmount} is confirmed. Please complete the remaining payment balance before departure date.`,
-      is_read: 0,
-      created_at: new Date().toISOString()
-    };
-    setStored('ts_notifications', [reminder, ...notifications]);
-    return { success: true, message: `Payment reminder alert dispatched to ${customerName}!` };
+    const { data } = await api.post('/notifications/payment-reminder', {
+      bookingId,
+      customerName,
+      amount,
+      message: `Dear ${customerName || 'Traveler'}, your booking #${bookingId} for ${formattedAmount} is awaiting payment confirmation before departure.`,
+    });
+    return data;
   },
 
   approveProvider: async (providerOrId, role = 'agent') => {
+    if (!isServerAuthenticated()) {
+      throw new Error('Sign in with an administrator account to approve service providers.');
+    }
     if (providerOrId && typeof providerOrId === 'object' && providerOrId.is_partner_application) {
       await api.put(`/admin/provider-applications/${providerOrId.applicationId}`, { status: 'approved' });
       return { success: true };
     }
     const userId = providerOrId && typeof providerOrId === 'object' ? providerOrId.id : providerOrId;
     const providerRole = providerOrId && typeof providerOrId === 'object' ? providerOrId.role : role;
-    const users = getStored('ts_admin_users', SEED_USERS);
-    const updated = users.map(u => String(u.id) === String(userId) ? { ...u, status: 'ACTIVE', is_active: true } : u);
-    setStored('ts_admin_users', updated);
-    try {
-      await api.put(`/admin/providers/${String(providerRole || 'agent').toLowerCase()}/${userId}/approve`, { action: 'APPROVE' });
-    } catch { /* ignore */ }
+    await api.put(`/admin/providers/${String(providerRole || 'agent').toLowerCase()}/${userId}/approve`, { action: 'APPROVE' });
     return { success: true };
   },
 
   rejectProvider: async (providerOrId, role = 'agent') => {
+    if (!isServerAuthenticated()) {
+      throw new Error('Sign in with an administrator account to reject service providers.');
+    }
     if (providerOrId && typeof providerOrId === 'object' && providerOrId.is_partner_application) {
       await api.put(`/admin/provider-applications/${providerOrId.applicationId}`, { status: 'rejected' });
       return { success: true };
     }
     const userId = providerOrId && typeof providerOrId === 'object' ? providerOrId.id : providerOrId;
     const providerRole = providerOrId && typeof providerOrId === 'object' ? providerOrId.role : role;
-    const users = getStored('ts_admin_users', SEED_USERS);
-    const updated = users.map(u => String(u.id) === String(userId) ? { ...u, status: 'REJECTED', is_active: false } : u);
-    setStored('ts_admin_users', updated);
-    try {
-      await api.put(`/admin/providers/${String(providerRole || 'agent').toLowerCase()}/${userId}/reject`, { action: 'REJECT' });
-    } catch { /* ignore */ }
+    await api.put(`/admin/providers/${String(providerRole || 'agent').toLowerCase()}/${userId}/reject`, { action: 'REJECT' });
     return { success: true };
   },
 
@@ -1075,44 +1073,42 @@ export const dashboardService = {
   getAgentData: async () => {
     const data = dashboardService.getAgentDataSync();
     if (!isServerAuthenticated()) return data;
-    try {
-      const [plansRes, inqRes, pkgsRes, bksRes] = await Promise.allSettled([
-        api.get('/trip-plans'),
-        api.get('/agent/inquiries'),
-        api.get('/admin/catalog/packages'),
-        api.get('/bookings'),
-      ]);
-      const plansData = plansRes.status === 'fulfilled' ? plansRes.value?.data : null;
-      const inqData = inqRes.status === 'fulfilled' ? inqRes.value?.data : null;
-      const pkgsData = pkgsRes.status === 'fulfilled' ? pkgsRes.value?.data : null;
-      const bksData = bksRes.status === 'fulfilled' ? bksRes.value?.data : null;
-
-      const livePlans = Array.isArray(plansData?.plans || plansData?.trip_plans)
-        ? (plansData.plans || plansData.trip_plans)
-        : data.tripPlans;
-      if (Array.isArray(plansData?.plans || plansData?.trip_plans)) {
-        setStored('ts_customer_trip_plans', livePlans);
-      }
-      const liveInquiries = Array.isArray(inqData?.inquiries) ? inqData.inquiries : [];
-      const livePackages = Array.isArray(pkgsData?.packages)
-        ? pkgsData.packages.map(p => ({ ...p, is_active: Boolean(p.is_active), id: p.package_id || p.id, imageUrl: p.image_url || p.imageUrl }))
-        : [];
-      const liveBookings = Array.isArray(bksData?.bookings)
-        ? bksData.bookings.map(b => ({
-            id: `BK-${b.booking_id || b.id}`,
-            customerName: b.customer_name || 'Verified Traveler',
-            packageTitle: b.package_title || 'Curated Package',
-            schedule: `${b.start_date || ''} to ${b.end_date || ''}`.trim(),
-            guests: Number(b.guests || 2),
-            amount: Number(b.total_amount || b.amount || 0),
-            status: b.status ? String(b.status).charAt(0).toUpperCase() + String(b.status).slice(1) : 'Confirmed'
-          }))
-        : data.bookings;
-
-      return { ...data, tripPlans: livePlans, inquiries: liveInquiries, packages: livePackages, bookings: liveBookings };
-    } catch {
-      return data;
+    const results = await Promise.allSettled([
+      api.get('/trip-plans'),
+      api.get('/agent/inquiries'),
+      api.get('/admin/catalog/packages'),
+      api.get('/bookings'),
+    ]);
+    const [plansRes, inqRes, pkgsRes, bksRes] = results;
+    if (results.every(r => r.status === 'rejected') || (pkgsRes.status === 'rejected' && bksRes.status === 'rejected')) {
+      const firstErr = results.find(r => r.status === 'rejected')?.reason;
+      throw firstErr || new Error('Unable to load live agent dashboard data. Please try again.');
     }
+    const plansData = plansRes.status === 'fulfilled' ? plansRes.value?.data : null;
+    const inqData = inqRes.status === 'fulfilled' ? inqRes.value?.data : null;
+    const pkgsData = pkgsRes.status === 'fulfilled' ? pkgsRes.value?.data : null;
+    const bksData = bksRes.status === 'fulfilled' ? bksRes.value?.data : null;
+
+    const livePlans = Array.isArray(plansData?.plans || plansData?.trip_plans)
+      ? (plansData.plans || plansData.trip_plans)
+      : [];
+    const liveInquiries = Array.isArray(inqData?.inquiries) ? inqData.inquiries : [];
+    const livePackages = Array.isArray(pkgsData?.packages)
+      ? pkgsData.packages.map(p => ({ ...p, is_active: Boolean(p.is_active), id: p.package_id || p.id, imageUrl: p.image_url || p.imageUrl }))
+      : [];
+    const liveBookings = Array.isArray(bksData?.bookings)
+      ? bksData.bookings.map(b => ({
+          id: `BK-${b.booking_id || b.id}`,
+          customerName: b.customer_name || 'Verified Traveler',
+          packageTitle: b.package_title || 'Curated Package',
+          schedule: `${b.start_date || ''} to ${b.end_date || ''}`.trim(),
+          guests: Number(b.guests || 2),
+          amount: Number(b.total_amount || b.amount || 0),
+          status: b.status ? String(b.status).charAt(0).toUpperCase() + String(b.status).slice(1) : 'Confirmed'
+        }))
+      : [];
+
+    return { tripPlans: livePlans, inquiries: liveInquiries, packages: livePackages, bookings: liveBookings };
   },
 
   saveAgentTripPlan: (plan) => {
@@ -1229,13 +1225,18 @@ export const dashboardService = {
   getHotelData: async () => {
     const localData = dashboardService.getHotelDataSync();
     if (!isServerAuthenticated()) return localData;
-    const [roomsRes, bksRes, propertiesRes] = await Promise.allSettled([
+    const results = await Promise.allSettled([
       api.get('/hotel/room-types'),
       api.get('/bookings'),
       api.get('/hotel/properties'),
     ]);
-    const roomsData = roomsRes.status === 'fulfilled' ? roomsRes.value?.data : null;
-    const bksData = bksRes.status === 'fulfilled' ? bksRes.value?.data : null;
+    const [roomsRes, bksRes, propertiesRes] = results;
+    if (results.some(r => r.status === 'rejected')) {
+      const firstErr = results.find(r => r.status === 'rejected')?.reason;
+      throw firstErr || new Error('Unable to load live hotel dashboard data. Please try again.');
+    }
+    const roomsData = roomsRes.value?.data || null;
+    const bksData = bksRes.value?.data || null;
     const rooms = (roomsData?.roomTypes || []).map((room, index) => {
       const visualFallback = SEED_HOTEL_ROOMS[index % SEED_HOTEL_ROOMS.length] || {};
       const defaultAmenities = [
@@ -1271,34 +1272,31 @@ export const dashboardService = {
     const properties = propertiesRes.value?.data?.properties || [];
     const options = properties.map(item => {
       const facilities = dashboardService.profileList(item.amenities);
-      const fallback = item.hotelId === localData.hotelInfo.hotelId ? localData.hotelInfo : SEED_HOTEL_INFO;
       return {
-        ...getStored('ts_hotel_info_' + item.hotelId, fallback), ...item,
-        facilities, amenities: facilities.join(', ')
+        ...item,
+        facilities,
+        amenities: facilities.join(', ')
       };
     });
-    const property = options.find(h => h.hotelId === localData.hotelInfo.hotelId) || options[0];
+    const property = options[0] || { hotelId: roomsData?.hotelId || null, name: 'Hotel Property', facilities: [], amenities: '' };
     return {
       properties: options,
-      hotelInfo: property || { ...localData.hotelInfo, hotelId: roomsData?.hotelId || null },
+      hotelInfo: property,
       rooms,
       reservations
     };
   },
 
   saveHotelInfo: async (info, create) => {
-    let saved = info;
-    if (isServerAuthenticated()) {
-      const { data } = await api.request({
-        method: create ? 'post' : 'put', url: '/hotel/properties',
-        data: { hotelId: info.hotelId, name: info.name, address: info.address,
-          description: info.description, facilities: info.facilities, imageUrl: info.imageUrl }
-      });
-      saved = { ...info, hotelId: data.hotelId };
+    if (!isServerAuthenticated()) {
+      throw new Error('Sign in with a hotel manager account to save property details.');
     }
-    if (saved.hotelId) setStored('ts_hotel_info_' + saved.hotelId, saved);
-    setStored('ts_hotel_info', saved);
-    return saved;
+    const { data } = await api.request({
+      method: create ? 'post' : 'put', url: '/hotel/properties',
+      data: { hotelId: info.hotelId, name: info.name, address: info.address,
+        description: info.description, facilities: info.facilities, imageUrl: info.imageUrl }
+    });
+    return { ...info, hotelId: data.hotelId };
   },
 
   saveHotelRoom: async (room) => {
@@ -1372,55 +1370,58 @@ export const dashboardService = {
   getTransportData: async () => {
     const localData = dashboardService.getTransportDataSync();
     if (!isServerAuthenticated()) return localData;
-    try {
-      const [vehRes, bksRes] = await Promise.allSettled([
-        api.get('/provider/vehicles'),
-        api.get('/bookings'),
-      ]);
-      const vehData = vehRes.status === 'fulfilled' ? vehRes.value?.data : null;
-      const bksData = bksRes.status === 'fulfilled' ? bksRes.value?.data : null;
-      const liveServices = Array.isArray(vehData?.vehicles)
-        ? vehData.vehicles.map(v => {
-            const kind = String(v.type || 'car').toLowerCase();
-            const serviceLabel = kind === 'flight' ? 'Scheduled Flight Service' : kind === 'train' ? 'High-Speed Rail Service' : kind === 'bus' ? 'Executive Coach Service' : 'Chauffeur & Self-Drive';
-            return {
-              id: v.vehicle_id || v.id,
-              serviceType: kind.charAt(0).toUpperCase() + kind.slice(1),
-              title: v.model || 'Transport Service',
-              origin: v.origin || 'Main Hub',
-              destination: v.destination || 'City Center',
-              departureTime: v.departure_time || '09:00 AM',
-              arrivalTime: v.arrival_time || '12:00 PM',
-              duration: v.duration || '3h 00m',
-              price: Number(v.price_per_day || 0),
-              seatsTotal: Number(v.capacity || 4),
-              seatsAvailable: Number(v.capacity || 4),
-              vehicleName: serviceLabel,
-              model: v.model || '',
-              imageUrl: v.image_url || '/vehicle-images/mercedes-e-class.webp',
-              status: v.status || 'On Schedule',
-              travelDate: v.travelDate || '',
-              is_active: Boolean(v.is_active)
-            };
-          })
-        : [];
-      const liveBookings = Array.isArray(bksData?.bookings)
-        ? bksData.bookings.map(b => ({
-            id: `TRP-${b.booking_id || b.id}`,
-            passengerName: b.customer_name || 'Verified Passenger',
-            serviceTitle: b.package_title || 'Executive Fleet Service',
-            serviceType: b.booking_type ? String(b.booking_type).charAt(0).toUpperCase() + String(b.booking_type).slice(1) : 'Car',
-            travelDate: String(b.start_date || ''),
-            seatNumbers: b.seat || `${b.guests || 1} Seat(s)`,
-            totalAmount: Number(b.total_amount || b.amount || 0),
-            status: b.status ? String(b.status).charAt(0).toUpperCase() + String(b.status).slice(1) : 'Confirmed',
-            paymentStatus: 'Paid'
-          }))
-        : localData.bookings;
-      return { services: liveServices, bookings: liveBookings };
-    } catch {
-      return localData;
+    const results = await Promise.allSettled([
+      api.get('/provider/vehicles'),
+      api.get('/bookings'),
+    ]);
+    const [vehRes, bksRes] = results;
+    if (results.some(r => r.status === 'rejected')) {
+      const firstErr = results.find(r => r.status === 'rejected')?.reason;
+      throw firstErr || new Error('Unable to load live transport dashboard data. Please try again.');
     }
+    const vehData = vehRes.value?.data || null;
+    const bksData = bksRes.value?.data || null;
+    const liveServices = Array.isArray(vehData?.vehicles)
+      ? vehData.vehicles.map(v => {
+          const kind = String(v.type || 'car').toLowerCase();
+          const serviceLabel = kind === 'flight' ? 'Scheduled Flight Service' : kind === 'train' ? 'High-Speed Rail Service' : kind === 'bus' ? 'Executive Coach Service' : 'Chauffeur & Self-Drive';
+          const seatsTotal = Number(v.capacity || 4);
+          const seatsAvailable = v.available_seats != null ? Number(v.available_seats) : seatsTotal;
+          return {
+            id: v.vehicle_id || v.id,
+            serviceType: kind.charAt(0).toUpperCase() + kind.slice(1),
+            title: v.model || 'Transport Service',
+            origin: v.origin || 'Main Hub',
+            destination: v.destination || 'City Center',
+            departureTime: v.departure_time || '09:00 AM',
+            arrivalTime: v.arrival_time || '12:00 PM',
+            duration: v.duration || '3h 00m',
+            price: Number(v.price_per_day || 0),
+            seatsTotal,
+            seatsAvailable,
+            vehicleName: serviceLabel,
+            model: v.model || '',
+            imageUrl: v.image_url || '/vehicle-images/mercedes-e-class.webp',
+            status: v.status || 'On Schedule',
+            travelDate: v.travelDate || '',
+            is_active: Boolean(v.is_active)
+          };
+        })
+      : [];
+    const liveBookings = Array.isArray(bksData?.bookings)
+      ? bksData.bookings.map(b => ({
+          id: `TRP-${b.booking_id || b.id}`,
+          passengerName: b.customer_name || 'Verified Passenger',
+          serviceTitle: b.package_title || 'Executive Fleet Service',
+          serviceType: b.booking_type ? String(b.booking_type).charAt(0).toUpperCase() + String(b.booking_type).slice(1) : 'Car',
+          travelDate: String(b.start_date || ''),
+          seatNumbers: b.seat || `${b.guests || 1} Seat(s)`,
+          totalAmount: Number(b.total_amount || b.amount || 0),
+          status: b.status ? String(b.status).charAt(0).toUpperCase() + String(b.status).slice(1) : 'Confirmed',
+          paymentStatus: 'Paid'
+        }))
+      : [];
+    return { services: liveServices, bookings: liveBookings };
   },
 
   saveTransportService: async (service) => {
@@ -1432,6 +1433,7 @@ export const dashboardService = {
       status: service.status,
       active: service.is_active,
       capacity: service.seatsTotal || service.seatsAvailable || 4,
+      seatsAvailable: service.seatsAvailable,
       pricePerDay: service.price,
       origin: service.origin,
       destination: service.destination,
@@ -1454,7 +1456,7 @@ export const dashboardService = {
       }
       updated = [...services, { ...service, id: savedId }];
     }
-    setStored('ts_transport_services', updated);
+    if (!isServerAuthenticated()) setStored('ts_transport_services', updated);
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('ts_transport_services_updated'));
     return { success: true };
   },
@@ -1462,57 +1464,40 @@ export const dashboardService = {
   deleteTransportService: async (serviceId) => {
     if (isServerAuthenticated()) {
       await api.delete(`/vehicles/${serviceId}`);
+    } else {
+      const services = getStored('ts_transport_services', SEED_TRANSPORT_SERVICES);
+      setStored('ts_transport_services', removeRecordById(services, serviceId));
     }
-    const services = getStored('ts_transport_services', SEED_TRANSPORT_SERVICES);
-    const updated = removeRecordById(services, serviceId);
-    setStored('ts_transport_services', updated);
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('ts_transport_services_updated'));
     return { success: true };
   },
 
-  decrementTransportSeats: (serviceId, bookedCount = 1, fallbackTitle = '') => {
-    const count = Math.max(1, Number(bookedCount) || 1);
-    const services = getStored('ts_transport_services', SEED_TRANSPORT_SERVICES);
-    let changed = false;
-    const updated = services.map((s) => {
-      const idMatch = serviceId && String(s.id) === String(serviceId);
-      const titleMatch = !serviceId && fallbackTitle && String(s.title || '').toLowerCase() === String(fallbackTitle).toLowerCase();
-      if (idMatch || titleMatch) {
-        changed = true;
-        const currentSeats = Number(s.seatsAvailable ?? s.seatsTotal ?? 0);
-        const nextSeats = Math.max(0, currentSeats - count);
-        return { ...s, seatsAvailable: nextSeats };
-      }
-      return s;
-    });
-    if (changed) {
-      setStored('ts_transport_services', updated);
-      if (typeof window !== 'undefined') window.dispatchEvent(new Event('ts_transport_services_updated'));
+  decrementTransportSeats: async (serviceId, bookedCount = 1) => {
+    if (!isServerAuthenticated()) {
+      throw new Error('Sign in to reserve transport seats.');
     }
-    return { success: changed };
+    const cleanId = Number(String(serviceId || '').replace(/\D/g, ''));
+    if (!Number.isInteger(cleanId) || cleanId <= 0) {
+      throw new Error('Valid transport service ID is required.');
+    }
+    const count = Math.max(1, Number(bookedCount) || 1);
+    const { data } = await api.post(`/vehicles/${cleanId}/seats`, { action: 'decrement', count });
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('ts_transport_services_updated'));
+    return data;
   },
 
-  restoreTransportSeats: (serviceId, restoredCount = 1, fallbackTitle = '') => {
-    const count = Math.max(1, Number(restoredCount) || 1);
-    const services = getStored('ts_transport_services', SEED_TRANSPORT_SERVICES);
-    let changed = false;
-    const updated = services.map((s) => {
-      const idMatch = serviceId && String(s.id) === String(serviceId);
-      const titleMatch = !serviceId && fallbackTitle && String(s.title || '').toLowerCase() === String(fallbackTitle).toLowerCase();
-      if (idMatch || titleMatch) {
-        changed = true;
-        const total = Number(s.seatsTotal ?? s.seatsAvailable ?? 0);
-        const currentSeats = Number(s.seatsAvailable ?? 0);
-        const nextSeats = Math.min(total || currentSeats + count, currentSeats + count);
-        return { ...s, seatsAvailable: nextSeats };
-      }
-      return s;
-    });
-    if (changed) {
-      setStored('ts_transport_services', updated);
-      if (typeof window !== 'undefined') window.dispatchEvent(new Event('ts_transport_services_updated'));
+  restoreTransportSeats: async (serviceId, restoredCount = 1) => {
+    if (!isServerAuthenticated()) {
+      throw new Error('Sign in to restore transport seats.');
     }
-    return { success: changed };
+    const cleanId = Number(String(serviceId || '').replace(/\D/g, ''));
+    if (!Number.isInteger(cleanId) || cleanId <= 0) {
+      throw new Error('Valid transport service ID is required.');
+    }
+    const count = Math.max(1, Number(restoredCount) || 1);
+    const { data } = await api.post(`/vehicles/${cleanId}/seats`, { action: 'restore', count });
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('ts_transport_services_updated'));
+    return data;
   },
 
   updateTransportBookingStatus: async (bookingId, status) => {
@@ -1553,40 +1538,53 @@ export const dashboardService = {
   getGuideData: async () => {
     const localData = dashboardService.getGuideDataSync();
     if (!isServerAuthenticated()) return localData;
-    try {
-      const [bksRes, guide] = await Promise.all([
-        api.get('/bookings'), dashboardService.getProviderProfile().catch(() => null)
-      ]);
-      const profile = { ...localData.profile };
-      if (guide?.guide_id) {
-        Object.assign(profile, {
-          fullName: guide.name, city: guide.location || '', bio: guide.bio || '',
-          languages: dashboardService.profileList(guide.languages),
-          dailyRate: Number(guide.price_per_day), avatarUrl: guide.photo_url || guide.image_url || '/guide-avatar.svg',
-          completedTours: guide.tours_completed, rating: guide.rating,
-          status: guide.is_active ? (profile.status === 'On Tour' ? 'On Tour' : 'Available') : 'Off Duty'
-        });
-      }
-      const liveRequests = Array.isArray(bksRes.data?.bookings)
-        ? bksRes.data.bookings.map(b => ({
-            id: `G-${b.booking_id || b.id}`,
-            customerName: b.customer_name || 'Verified Traveler',
-            phone: b.phone || 'On file',
-            tourName: b.package_title || 'Private Guided Tour',
-            location: b.meeting_point || b.destination_name || 'Meeting point pending',
-            requestDate: String(b.tour_date || b.start_date || ''),
-            guests: Number(b.guests || 2),
-            totalAmount: Number(b.total_amount || b.amount || 0),
-            status: String(b.status || '').toLowerCase() === 'completed' ? 'Completed'
-              : String(b.status || '').toLowerCase() === 'confirmed' ? 'Accepted'
-              : (String(b.status || '').toLowerCase() === 'cancelled' ? 'Rejected' : 'Pending'),
-            specialNotes: b.notes || 'Confirmed tour assignment.'
-          }))
-        : localData.requests;
-      return { profile, requests: liveRequests };
-    } catch {
-      return localData;
+    const [bksRes, guide, availRes] = await Promise.all([
+      api.get('/bookings'),
+      dashboardService.getProviderProfile().catch(() => null),
+      api.get('/guide/availability').catch(() => null),
+    ]);
+    const profile = { ...localData.profile };
+    if (guide?.guide_id) {
+      Object.assign(profile, {
+        fullName: guide.name, city: guide.location || '', bio: guide.bio || '',
+        languages: dashboardService.profileList(guide.languages),
+        dailyRate: Number(guide.price_per_day), avatarUrl: guide.photo_url || guide.image_url || '/guide-avatar.svg',
+        completedTours: guide.tours_completed, rating: guide.rating,
+        status: guide.is_active ? (profile.status === 'On Tour' ? 'On Tour' : 'Available') : 'Off Duty'
+      });
     }
+    const liveRequests = Array.isArray(bksRes.data?.bookings)
+      ? bksRes.data.bookings.map(b => ({
+          id: `G-${b.booking_id || b.id}`,
+          customerName: b.customer_name || 'Verified Traveler',
+          phone: b.phone || 'On file',
+          tourName: b.package_title || 'Private Guided Tour',
+          location: b.meeting_point || b.destination_name || 'Meeting point pending',
+          requestDate: String(b.tour_date || b.start_date || ''),
+          guests: Number(b.guests || 2),
+          totalAmount: Number(b.total_amount || b.amount || 0),
+          status: String(b.status || '').toLowerCase() === 'completed' ? 'Completed'
+            : String(b.status || '').toLowerCase() === 'confirmed' ? 'Accepted'
+            : (String(b.status || '').toLowerCase() === 'cancelled' ? 'Rejected' : 'Pending'),
+          specialNotes: b.notes || 'Confirmed tour assignment.'
+        }))
+      : [];
+    const dateAvailability = availRes?.data?.dates || {};
+    return { profile, requests: liveRequests, dateAvailability };
+  },
+
+  getGuideAvailability: async () => {
+    if (!isServerAuthenticated()) return {};
+    const { data } = await api.get('/guide/availability');
+    return data?.dates || {};
+  },
+
+  saveGuideAvailability: async (payload) => {
+    if (!isServerAuthenticated()) {
+      throw new Error('Sign in with a tour guide account to update availability.');
+    }
+    const { data } = await api.put('/guide/availability', payload);
+    return data?.dates || {};
   },
 
   profileList: value => {

@@ -136,6 +136,16 @@ CREATE TABLE IF NOT EXISTS tour_guides (
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE SET NULL
 );
 
+CREATE TABLE IF NOT EXISTS guide_date_availability (
+    avail_id INT(11) AUTO_INCREMENT PRIMARY KEY,
+    guide_id INT(11) NOT NULL,
+    avail_date DATE NOT NULL,
+    status ENUM('Available', 'Blocked') NOT NULL DEFAULT 'Available',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_guide_avail_date (guide_id, avail_date),
+    FOREIGN KEY (guide_id) REFERENCES tour_guides(guide_id) ON DELETE CASCADE
+);
+
 -- 8. Table: Transport_providers
 CREATE TABLE IF NOT EXISTS transport_providers (
     tprovider_id INT(11) AUTO_INCREMENT PRIMARY KEY,
@@ -233,6 +243,7 @@ CREATE TABLE IF NOT EXISTS vehicles (
     type VARCHAR(100) NOT NULL,
     model VARCHAR(150) NOT NULL,
     capacity INT(11) NOT NULL DEFAULT 4,
+    available_seats INT(11) NULL,
     price_per_day DECIMAL(10,2) NOT NULL DEFAULT 85.00,
     origin VARCHAR(150) NULL,
     destination VARCHAR(150) NULL,
