@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, CheckCircle2, Clock3, Copy, Headphones, Phone, Send, ShieldCheck, X } from 'lucide-react';
 import api from '../../services/api';
+import { isValidPhoneNumber } from '../../utils/countryPhoneConfig';
 import './UrgentTravelLineModal.css';
 
 const URGENT_NUMBERS = [
@@ -56,10 +57,9 @@ export default function UrgentTravelLineModal({ isOpen, onClose, initialTopic = 
   const handleRequestCallback = async (e) => {
     e.preventDefault();
     const rawPhone = contactPhone.trim();
-    const digitsOnly = rawPhone.replace(/\D/g, '');
     const msg = details.trim();
-    if (!/^[+\d()\s-]{7,20}$/.test(rawPhone) || digitsOnly.length < 7 || digitsOnly.length > 15) {
-      setFormError('Enter a valid phone or WhatsApp number (7 to 15 digits, e.g. +91 98765 43210).');
+    if (!isValidPhoneNumber(rawPhone, { required: true })) {
+      setFormError('Enter any phone number with 7 to 15 digits (e.g. 1234567890).');
       return;
     }
     if (msg.length < 10) {
@@ -181,13 +181,13 @@ export default function UrgentTravelLineModal({ isOpen, onClose, initialTopic = 
                   required
                   minLength={7}
                   maxLength={20}
-                  pattern="[+0-9()\\s\\-]{7,20}"
+                  pattern="[+0-9()\s\-]{7,20}"
                   value={contactPhone}
                   onChange={(e) => {
                     setContactPhone(e.target.value);
                     if (formError) setFormError('');
                   }}
-                  placeholder="+91 98765 43210"
+                  placeholder="1234567890"
                 />
               </label>
             </div>

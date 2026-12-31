@@ -8,7 +8,6 @@ import {
   createUser,
   findUserByEmail,
   findUserById,
-  findUserByPhone,
   getAllUsers,
   getUserDashboardData,
   updateUserProfile,
@@ -323,16 +322,12 @@ app.post('/api/auth/register', rateLimit(15 * 60_000, 8, 'register'), async (req
       return safeError(res, 400, 'Mobile Number is required.');
     }
     const localDigits = extractLocalPhoneDigits(phone, countryCode);
-    if (countryCode === '+91' && localDigits.length !== 10) {
-      return safeError(res, 400, 'Mobile Number for India (+91) must be exactly 10 digits.');
-    }
     if (localDigits.length < 7 || localDigits.length > 15) {
-      return safeError(res, 400, 'Please enter a valid mobile number length for the selected country.');
+      return safeError(res, 400, 'Please enter a mobile number with 7 to 15 digits.');
     }
 
     if (await findUserByEmail(email)) return safeError(res, 409, 'An account with this email address already exists. Please log in instead.');
     const fullPhone = `${countryCode} ${localDigits}`;
-    if (await findUserByPhone(fullPhone)) return safeError(res, 409, 'An account with this mobile number already exists. Please log in or use a different number.');
     const assignedRole = adminKeyMatches(req) ? requestedRole : 'CUSTOMER';
     const newUser = await createUser({ name: fullName, email, password, phone: fullPhone, country, role: assignedRole });
     return res.status(201).json({ success: true, message: 'Account created successfully! You can now log in.', user: newUser });
@@ -636,11 +631,8 @@ app.put('/api/users/profile', requireAuth, async (req, res) => {
     let fullCleanPhone = cleanText(phone, 40);
     if (phone) {
       const localDigits = extractLocalPhoneDigits(phone, countryCode);
-      if (countryCode === '+91' && localDigits.length !== 10) {
-        return safeError(res, 400, 'Mobile Number for India (+91) must be exactly 10 digits.');
-      }
       if (localDigits.length < 7 || localDigits.length > 15) {
-        return safeError(res, 400, 'Please enter a valid phone number length for your country.');
+        return safeError(res, 400, 'Please enter a phone number with 7 to 15 digits.');
       }
       fullCleanPhone = `${countryCode} ${localDigits}`;
     }

@@ -106,29 +106,29 @@ test('registration validates full name letters only and country phone digits', a
   });
   assert.equal(badSpecialName.status, 400);
 
-  const badPhoneIndiaShort = await call('/api/auth/register', {
+  const badPhoneShort = await call('/api/auth/register', {
     method: 'POST',
     body: JSON.stringify({
       fullName: 'John Doe',
       email: 'valid2@example.com',
       password: 'Password123!',
       countryCode: '+91',
-      phone: '987654321' // 9 digits
+      phone: '12345' // fewer than 7 digits
     })
   });
-  assert.equal(badPhoneIndiaShort.status, 400);
+  assert.equal(badPhoneShort.status, 400);
 
-  const badPhoneIndiaLong = await call('/api/auth/register', {
+  const badPhoneLong = await call('/api/auth/register', {
     method: 'POST',
     body: JSON.stringify({
       fullName: 'John Doe',
       email: 'valid2@example.com',
       password: 'Password123!',
       countryCode: '+91',
-      phone: '98765432100' // 11 digits
+      phone: '1234567890123456' // 16 digits
     })
   });
-  assert.equal(badPhoneIndiaLong.status, 400);
+  assert.equal(badPhoneLong.status, 400);
 
   const missingPhone = await call('/api/auth/register', {
     method: 'POST',
@@ -141,6 +141,62 @@ test('registration validates full name letters only and country phone digits', a
     })
   });
   assert.equal(missingPhone.status, 400);
+
+  const { realMysqlPool } = await import('../db.js');
+  const originalExecute = realMysqlPool.execute;
+  const createdUsers = [];
+  realMysqlPool.execute = async (sql, params = []) => {
+    const q = String(sql).toUpperCase();
+    if (q.includes('INSERT INTO USERS')) {
+      const id = 50 + createdUsers.length;
+      createdUsers.push({
+        user_id: id,
+        id,
+        name: params[0],
+        email: params[1],
+        phone: params[3],
+        country: params[4],
+        role: params[5],
+        is_active: 1,
+        created_at: new Date().toISOString()
+      });
+      return [{ insertId: id }];
+    }
+    if (q.includes('WHERE USER_ID =')) {
+      return [createdUsers.filter(u => u.user_id === Number(params[0]))];
+    }
+    if (q.includes('FROM USERS')) {
+      return [createdUsers.filter(u => u.email === params[0])];
+    }
+    return [[]];
+  };
+  try {
+    const randomPhoneOk = await call('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: 'John Doe',
+        email: 'random-phone1@example.com',
+        password: 'Password123!',
+        countryCode: '+65',
+        phone: '1234567890'
+      })
+    });
+    assert.equal(randomPhoneOk.status, 201);
+
+    const reusedRandomPhoneOk = await call('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: 'Jane Doe',
+        email: 'random-phone2@example.com',
+        password: 'Password123!',
+        countryCode: '+65',
+        phone: '1234567890'
+      })
+    });
+    assert.equal(reusedRandomPhoneOk.status, 201);
+  } finally {
+    realMysqlPool.execute = originalExecute;
+  }
 });
 
 test('registration reports backend failures as server errors for offline fallback', async () => {

@@ -10,6 +10,7 @@ import {
   normalizeApiVehicle
 } from '../src/data/vehicleCatalog.js';
 import { convertUsdAmount, formatCurrencyPrice } from '../src/utils/currencyFormat.js';
+import { isValidPhoneNumber, sanitizePhoneDigits } from '../src/utils/countryPhoneConfig.js';
 import dashboardService from '../src/services/dashboardDataService.js';
 
 describe('AI Dynamic Itinerary Generator (Gemini 2026 Engine)', () => {
@@ -460,6 +461,22 @@ describe('Strict TiDB API Persistence (No Silent localStorage Fallbacks)', () =>
     await assert.rejects(() => dashboardService.restoreTransportSeats(5, 2), /sign in/i);
     await assert.rejects(() => dashboardService.saveGuideAvailability({ date: '2099-05-01', status: 'Blocked' }), /sign in/i);
     await assert.rejects(() => dashboardService.saveHotelInfo({ name: 'Demo' }, false), /sign in/i);
+  });
+});
+
+describe('Flexible Phone Validation Across Forms', () => {
+  test('accepts arbitrary test phone numbers like 1234567890 while rejecting non-phone garbage', () => {
+    assert.equal(sanitizePhoneDigits('1234567890'), '1234567890');
+    assert.equal(isValidPhoneNumber('1234567890', { required: true }), true);
+    assert.equal(isValidPhoneNumber('0000000000', { required: true }), true);
+    assert.equal(isValidPhoneNumber('+91 1234567890', { required: true }), true);
+    assert.equal(isValidPhoneNumber('(123) 456-7890', { required: true }), true);
+    assert.equal(isValidPhoneNumber('1234567', { required: true }), true);
+    assert.equal(isValidPhoneNumber('123456789012345', { required: true }), true);
+    assert.equal(isValidPhoneNumber('abc', { required: true }), false);
+    assert.equal(isValidPhoneNumber('12345', { required: true }), false);
+    assert.equal(isValidPhoneNumber('', { required: false }), true);
+    assert.equal(isValidPhoneNumber('', { required: true }), false);
   });
 });
 

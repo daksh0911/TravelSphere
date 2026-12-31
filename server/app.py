@@ -490,6 +490,11 @@ def register():
             'success': False,
             'message': 'Use an alphabetic full name, valid email, and password of 8 to 128 characters.'
         }), 400
+    if phone and not _is_valid_phone(phone):
+        return jsonify({
+            'success': False,
+            'message': 'Enter a phone number with 7 to 15 digits (e.g. 1234567890).'
+        }), 400
 
     conn = get_db_connection()
     try:
@@ -514,6 +519,14 @@ def register():
         conn.close()
 
 
+def _is_valid_phone(value: str) -> bool:
+    raw = str(value or '').strip()
+    if not raw or not re.fullmatch(r'[+\d()\s-]{7,40}', raw):
+        return False
+    digits = re.sub(r'\D', '', raw)
+    return 7 <= len(digits) <= 15
+
+
 @app.route('/api/partner-applications', methods=['POST'])
 def create_partner_application():
     data = request.get_json(silent=True) or {}
@@ -529,8 +542,8 @@ def create_partner_application():
         return jsonify({'success': False, 'message': 'Choose an eligible partner role.'}), 400
     if not re.fullmatch(r'[A-Za-z\s]{2,100}', name) or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email):
         return jsonify({'success': False, 'message': 'Enter a valid name and email address.'}), 400
-    if not phone or not business_name:
-        return jsonify({'success': False, 'message': 'Phone and business name are required.'}), 400
+    if not _is_valid_phone(phone) or not business_name:
+        return jsonify({'success': False, 'message': 'Enter a phone number (7 to 15 digits) and business name.'}), 400
     if role == 'TRAVEL_AGENT' and not license_number:
         return jsonify({'success': False, 'message': 'Travel agents must provide a license number.'}), 400
 
@@ -1247,6 +1260,8 @@ def user_profile():
         if not re.fullmatch(r'[A-Za-z\s]{2,100}', name):
             return jsonify({'success': False, 'message': 'Full Name must contain only alphabetic characters and spaces.'}), 400
         phone = str(data.get('phone') or '').strip()[:40]
+        if phone and not _is_valid_phone(phone):
+            return jsonify({'success': False, 'message': 'Enter a phone number with 7 to 15 digits (e.g. 1234567890).'}), 400
         with conn.cursor() as cursor:
             avatar = data.get('avatar_url')
             if avatar and (not isinstance(avatar, str) or len(avatar) > 500 or not avatar.startswith(('/', 'https://', 'http://'))):

@@ -12,6 +12,9 @@ export const COUNTRIES = [
   { code: 'JP', dialCode: '+81', name: 'Japan', digits: 10, flag: '🇯🇵' }
 ];
 
+export const MIN_PHONE_DIGITS = 7;
+export const MAX_PHONE_DIGITS = 15;
+
 export const getCountryByCode = (codeOrDial) => {
   if (!codeOrDial) return COUNTRIES[0];
   const found = COUNTRIES.find(c => c.code === codeOrDial || c.dialCode === codeOrDial);
@@ -23,8 +26,28 @@ export const sanitizeFullName = (val) => {
   return val.replace(/[^A-Za-z\s]/g, '');
 };
 
-export const sanitizePhoneDigits = (val, maxDigits = 10) => {
-  // Allow only digits up to maxDigits
-  return val.replace(/\D/g, '').slice(0, maxDigits);
+export const extractPhoneDigits = (val, dialCode = '') => {
+  const raw = String(val || '').trim();
+  const cleanDial = String(dialCode || '').trim();
+  if (cleanDial && raw.startsWith(cleanDial)) {
+    return raw.slice(cleanDial.length).replace(/\D/g, '');
+  }
+  return raw.replace(/\D/g, '');
+};
+
+export const sanitizePhoneDigits = (val, maxDigits = MAX_PHONE_DIGITS) => {
+  // Allow any digit sequence (including 1234567890) up to maxDigits
+  return String(val || '').replace(/\D/g, '').slice(0, maxDigits);
+};
+
+export const isValidPhoneNumber = (
+  val,
+  { required = false, minDigits = MIN_PHONE_DIGITS, maxDigits = MAX_PHONE_DIGITS } = {}
+) => {
+  const raw = String(val || '').trim();
+  if (!raw) return !required;
+  if (!/^[+\d()\s-]+$/.test(raw)) return false;
+  const digits = raw.replace(/\D/g, '');
+  return digits.length >= minDigits && digits.length <= maxDigits;
 };
 

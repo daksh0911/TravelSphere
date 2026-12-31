@@ -3,6 +3,7 @@ import { AlertCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../../../services/api';
 import usePageTitle from '../../../hooks/usePageTitle';
+import { isValidPhoneNumber } from '../../../utils/countryPhoneConfig';
 import '../Register/Register.css';
 
 const PARTNER_ROLES = [
@@ -30,6 +31,10 @@ export default function PartnerApplicationPage() {
   const change = event => setForm(previous => ({ ...previous, [event.target.name]: event.target.value }));
   const submit = async event => {
     event.preventDefault();
+    if (!isValidPhoneNumber(form.phone, { required: true })) {
+      setError('Enter any phone number with 7 to 15 digits (e.g. 1234567890).');
+      return;
+    }
     setLoading(true);
     setError('');
     try {
@@ -70,7 +75,7 @@ export default function PartnerApplicationPage() {
             </label>
             <label className="register-field"><span>Full name</span><input name="name" value={form.name} onChange={change} autoComplete="name" required maxLength={100} /></label>
             <label className="register-field"><span>Email</span><input type="email" name="email" value={form.email} onChange={change} autoComplete="email" required maxLength={254} /></label>
-            <label className="register-field"><span>Phone</span><input type="tel" name="phone" value={form.phone} onChange={change} autoComplete="tel" required maxLength={40} /></label>
+            <label className="register-field"><span>Phone</span><input type="tel" name="phone" value={form.phone} onChange={change} autoComplete="tel" placeholder="1234567890" required maxLength={40} /></label>
             <label className="register-field"><span>Business / organization name</span><input name="businessName" value={form.businessName} onChange={change} required maxLength={150} /></label>
             <label className="register-field"><span>License number {form.role === 'TRAVEL_AGENT' ? '(required)' : '(optional)'}</span><input name="licenseNumber" value={form.licenseNumber} onChange={change} required={form.role === 'TRAVEL_AGENT'} maxLength={100} /></label>
             <label className="register-field"><span>Additional details</span><textarea name="message" value={form.message} onChange={change} rows={4} maxLength={2000} /></label>

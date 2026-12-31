@@ -21,6 +21,7 @@ import usePageTitle from '../../../hooks/usePageTitle';
 import { useCurrency } from '../../../context/useCurrency';
 import { useAuth } from '../../../context/useAuth';
 import api from '../../../services/api';
+import { isValidPhoneNumber } from '../../../utils/countryPhoneConfig';
 import { generateBookingPDF } from '../../../utils/pdfVoucher';
 import {
   COMMON_RENTAL_HUBS,
@@ -192,8 +193,8 @@ function VehicleBookingInner({ id }) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(renterEmail.trim())) {
       errors.renterEmail = 'Enter an email address in the format you@example.com for voucher delivery.';
     }
-    if (renterPhone.replace(/\D/g, '').length < 7) {
-      errors.renterPhone = 'Enter a contact phone number with at least 7 digits.';
+    if (!isValidPhoneNumber(renterPhone, { required: true })) {
+      errors.renterPhone = 'Enter any phone number with 7 to 15 digits (e.g. 1234567890).';
     }
     if (!pickupLocation.trim() || pickupLocation.trim().length < 3) {
       errors.pickupLocation = 'Enter a pickup hub or delivery address (at least 3 characters).';
@@ -557,6 +558,7 @@ function VehicleBookingInner({ id }) {
                         type="tel"
                         inputMode="tel"
                         autoComplete="tel"
+                        placeholder="1234567890"
                         required
                         value={renterPhone}
                         onChange={(e) => setRenterPhoneOverride(e.target.value)}

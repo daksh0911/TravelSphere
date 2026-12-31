@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../../../services/api';
+import { isValidPhoneNumber } from '../../../utils/countryPhoneConfig';
 import './ContactSection.css';
 import SmartImage from '../../../components/common/SmartImage';
 
@@ -82,8 +83,8 @@ const ContactSection = () => {
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())) {
       next.email = 'Enter a valid email address.';
     }
-    if (data.phone.trim() && data.phone.replace(/\D/g, '').length < 7) {
-      next.phone = 'Enter a phone number with at least 7 digits.';
+    if (data.phone.trim() && !isValidPhoneNumber(data.phone, { required: false })) {
+      next.phone = 'Enter any phone number with 7 to 15 digits (e.g. 1234567890).';
     }
     if (!data.inquiryType) {
       next.inquiryType = 'Choose an inquiry topic.';
@@ -434,7 +435,7 @@ const ContactSection = () => {
                       id="contact-phone"
                       type="tel"
                       name="phone"
-                      placeholder="+1 (555) 000-0000"
+                      placeholder="1234567890"
                       autoComplete="tel"
                       className="form-input"
                       value={formData.phone}

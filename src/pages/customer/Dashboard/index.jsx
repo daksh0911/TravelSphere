@@ -43,7 +43,7 @@ import SmartImage from '../../../components/common/SmartImage';
 import { formatDate } from '../../../utils/dateFormat';
 import { generateBookingPDF, preloadPdfEngine } from '../../../utils/pdfVoucher';
 import toast from '../../../services/toast';
-import { COUNTRIES, sanitizeFullName, sanitizePhoneDigits } from '../../../utils/countryPhoneConfig';
+import { COUNTRIES, MAX_PHONE_DIGITS, extractPhoneDigits, isValidPhoneNumber, sanitizeFullName, sanitizePhoneDigits } from '../../../utils/countryPhoneConfig';
 import CheckoutModal from '../../../components/common/CheckoutModal/CheckoutModal';
 import DashboardNavbar from '../../../components/common/DashboardNavbar';
 
@@ -1998,13 +1998,9 @@ const CustomerDashboard = () => {
       return;
     }
 
-    const phoneDigits = profileData.phone.replace(/\D/g, '');
-    if (activeCountry.code === 'IN' && phoneDigits.length !== 10) {
-      setProfileError('For India (+91), the mobile number must be exactly 10 digits.');
-      return;
-    }
-    if (phoneDigits.length < 7 || phoneDigits.length > activeCountry.digits) {
-      setProfileError(`For ${activeCountry.name}, mobile number must be between 7 and ${activeCountry.digits} digits.`);
+    const phoneDigits = sanitizePhoneDigits(profileData.phone, MAX_PHONE_DIGITS);
+    if (!isValidPhoneNumber(phoneDigits, { required: true })) {
+      setProfileError('Enter any phone number with 7 to 15 digits (e.g. 1234567890).');
       return;
     }
 
@@ -5507,19 +5503,20 @@ const CustomerDashboard = () => {
                         type="tel" 
                         className="ts-phone-number-field"
                         value={profileData.phone}
-                        maxLength={activeCountry.digits}
-                        placeholder={activeCountry.placeholder}
+                        maxLength={MAX_PHONE_DIGITS}
+                        placeholder="1234567890"
                         onChange={(e) => {
-                          const digitsOnly = sanitizePhoneDigits(e.target.value).slice(0, activeCountry.digits);
+                          const digitsOnly = sanitizePhoneDigits(
+                            extractPhoneDigits(e.target.value, activeCountry.dialCode),
+                            MAX_PHONE_DIGITS
+                          );
                           setProfileData(prev => ({ ...prev, phone: digitsOnly }));
                           setProfileError('');
                         }}
                       />
                     </div>
                     <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.25rem' }}>
-                      {activeCountry.code === 'IN' 
-                        ? 'For India (+91), exactly 10 digits required.' 
-                        : `Enter up to ${activeCountry.digits} digits for ${activeCountry.name}.`}
+                      Enter any 7 to 15 digit phone number (e.g. 1234567890).
                     </div>
                   </div>
 

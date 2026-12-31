@@ -3,7 +3,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, MapPin, ShieldCheck
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/useAuth';
 import { motion, AnimatePresence } from 'framer-motion';
-import { COUNTRIES, getCountryByCode, sanitizeFullName, sanitizePhoneDigits } from '../../../utils/countryPhoneConfig';
+import { COUNTRIES, MAX_PHONE_DIGITS, extractPhoneDigits, getCountryByCode, isValidPhoneNumber, sanitizeFullName, sanitizePhoneDigits } from '../../../utils/countryPhoneConfig';
 import { BUILT_IN_DEMO_ACCOUNTS } from '../../../services/authService';
 import './Register.css';
 
@@ -49,7 +49,6 @@ export default function RegisterPage() {
     }
   };
 
-  // Requirement: Country-wise phone number restriction
   const handleCountryChange = (e) => {
     const selectedCode = e.target.value;
     const countryCfg = getCountryByCode(selectedCode);
@@ -57,12 +56,15 @@ export default function RegisterPage() {
       ...prev,
       country: countryCfg.code,
       countryCode: countryCfg.dialCode,
-      phone: sanitizePhoneDigits(prev.phone, countryCfg.digits)
+      phone: sanitizePhoneDigits(prev.phone, MAX_PHONE_DIGITS)
     }));
   };
 
   const handlePhoneChange = (e) => {
-    const sanitizedDigits = sanitizePhoneDigits(e.target.value, activeCountry.digits);
+    const sanitizedDigits = sanitizePhoneDigits(
+      extractPhoneDigits(e.target.value, activeCountry.dialCode),
+      MAX_PHONE_DIGITS
+    );
     setFormData(prev => ({ ...prev, phone: sanitizedDigits }));
     if (errors.phone) {
       setErrors(prev => ({ ...prev, phone: '' }));
@@ -111,13 +113,10 @@ export default function RegisterPage() {
       }
     }
     
-    // Phone validation according to selected country
     if (!formData.phone.trim()) {
       newErrors.phone = 'Mobile Number is required.';
-    } else if (activeCountry.code === 'IN' && formData.phone.length !== 10) {
-      newErrors.phone = 'Mobile number for India (+91) must be exactly 10 digits.';
-    } else if (formData.phone.length !== activeCountry.digits) {
-      newErrors.phone = `Mobile number for ${activeCountry.name} must be exactly ${activeCountry.digits} digits.`;
+    } else if (!isValidPhoneNumber(formData.phone, { required: true })) {
+      newErrors.phone = 'Enter any phone number with 7 to 15 digits (e.g. 1234567890).';
     }
 
     if (!validatePassword(formData.password)) newErrors.password = 'Password must be at least 8 characters, with 1 uppercase and 1 number.';
@@ -297,7 +296,7 @@ export default function RegisterPage() {
               </label>
               
               <label className={`register-field ${errors.phone ? 'error-field' : ''}`}>
-                <span>Mobile Number <small style={{ color: '#64748b' }}>({activeCountry.digits} digits for {activeCountry.code})</small></span>
+                <span>Mobile Number <small style={{ color: '#64748b' }}>(7–15 digits)</small></span>
                 <div style={{ display: 'flex', alignItems: 'center', background: '#f8fafc', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', overflow: 'hidden' }}>
                   <span style={{ padding: '0 10px', fontSize: '13px', fontWeight: 700, color: '#475569', background: '#e2e8f0', height: '100%', display: 'flex', alignItems: 'center' }}>
                     {activeCountry.dialCode}
@@ -307,7 +306,8 @@ export default function RegisterPage() {
                     name="phone" 
                     value={formData.phone} 
                     onChange={handlePhoneChange}
-                    maxLength={activeCountry.digits}
+                    maxLength={MAX_PHONE_DIGITS}
+                    placeholder="1234567890"
                     required
                     style={{ border: 'none', background: 'transparent', flex: 1, padding: '12px 14px' }}
                   />
