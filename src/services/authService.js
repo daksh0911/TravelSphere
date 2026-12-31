@@ -47,6 +47,27 @@ const getDevDemoPasswords = (email) => {
   return [`${prefix}_ps2027`];
 };
 
+export const sendRegistrationOtp = async (userData) => {
+  const cleanEmail = (userData.email || '').trim().toLowerCase();
+  if (BUILT_IN_DEMO_ACCOUNTS[cleanEmail]) {
+    throw new Error('An account with this email address already exists. Please log in instead.');
+  }
+  const userRole = (userData.role || 'CUSTOMER').toUpperCase();
+  try {
+    const response = await api.post('/auth/register/send-otp', { ...userData, role: userRole });
+    return response.data;
+  } catch (error) {
+    const apiMsg = error.response?.data?.message;
+    const retryAfterSeconds = error.response?.data?.retryAfterSeconds;
+    const err = new Error(
+      apiMsg || 'Unable to send OTP right now. Please check your connection and try again.',
+      { cause: error }
+    );
+    if (retryAfterSeconds) err.retryAfterSeconds = retryAfterSeconds;
+    throw err;
+  }
+};
+
 export const registerUser = async (userData) => {
   const cleanEmail = (userData.email || '').trim().toLowerCase();
 
@@ -55,85 +76,18 @@ export const registerUser = async (userData) => {
     throw new Error('An account with this email address already exists. Please log in instead.');
   }
 
-  // 2. Check against locally registered accounts
-  const localUsers = getLocalUsers();
-  if (localUsers.some(u => (u.email || '').trim().toLowerCase() === cleanEmail)) {
-    throw new Error('An account with this email address already exists. Please log in instead.');
-  }
-
   const userRole = (userData.role || 'CUSTOMER').toUpperCase();
-  const isProvider = userRole !== 'CUSTOMER';
-  const userStatus = isProvider ? 'PENDING' : 'ACTIVE';
 
   try {
     const response = await api.post('/auth/register', { ...userData, role: userRole });
-    
-    // Mirror to localStorage for offline access
-    const newUser = {
-      id: response.data.user?.id || response.data.user?.user_id || Date.now(),
-      name: userData.fullName,
-      email: cleanEmail,
-      country: userData.country,
-      phone: userData.phone,
-      role: userRole,
-      status: userStatus,
-      is_approved: isProvider ? 0 : 1,
-      agencyData: userData.agencyData,
-      hotelData: userData.hotelData,
-      transportData: userData.transportData,
-      guideData: userData.guideData,
-      created_at: new Date().toISOString()
-    };
-    if (!localUsers.some(u => (u.email || '').trim().toLowerCase() === cleanEmail)) {
-      saveLocalUsers([...localUsers, newUser]);
-    }
-    
     return response.data;
   } catch (error) {
     console.warn('API error during registration:', error);
-    
-    const status = error.response?.status;
     const apiMsg = error.response?.data?.message;
-    const isServerOrDbFailure = !status || status >= 500 || apiMsg === 'Registration failed. Please check your details and try again.';
-
-    if (apiMsg && !isServerOrDbFailure) {
-      throw new Error(apiMsg, { cause: error });
-    }
-    if (import.meta.env?.PROD) {
-      throw new Error(apiMsg || 'Registration service is temporarily unavailable. Please try again shortly.', { cause: error });
-    }
-
-    // Re-verify local duplication before creating fallback account
-    if (localUsers.some(u => (u.email || '').trim().toLowerCase() === cleanEmail)) {
-      throw new Error('An account with this email address already exists. Please log in instead.', { cause: error });
-    }
-
-    const newUser = {
-      id: Date.now(),
-      name: userData.fullName,
-      email: cleanEmail,
-      passwordHash: await hashSecret(userData.password),
-      country: userData.country,
-      phone: userData.phone,
-      role: userRole,
-      status: userStatus,
-      is_approved: isProvider ? 0 : 1,
-      agencyData: userData.agencyData,
-      hotelData: userData.hotelData,
-      transportData: userData.transportData,
-      guideData: userData.guideData,
-      created_at: new Date().toISOString()
-    };
-
-    saveLocalUsers([...localUsers, newUser]);
-
-    return {
-      success: true,
-      message: isProvider 
-        ? `${userRole.replace('_', ' ')} registration submitted! Your account is pending Admin approval.` 
-        : 'Account created successfully! You can now log in.',
-      user: newUser
-    };
+    throw new Error(
+      apiMsg || 'Registration service is temporarily unavailable. Please try again shortly.',
+      { cause: error }
+    );
   }
 };
 

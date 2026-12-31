@@ -418,3 +418,17 @@ CREATE TABLE IF NOT EXISTS password_resets (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_password_resets_email (email)
 );
+
+-- 22. Table: Registration_otps
+CREATE TABLE IF NOT EXISTS registration_otps (
+    otp_id INT(11) AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(254) NOT NULL,
+    phone VARCHAR(40) NOT NULL,
+    code_hash VARCHAR(128) NOT NULL,
+    expires_at BIGINT NOT NULL,
+    attempts INT(11) NOT NULL DEFAULT 0,
+    max_attempts INT(11) NOT NULL DEFAULT 5,
+    used TINYINT(1) DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_reg_otps_email_phone (email, phone)
+);

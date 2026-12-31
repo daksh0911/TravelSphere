@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, MapPin, ShieldCheck, Sparkles, Check } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, MapPin, RefreshCw, ShieldCheck, Smartphone, Sparkles, Check } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/useAuth';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -14,7 +14,7 @@ export default function RegisterPage() {
   usePageTitle('Create Traveler Account');
   useNoIndex();
   const navigate = useNavigate();
-  const { register } = useAuth();
+  const { sendOtp, register } = useAuth();
   
   const [formData, setFormData] = useState({
     fullName: '',
@@ -39,6 +39,18 @@ export default function RegisterPage() {
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [errors, setErrors] = useState({});
+  const [otpStep, setOtpStep] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpMeta, setOtpMeta] = useState({ phone: '', deliveryMode: 'sms', demoOtp: '', expiresInSeconds: 600 });
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return undefined;
+    const timer = window.setInterval(() => {
+      setResendCooldown(prev => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
 
   // Requirement: Full name accepts only alphabetic characters and spaces
   const handleFullNameChange = (e) => {
@@ -85,11 +97,17 @@ export default function RegisterPage() {
     return password.length >= 8 && /[A-Z]/.test(password) && /\d/.test(password);
   };
 
-  const submit = async e => {
-    e.preventDefault();
-    setErrorMessage('');
-    setSuccessMessage('');
-    
+  const buildRegistrationPayload = () => ({
+    fullName: formData.fullName.trim(),
+    email: formData.email.trim(),
+    country: activeCountry.name,
+    countryCode: activeCountry.dialCode,
+    phone: formData.phone ? `${activeCountry.dialCode} ${formData.phone}` : '',
+    password: formData.password,
+    role: role
+  });
+
+  const validateDetailsStep = () => {
     const newErrors = {};
 
     // Full Name validation (alphabetic and spaces only, min 2 chars)
@@ -102,17 +120,10 @@ export default function RegisterPage() {
     const cleanEmail = (formData.email || '').trim().toLowerCase();
     if (!validateEmail(formData.email)) {
       newErrors.email = 'Please enter a valid email address.';
-    } else {
-      try {
-        const localUsers = JSON.parse(localStorage.getItem('travelsphere_db_users') || '[]');
-        if (BUILT_IN_DEMO_ACCOUNTS[cleanEmail] || localUsers.some(u => (u.email || '').trim().toLowerCase() === cleanEmail)) {
-          newErrors.email = 'An account with this email address already exists. Please log in instead.';
-        }
-      } catch {
-        // storage unavailable
-      }
+    } else if (BUILT_IN_DEMO_ACCOUNTS[cleanEmail]) {
+      newErrors.email = 'An account with this email address already exists. Please log in instead.';
     }
-    
+
     if (!formData.phone.trim()) {
       newErrors.phone = 'Mobile Number is required.';
     } else if (!isValidPhoneNumber(formData.phone, { required: true })) {
@@ -121,35 +132,88 @@ export default function RegisterPage() {
 
     if (!validatePassword(formData.password)) newErrors.password = 'Password must be at least 8 characters, with 1 uppercase and 1 number.';
     if (formData.password !== formData.confirmPassword) newErrors.confirmPassword = 'Passwords do not match.';
-    
+
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
-      return;
+      return false;
     }
-    
+
     setErrors({});
 
     if (!formData.agreeTerms) {
       setErrorMessage('Please agree to the Terms & Conditions to create an account.');
+      return false;
+    }
+    return true;
+  };
+
+  const requestVerificationOtp = async () => {
+    const result = await sendOtp(buildRegistrationPayload());
+    setOtpMeta({
+      phone: result.phone || `${activeCountry.dialCode} ${formData.phone}`,
+      deliveryMode: result.deliveryMode || 'sms',
+      demoOtp: result.demoOtp || '',
+      expiresInSeconds: result.expiresInSeconds || 600
+    });
+    setResendCooldown(result.resendCooldownSeconds || 30);
+    setOtpStep(true);
+    setOtpCode('');
+    setErrors({});
+    setSuccessMessage(result.message || 'Verification OTP sent to your mobile number.');
+  };
+
+  const handleResendOtp = async () => {
+    if (resendCooldown > 0 || loading) return;
+    setErrorMessage('');
+    setSuccessMessage('');
+    setLoading(true);
+    try {
+      await requestVerificationOtp();
+    } catch (err) {
+      if (err.retryAfterSeconds) setResendCooldown(err.retryAfterSeconds);
+      setErrorMessage(err.message || 'Unable to resend OTP right now.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const submit = async e => {
+    e.preventDefault();
+    setErrorMessage('');
+    setSuccessMessage('');
+
+    if (!otpStep) {
+      if (!validateDetailsStep()) return;
+      setLoading(true);
+      try {
+        await requestVerificationOtp();
+      } catch (err) {
+        if (err.retryAfterSeconds) setResendCooldown(err.retryAfterSeconds);
+        setErrorMessage(err.message || 'Failed to send verification OTP. Please try again.');
+      } finally {
+        setLoading(false);
+      }
       return;
     }
 
+    const cleanOtp = otpCode.replace(/\D/g, '').slice(0, 6);
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      setErrors({ otp: 'Enter the 6-digit verification OTP sent to your mobile number.' });
+      return;
+    }
+
+    setErrors({});
     setLoading(true);
     try {
       const result = await register({
-        fullName: formData.fullName.trim(),
-        email: formData.email,
-        country: activeCountry.name,
-        countryCode: activeCountry.dialCode,
-        phone: formData.phone ? `${activeCountry.dialCode} ${formData.phone}` : '',
-        password: formData.password,
-        role: role
+        ...buildRegistrationPayload(),
+        otp: cleanOtp
       });
-      
+
       setSuccessMessage(result.message || 'Traveler account created successfully! Redirecting...');
       setTimeout(() => navigate('/login', { state: { registeredEmail: formData.email } }), 1500);
     } catch (err) {
-      setErrorMessage(err.message || 'Failed to create account. Please try again.');
+      setErrorMessage(err.message || 'Invalid OTP or registration error. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -230,11 +294,23 @@ export default function RegisterPage() {
               </div>
             </div>
 
+            <div className="register-steps-bar" aria-label="Registration steps">
+              <span className={`register-step-pill ${!otpStep ? 'active' : 'completed'}`}>
+                {otpStep ? <Check size={12} /> : '1.'} Account Details
+              </span>
+              <span className="register-step-sep" />
+              <span className={`register-step-pill ${otpStep ? 'active' : ''}`}>
+                2. Mobile OTP Verification
+              </span>
+            </div>
+
+            {!otpStep ? (
+              <>
             <div className="form-section-label">
               <span>✦</span>
               <div>
                 <strong>Personal Profile & Login Details</strong>
-                <small>Enter your contact details and a strong password to activate your personal traveler portal</small>
+                <small>Enter your contact details and verify your mobile number with a one-time code</small>
               </div>
             </div>
             
@@ -407,13 +483,122 @@ export default function RegisterPage() {
             </label>
             
             <button className="register-submit-new" type="submit" disabled={loading}>
-              {loading ? 'Creating your Traveler account...' : (
+              {loading ? 'Sending verification OTP...' : (
                 <>
-                  Create my Traveler Account
+                  Send Verification OTP
                   <ArrowRight size={17} />
                 </>
               )}
             </button>
+              </>
+            ) : (
+              <div className="register-otp-stage">
+                <div className="form-section-label">
+                  <span><Smartphone size={14} /></span>
+                  <div>
+                    <strong>Verify Your Mobile Number</strong>
+                    <small>
+                      {otpMeta.deliveryMode === 'sms'
+                        ? `Enter the 6-digit SMS code sent to ${otpMeta.phone}.`
+                        : `Enter the 6-digit verification code issued for ${otpMeta.phone}.`}
+                    </small>
+                  </div>
+                </div>
+
+                <div className="register-otp-phone-card">
+                  <div>
+                    <small>Verification Target</small>
+                    <strong>{otpMeta.phone}</strong>
+                  </div>
+                  <button
+                    type="button"
+                    className="register-otp-change-btn"
+                    onClick={() => {
+                      setOtpStep(false);
+                      setErrorMessage('');
+                      setSuccessMessage('');
+                      setErrors({});
+                    }}
+                  >
+                    <ArrowLeft size={14} /> Change details
+                  </button>
+                </div>
+
+                {otpMeta.deliveryMode === 'demo' && otpMeta.demoOtp && (
+                  <div className="register-demo-otp-box" role="status">
+                    <div>
+                      <span className="demo-otp-badge">Demo OTP Preview</span>
+                      <p>SMS gateway not configured — enter this code to verify your account:</p>
+                      <strong className="demo-otp-code">{otpMeta.demoOtp}</strong>
+                    </div>
+                    <button
+                      type="button"
+                      className="demo-otp-fill-btn"
+                      onClick={() => {
+                        setOtpCode(otpMeta.demoOtp);
+                        if (errors.otp) setErrors({});
+                      }}
+                    >
+                      Fill Code
+                    </button>
+                  </div>
+                )}
+
+                <label className={`register-field ${errors.otp ? 'error-field' : ''}`}>
+                  <span>6-Digit Verification OTP</span>
+                  <input
+                    type="text"
+                    name="otp"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={otpCode}
+                    onChange={e => {
+                      const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
+                      setOtpCode(digits);
+                      if (errors.otp) setErrors(prev => ({ ...prev, otp: '' }));
+                    }}
+                    placeholder="••••••"
+                    className="register-otp-input"
+                    required
+                  />
+                  <AnimatePresence>
+                    {errors.otp && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -5, height: 0 }}
+                        animate={{ opacity: 1, y: 0, height: 'auto' }}
+                        exit={{ opacity: 0, y: -5, height: 0 }}
+                        transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                        className="form-validation-error"
+                        style={{ color: '#e74c3c', fontSize: '12.5px', lineHeight: 1.35, marginTop: '8px', display: 'flex', alignItems: 'flex-start', gap: '5px' }}
+                      >
+                        <AlertCircle size={14} style={{ flexShrink: 0, marginTop: '2px' }} /> <span>{errors.otp}</span>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </label>
+
+                <div className="register-otp-actions">
+                  <button className="register-submit-new" type="submit" disabled={loading}>
+                    {loading ? 'Verifying OTP & creating account...' : (
+                      <>
+                        Verify OTP & Create Account
+                        <ArrowRight size={17} />
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="register-otp-resend-btn"
+                    onClick={handleResendOtp}
+                    disabled={resendCooldown > 0 || loading}
+                  >
+                    <RefreshCw size={14} />
+                    {resendCooldown > 0 ? `Resend OTP in ${resendCooldown}s` : 'Resend OTP'}
+                  </button>
+                </div>
+              </div>
+            )}
           </form>
           
           <div className="register-form-foot">

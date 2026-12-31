@@ -145,8 +145,55 @@ test('registration validates full name letters only and country phone digits', a
   const { realMysqlPool } = await import('../db.js');
   const originalExecute = realMysqlPool.execute;
   const createdUsers = [];
+  const otpRows = [];
   realMysqlPool.execute = async (sql, params = []) => {
-    const q = String(sql).toUpperCase();
+    const q = String(sql).replace(/\s+/g, ' ').trim().toUpperCase();
+    if (q.startsWith('UPDATE REGISTRATION_OTPS SET USED = 1 WHERE LOWER')) {
+      const email = String(params[0] || '').trim().toLowerCase();
+      let count = 0;
+      otpRows.forEach(r => {
+        if (r.email === email && r.used === 0) { r.used = 1; count += 1; }
+      });
+      return [{ affectedRows: count }];
+    }
+    if (q.startsWith('UPDATE REGISTRATION_OTPS SET USED = 1 WHERE OTP_ID')) {
+      const oid = Number(params[0]);
+      let count = 0;
+      otpRows.forEach(r => {
+        if (r.otp_id === oid && (!q.includes('AND USED = 0') || r.used === 0)) {
+          r.used = 1;
+          count = 1;
+        }
+      });
+      return [{ affectedRows: count }];
+    }
+    if (q.startsWith('UPDATE REGISTRATION_OTPS SET ATTEMPTS')) {
+      const [attempts, exhausted, oid] = params;
+      const row = otpRows.find(r => r.otp_id === Number(oid));
+      if (row) { row.attempts = Number(attempts); row.used = Number(exhausted); }
+      return [{ affectedRows: row ? 1 : 0 }];
+    }
+    if (q.startsWith('INSERT INTO REGISTRATION_OTPS')) {
+      const oid = otpRows.length + 1;
+      otpRows.push({
+        otp_id: oid,
+        email: String(params[0] || '').trim().toLowerCase(),
+        phone: String(params[1] || ''),
+        code_hash: String(params[2] || ''),
+        expires_at: Number(params[3]),
+        attempts: 0,
+        max_attempts: Number(params[4] || 5),
+        used: 0
+      });
+      return [{ insertId: oid, affectedRows: 1 }];
+    }
+    if (q.includes('FROM REGISTRATION_OTPS')) {
+      const email = String(params[0] || '').trim().toLowerCase();
+      const matches = q.includes('AND PHONE = ?')
+        ? otpRows.filter(r => r.email === email && r.phone === String(params[1]) && r.used === 0)
+        : otpRows.filter(r => r.email === email && r.used === 0);
+      return [matches.slice(-1)];
+    }
     if (q.includes('INSERT INTO USERS')) {
       const id = 50 + createdUsers.length;
       createdUsers.push({
@@ -171,7 +218,8 @@ test('registration validates full name letters only and country phone digits', a
     return [[]];
   };
   try {
-    const randomPhoneOk = await call('/api/auth/register', {
+    // Missing OTP rejected even with valid details
+    const withoutOtp = await call('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
         fullName: 'John Doe',
@@ -181,7 +229,75 @@ test('registration validates full name letters only and country phone digits', a
         phone: '1234567890'
       })
     });
+    assert.equal(withoutOtp.status, 400);
+
+    // Send OTP, confirm cooldown & wrong OTP handling, then verify and register
+    const otpReq1 = await call('/api/auth/register/send-otp', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: 'John Doe',
+        email: 'random-phone1@example.com',
+        password: 'Password123!',
+        countryCode: '+65',
+        phone: '1234567890'
+      })
+    });
+    assert.equal(otpReq1.status, 200);
+    const otpJson1 = await otpReq1.json();
+    assert.equal(otpJson1.deliveryMode, 'demo');
+    assert.match(otpJson1.demoOtp, /^\d{6}$/);
+
+    const cooldownHit = await call('/api/auth/register/send-otp', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: 'John Doe',
+        email: 'random-phone1@example.com',
+        password: 'Password123!',
+        countryCode: '+65',
+        phone: '1234567890'
+      })
+    });
+    assert.equal(cooldownHit.status, 429);
+
+    const wrongOtp = otpJson1.demoOtp === '000000' ? '999999' : '000000';
+    const badOtpTry = await call('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: 'John Doe',
+        email: 'random-phone1@example.com',
+        password: 'Password123!',
+        countryCode: '+65',
+        phone: '1234567890',
+        otp: wrongOtp
+      })
+    });
+    assert.equal(badOtpTry.status, 400);
+
+    const randomPhoneOk = await call('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: 'John Doe',
+        email: 'random-phone1@example.com',
+        password: 'Password123!',
+        countryCode: '+65',
+        phone: '1234567890',
+        otp: otpJson1.demoOtp
+      })
+    });
     assert.equal(randomPhoneOk.status, 201);
+
+    const otpReq2 = await call('/api/auth/register/send-otp', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: 'Jane Doe',
+        email: 'random-phone2@example.com',
+        password: 'Password123!',
+        countryCode: '+65',
+        phone: '1234567890'
+      })
+    });
+    assert.equal(otpReq2.status, 200);
+    const otpJson2 = await otpReq2.json();
 
     const reusedRandomPhoneOk = await call('/api/auth/register', {
       method: 'POST',
@@ -190,7 +306,8 @@ test('registration validates full name letters only and country phone digits', a
         email: 'random-phone2@example.com',
         password: 'Password123!',
         countryCode: '+65',
-        phone: '1234567890'
+        phone: '1234567890',
+        otp: otpJson2.demoOtp
       })
     });
     assert.equal(reusedRandomPhoneOk.status, 201);
@@ -211,7 +328,8 @@ test('registration reports backend failures as server errors for offline fallbac
         email: 'offline-fallback@example.com',
         password: 'Password123!',
         countryCode: '+91',
-        phone: '+91 9876543210'
+        phone: '+91 9876543210',
+        otp: '123456'
       })
     });
     assert.equal(res.status, 500);

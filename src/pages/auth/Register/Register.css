@@ -889,3 +889,173 @@
     gap: 10px;
   }
 }
+
+.register-steps-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.register-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--color-bg-card);
+  color: var(--color-text-medium);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.register-step-pill.active {
+  background: rgba(163, 123, 92, 0.14);
+  color: var(--color-primary);
+  border-color: rgba(163, 123, 92, 0.35);
+}
+
+.register-step-pill.completed {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+  border-color: rgba(22, 163, 74, 0.25);
+}
+
+.register-step-sep {
+  width: 18px;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.14);
+}
+
+.register-otp-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.register-otp-phone-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--color-bg-card);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.register-otp-phone-card small {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--color-text-medium);
+  font-weight: 700;
+}
+
+.register-otp-phone-card strong {
+  font-size: 14px;
+  color: var(--color-text-dark);
+}
+
+.register-otp-change-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  background: var(--color-bg-white);
+  color: var(--color-text-dark);
+  border-radius: 8px;
+  padding: 7px 11px;
+  min-height: 36px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.register-demo-otp-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(217, 119, 6, 0.08);
+  border: 1px solid rgba(217, 119, 6, 0.3);
+}
+
+.demo-otp-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #b45309;
+  margin-bottom: 4px;
+}
+
+.register-demo-otp-box p {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--color-text-dark);
+}
+
+.demo-otp-code {
+  display: inline-block;
+  font-size: 20px;
+  letter-spacing: 0.25em;
+  font-weight: 800;
+  color: #92400e;
+}
+
+.demo-otp-fill-btn {
+  border: 1px solid rgba(180, 83, 9, 0.35);
+  background: #fffbeb;
+  color: #92400e;
+  border-radius: 8px;
+  padding: 8px 14px;
+  min-height: 38px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.register-otp-input {
+  text-align: center;
+  font-size: 22px !important;
+  font-weight: 800;
+  letter-spacing: 0.38em;
+  min-height: 50px;
+}
+
+.register-otp-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.register-otp-resend-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  background: var(--color-bg-white);
+  color: var(--color-text-dark);
+  border-radius: 9px;
+  padding: 11px 14px;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.register-otp-resend-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

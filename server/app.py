@@ -8,6 +8,9 @@ import time
 import re
 import json
 import threading
+import urllib.request
+import urllib.parse
+import urllib.error
 from functools import wraps
 from flask import Flask, request, jsonify, g, abort
 from flask_cors import CORS
@@ -472,41 +475,333 @@ def package_item(pkg_id):
         conn.close()
 
 
-@app.route('/api/auth/register', methods=['POST'])
-def register():
-    data = request.get_json(silent=True) or {}
+OTP_TTL_SECONDS = 600
+OTP_RESEND_COOLDOWN_SECONDS = 30
+OTP_MAX_ATTEMPTS = 5
+
+
+def _extract_local_phone_digits(value: str, country_code: str = '') -> str:
+    digits = re.sub(r'\D', '', str(value or ''))
+    dial = re.sub(r'\D', '', str(country_code or ''))
+    if dial and digits.startswith(dial) and len(digits) > len(dial):
+        return digits[len(dial):]
+    return digits
+
+
+def _canonical_otp_phone(phone: str, country_code: str = '') -> str:
+    raw = str(phone or '').strip()
+    digits = re.sub(r'\D', '', raw)
+    dial = re.sub(r'\D', '', str(country_code or ''))
+    if not digits:
+        return ''
+    if raw.startswith('+'):
+        return f'+{digits}'
+    if dial:
+        if digits.startswith(dial) and 7 <= (len(digits) - len(dial)) <= 15:
+            return f'+{digits}'
+        return f'+{dial}{digits}'
+    return digits
+
+
+def _format_display_phone(phone: str, country_code: str = '') -> str:
+    raw = str(phone or '').strip()
+    local_digits = _extract_local_phone_digits(raw, country_code)
+    dial = str(country_code or '').strip()
+    if dial:
+        dial_digits = re.sub(r'\D', '', dial)
+        clean_dial = dial if dial.startswith('+') else f'+{dial_digits}'
+        return f"{clean_dial} {local_digits}"
+    return raw
+
+
+def _validate_registration_phone(phone: str, country_code: str = '') -> bool:
+    raw = str(phone or '').strip()
+    if not raw or not re.fullmatch(r'[+\d()\s-]{7,40}', raw):
+        return False
+    local_digits = _extract_local_phone_digits(raw, country_code)
+    return 7 <= len(local_digits) <= 15
+
+
+def _hash_registration_otp(email: str, canonical_phone: str, otp: str) -> str:
+    msg = f"reg-otp:{email.strip().lower()}:{canonical_phone}:{str(otp).strip()}".encode('utf-8')
+    return hmac.new(AUTH_SECRET.encode('utf-8'), msg, hashlib.sha256).hexdigest()
+
+
+def _ensure_registration_otps_table(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS registration_otps (
+            otp_id INT(11) AUTO_INCREMENT PRIMARY KEY,
+            email VARCHAR(254) NOT NULL,
+            phone VARCHAR(40) NOT NULL,
+            code_hash VARCHAR(128) NOT NULL,
+            expires_at BIGINT NOT NULL,
+            attempts INT(11) NOT NULL DEFAULT 0,
+            max_attempts INT(11) NOT NULL DEFAULT 5,
+            used TINYINT(1) DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_reg_otps_email_phone (email, phone)
+        )
+    """)
+
+
+def _deliver_registration_sms(canonical_phone: str, otp: str):
+    """Send SMS OTP when a gateway is configured; otherwise return ('demo', otp)."""
+    sms_text = f"Your TravelSphere verification OTP is {otp}. Valid for 10 minutes."
+
+    twilio_sid = os.environ.get('TWILIO_ACCOUNT_SID', '').strip()
+    twilio_token = os.environ.get('TWILIO_AUTH_TOKEN', '').strip()
+    twilio_from = os.environ.get('TWILIO_FROM_NUMBER', '').strip()
+    if twilio_sid and twilio_token and twilio_from:
+        url = f"https://api.twilio.com/2010-04-01/Accounts/{urllib.parse.quote(twilio_sid, safe='')}/Messages.json"
+        payload = urllib.parse.urlencode({
+            'To': canonical_phone,
+            'From': twilio_from,
+            'Body': sms_text,
+        }).encode('utf-8')
+        creds = base64.b64encode(f"{twilio_sid}:{twilio_token}".encode('utf-8')).decode('ascii')
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            method='POST',
+            headers={
+                'Authorization': f'Basic {creds}',
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            if resp.status < 200 or resp.status >= 300:
+                raise RuntimeError('Twilio SMS request failed.')
+        return ('sms', None)
+
+    fast2sms_key = os.environ.get('FAST2SMS_API_KEY', '').strip()
+    if fast2sms_key:
+        digits_only = re.sub(r'\D', '', canonical_phone)
+        target_number = digits_only[-10:] if len(digits_only) > 10 else digits_only
+        body = json.dumps({
+            'route': os.environ.get('FAST2SMS_ROUTE', 'q').strip() or 'q',
+            'message': sms_text,
+            'language': 'english',
+            'flash': 0,
+            'numbers': target_number,
+        }).encode('utf-8')
+        req = urllib.request.Request(
+            'https://www.fast2sms.com/dev/bulkV2',
+            data=body,
+            method='POST',
+            headers={
+                'authorization': fast2sms_key,
+                'Content-Type': 'application/json',
+            },
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            if resp.status < 200 or resp.status >= 300:
+                raise RuntimeError('Fast2SMS request failed.')
+        return ('sms', None)
+
+    webhook_url = os.environ.get('SMS_WEBHOOK_URL', '').strip()
+    if webhook_url.startswith(('https://', 'http://')):
+        headers = {'Content-Type': 'application/json'}
+        webhook_token = os.environ.get('SMS_WEBHOOK_TOKEN', '').strip()
+        if webhook_token:
+            headers['Authorization'] = f'Bearer {webhook_token}'
+        body = json.dumps({
+            'phone': canonical_phone,
+            'otp': otp,
+            'purpose': 'registration',
+            'message': sms_text,
+        }).encode('utf-8')
+        req = urllib.request.Request(webhook_url, data=body, method='POST', headers=headers)
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            if resp.status < 200 or resp.status >= 300:
+                raise RuntimeError('SMS webhook request failed.')
+        return ('sms', None)
+
+    return ('demo', otp)
+
+
+def _validate_registration_payload(data: dict):
     name = str(data.get('fullName') or data.get('name') or '').strip()[:100]
-    email = (data.get('email') or '').strip().lower()
+    email = (data.get('email') or '').strip().lower()[:254]
     password = data.get('password') if isinstance(data.get('password'), str) else ''
     phone = str(data.get('phone') or '').strip()[:40]
+    country_code = str(data.get('countryCode') or '').strip()[:10]
     country = str(data.get('country') or '').strip()[:80]
     requested_role = str(data.get('role') or 'CUSTOMER').strip().upper()
 
     if requested_role != 'CUSTOMER' and not admin_key_matches():
-        return jsonify({'success': False, 'message': 'Public registration is restricted to traveler accounts.'}), 403
+        return None, (jsonify({'success': False, 'message': 'Public registration is restricted to traveler accounts.'}), 403)
 
-    if not re.fullmatch(r'[A-Za-z\s]{2,100}', name) or '@' not in email or len(password) < 8 or len(password) > 128:
-        return jsonify({
+    if not re.fullmatch(r'[A-Za-z\s]{2,100}', name) or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email) or len(password) < 8 or len(password) > 128:
+        return None, (jsonify({
             'success': False,
             'message': 'Use an alphabetic full name, valid email, and password of 8 to 128 characters.'
-        }), 400
-    if phone and not _is_valid_phone(phone):
-        return jsonify({
+        }), 400)
+    if not _validate_registration_phone(phone, country_code):
+        return None, (jsonify({
             'success': False,
             'message': 'Enter a phone number with 7 to 15 digits (e.g. 1234567890).'
-        }), 400
+        }), 400)
+
+    return {
+        'name': name,
+        'email': email,
+        'password': password,
+        'phone_raw': phone,
+        'country_code': country_code,
+        'canonical_phone': _canonical_otp_phone(phone, country_code),
+        'formatted_phone': _format_display_phone(phone, country_code),
+        'country': country,
+        'requested_role': requested_role,
+    }, None
+
+
+def _account_exists_by_email(cursor, email: str) -> bool:
+    cursor.execute("SELECT user_id FROM users WHERE LOWER(TRIM(email)) = %s", (email,))
+    if cursor.fetchone():
+        return True
+    cursor.execute("SELECT admin_id FROM admin WHERE LOWER(TRIM(email)) = %s", (email,))
+    return bool(cursor.fetchone())
+
+
+@app.route('/api/auth/register/send-otp', methods=['POST'])
+def send_register_otp():
+    data = request.get_json(silent=True) or {}
+    payload, err_response = _validate_registration_payload(data)
+    if err_response:
+        return err_response
+
+    email = payload['email']
+    canonical_phone = payload['canonical_phone']
+    formatted_phone = payload['formatted_phone']
 
     conn = get_db_connection()
     try:
-        pw_hash = hash_password_bcrypt(password)
         with conn.cursor() as cursor:
-            cursor.execute("SELECT user_id FROM users WHERE LOWER(TRIM(email)) = %s", (email,))
-            if cursor.fetchone():
+            if _account_exists_by_email(cursor, email):
                 return jsonify({'success': False, 'message': 'An account with this email address already exists.'}), 409
-            assigned_role = requested_role if admin_key_matches() else 'CUSTOMER'
+
+            _ensure_registration_otps_table(cursor)
+            now_ts = int(time.time())
+            cursor.execute(
+                "SELECT otp_id, expires_at FROM registration_otps WHERE LOWER(TRIM(email)) = %s AND used = 0 ORDER BY otp_id DESC LIMIT 1",
+                (email,)
+            )
+            latest = cursor.fetchone()
+            if latest:
+                issued_at = int(latest['expires_at']) - OTP_TTL_SECONDS
+                cooldown_until = issued_at + OTP_RESEND_COOLDOWN_SECONDS
+                if now_ts < cooldown_until:
+                    wait_seconds = max(1, cooldown_until - now_ts)
+                    return jsonify({
+                        'success': False,
+                        'message': f'Please wait {wait_seconds}s before requesting a new OTP.',
+                        'retryAfterSeconds': wait_seconds
+                    }), 429
+
+            otp = f"{secrets.randbelow(900000) + 100000}"
+            code_hash = _hash_registration_otp(email, canonical_phone, otp)
+            expires_at = now_ts + OTP_TTL_SECONDS
+
+            cursor.execute("UPDATE registration_otps SET used = 1 WHERE LOWER(TRIM(email)) = %s AND used = 0", (email,))
+            cursor.execute(
+                "INSERT INTO registration_otps (email, phone, code_hash, expires_at, attempts, max_attempts, used) VALUES (%s, %s, %s, %s, 0, %s, 0)",
+                (email, canonical_phone, code_hash, expires_at, OTP_MAX_ATTEMPTS)
+            )
+            otp_id = cursor.lastrowid
+
+            try:
+                delivery_mode, demo_otp = _deliver_registration_sms(canonical_phone, otp)
+            except Exception:
+                cursor.execute("UPDATE registration_otps SET used = 1 WHERE otp_id = %s", (otp_id,))
+                return jsonify({
+                    'success': False,
+                    'message': 'Unable to send OTP SMS right now. Please check your mobile number or try again shortly.'
+                }), 502
+
+        response_body = {
+            'success': True,
+            'deliveryMode': delivery_mode,
+            'phone': formatted_phone,
+            'expiresInSeconds': OTP_TTL_SECONDS,
+            'resendCooldownSeconds': OTP_RESEND_COOLDOWN_SECONDS,
+            'message': (
+                f'Verification OTP sent to {formatted_phone}.'
+                if delivery_mode == 'sms'
+                else f'Demo OTP generated for {formatted_phone}. Enter the 6-digit code below to register.'
+            )
+        }
+        if demo_otp is not None:
+            response_body['demoOtp'] = demo_otp
+        return jsonify(response_body), 200
+    except Exception:
+        return jsonify({'success': False, 'message': 'Request could not be processed.'}), 500
+    finally:
+        conn.close()
+
+
+@app.route('/api/auth/register', methods=['POST'])
+def register():
+    data = request.get_json(silent=True) or {}
+    payload, err_response = _validate_registration_payload(data)
+    if err_response:
+        return err_response
+
+    otp = re.sub(r'\D', '', str(data.get('otp') or ''))
+    if not re.fullmatch(r'\d{6}', otp):
+        return jsonify({'success': False, 'message': 'Enter the 6-digit OTP sent to your mobile number.'}), 400
+
+    email = payload['email']
+    canonical_phone = payload['canonical_phone']
+
+    conn = get_db_connection()
+    try:
+        pw_hash = hash_password_bcrypt(payload['password'])
+        with conn.cursor() as cursor:
+            if _account_exists_by_email(cursor, email):
+                return jsonify({'success': False, 'message': 'An account with this email address already exists.'}), 409
+
+            _ensure_registration_otps_table(cursor)
+            now_ts = int(time.time())
+            cursor.execute(
+                "SELECT otp_id, code_hash, expires_at, attempts, max_attempts FROM registration_otps "
+                "WHERE LOWER(TRIM(email)) = %s AND phone = %s AND used = 0 ORDER BY otp_id DESC LIMIT 1",
+                (email, canonical_phone)
+            )
+            otp_row = cursor.fetchone()
+            if not otp_row:
+                return jsonify({'success': False, 'message': 'Please request a verification OTP for this mobile number first.'}), 400
+
+            if now_ts >= int(otp_row['expires_at']):
+                cursor.execute("UPDATE registration_otps SET used = 1 WHERE otp_id = %s", (otp_row['otp_id'],))
+                return jsonify({'success': False, 'message': 'Your OTP has expired. Please request a new code.'}), 400
+
+            attempts = int(otp_row.get('attempts') or 0)
+            max_attempts = int(otp_row.get('max_attempts') or OTP_MAX_ATTEMPTS)
+            if attempts >= max_attempts:
+                cursor.execute("UPDATE registration_otps SET used = 1 WHERE otp_id = %s", (otp_row['otp_id'],))
+                return jsonify({'success': False, 'message': 'Too many incorrect OTP attempts. Please request a new OTP.'}), 429
+
+            expected_hash = _hash_registration_otp(email, canonical_phone, otp)
+            if not hmac.compare_digest(str(otp_row['code_hash']), expected_hash):
+                next_attempts = attempts + 1
+                exhausted = 1 if next_attempts >= max_attempts else 0
+                cursor.execute(
+                    "UPDATE registration_otps SET attempts = %s, used = %s WHERE otp_id = %s",
+                    (next_attempts, exhausted, otp_row['otp_id'])
+                )
+                if exhausted:
+                    return jsonify({'success': False, 'message': 'Too many incorrect OTP attempts. Please request a new OTP.'}), 429
+                remaining = max_attempts - next_attempts
+                return jsonify({'success': False, 'message': f'Invalid OTP code. {remaining} attempt(s) remaining.'}), 400
+
+            cursor.execute("UPDATE registration_otps SET used = 1 WHERE otp_id = %s AND used = 0", (otp_row['otp_id'],))
+            if cursor.rowcount != 1:
+                return jsonify({'success': False, 'message': 'This OTP has already been used. Please request a new code.'}), 400
+
+            assigned_role = payload['requested_role'] if admin_key_matches() else 'CUSTOMER'
             cursor.execute(
                 "INSERT INTO users (name, email, password, phone, country, role, is_active) VALUES (%s, %s, %s, %s, %s, %s, 1)",
-                (name, email, pw_hash, phone, country, assigned_role)
+                (payload['name'], email, pw_hash, payload['formatted_phone'], payload['country'], assigned_role)
             )
             user_id = cursor.lastrowid
             cursor.execute("SELECT user_id, user_id AS id, name, email, phone, country, role, is_active, created_at FROM users WHERE user_id = %s", (user_id,))

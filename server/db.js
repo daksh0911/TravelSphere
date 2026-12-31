@@ -2367,4 +2367,73 @@ export const completePasswordReset = async (email, code, newPassword) => {
   return { success: true, message: 'Password has been reset successfully! You can now log in.' };
 };
 
+let registrationOtpsReady;
+const ensureRegistrationOtpsTable = () => (registrationOtpsReady ??= pool.execute(
+  `CREATE TABLE IF NOT EXISTS registration_otps (
+     otp_id INT AUTO_INCREMENT PRIMARY KEY,
+     email VARCHAR(254) NOT NULL,
+     phone VARCHAR(40) NOT NULL,
+     code_hash VARCHAR(128) NOT NULL,
+     expires_at BIGINT NOT NULL,
+     attempts INT NOT NULL DEFAULT 0,
+     max_attempts INT NOT NULL DEFAULT 5,
+     used TINYINT(1) DEFAULT 0,
+     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+   )`
+).catch(err => { registrationOtpsReady = undefined; throw err; }));
+
+export const findLatestActiveRegistrationOtp = async (email, phone = '') => {
+  await ensureRegistrationOtpsTable();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (phone) {
+    const [rows] = await pool.execute(
+      `SELECT otp_id, email, phone, code_hash, expires_at, attempts, max_attempts, used
+       FROM registration_otps
+       WHERE LOWER(TRIM(email)) = ? AND phone = ? AND used = 0
+       ORDER BY otp_id DESC LIMIT 1`,
+      [cleanEmail, phone]
+    );
+    return rows[0] || null;
+  }
+  const [rows] = await pool.execute(
+    `SELECT otp_id, email, phone, code_hash, expires_at, attempts, max_attempts, used
+     FROM registration_otps
+     WHERE LOWER(TRIM(email)) = ? AND used = 0
+     ORDER BY otp_id DESC LIMIT 1`,
+    [cleanEmail]
+  );
+  return rows[0] || null;
+};
+
+export const createRegistrationOtp = async ({ email, phone, codeHash, expiresAt, maxAttempts = 5 }) => {
+  await ensureRegistrationOtpsTable();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  await pool.execute('UPDATE registration_otps SET used = 1 WHERE LOWER(TRIM(email)) = ? AND used = 0', [cleanEmail]);
+  const [result] = await pool.execute(
+    `INSERT INTO registration_otps (email, phone, code_hash, expires_at, attempts, max_attempts, used)
+     VALUES (?, ?, ?, ?, 0, ?, 0)`,
+    [cleanEmail, phone, codeHash, expiresAt, maxAttempts]
+  );
+  return { otpId: result.insertId };
+};
+
+export const recordFailedRegistrationOtpAttempt = async (otpId, nextAttempts, exhausted) => {
+  await pool.execute(
+    'UPDATE registration_otps SET attempts = ?, used = ? WHERE otp_id = ?',
+    [nextAttempts, exhausted ? 1 : 0, otpId]
+  );
+};
+
+export const consumeRegistrationOtp = async (otpId) => {
+  const [result] = await pool.execute(
+    'UPDATE registration_otps SET used = 1 WHERE otp_id = ? AND used = 0',
+    [otpId]
+  );
+  return Number(result?.affectedRows || 0) === 1;
+};
+
+export const expireRegistrationOtp = async (otpId) => {
+  await pool.execute('UPDATE registration_otps SET used = 1 WHERE otp_id = ?', [otpId]);
+};
+
 export default pool;
