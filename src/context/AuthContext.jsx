@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import AuthContext from './authContextObject';
-import { loginUser, registerUser, sendRegistrationOtp, loginSocialUser } from '../services/authService';
+import { loginUser, registerUser, loginSocialUser } from '../services/authService';
 import api, { isServerAuthenticated } from '../services/api';
 
 export const AuthProvider = ({ children }) => {
@@ -125,26 +125,6 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const sendOtp = async (userData) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await sendRegistrationOtp(userData);
-      if (res.success) {
-        return res;
-      }
-      throw new Error(res.message || 'Unable to send OTP.');
-    } catch (err) {
-      const errMsg = err.message || 'Unable to send OTP.';
-      setError(errMsg);
-      const wrapped = new Error(errMsg, { cause: err });
-      if (err.retryAfterSeconds) wrapped.retryAfterSeconds = err.retryAfterSeconds;
-      throw wrapped;
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const register = async (userData) => {
     setLoading(true);
     setError(null);
@@ -173,7 +153,6 @@ export const AuthProvider = ({ children }) => {
       error,
       login,
       socialLogin,
-      sendOtp,
       register,
       logout
     }}>

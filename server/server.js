@@ -65,12 +65,7 @@ import {
   completePasswordReset,
   updateUserStatus,
   replyContactMessage,
-  deleteContactMessage,
-  findLatestActiveRegistrationOtp,
-  createRegistrationOtp,
-  recordFailedRegistrationOtpAttempt,
-  consumeRegistrationOtp,
-  expireRegistrationOtp
+  deleteContactMessage
 } from './db.js';
 
 const app = express();
@@ -84,150 +79,18 @@ const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const validId = value => Number.isInteger(Number(value)) && Number(value) > 0;
 const validIsoDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
 
-const OTP_TTL_SECONDS = 600;
-const OTP_RESEND_COOLDOWN_SECONDS = 30;
-const OTP_MAX_ATTEMPTS = 5;
-
 const extractLocalPhoneDigits = (phone, countryCode = '+91') => {
   const raw = String(phone || '').trim();
   const codeDigits = String(countryCode || '').replace(/\D/g, '');
-  const allDigits = raw.replace(/\D/g, '');
-  if ((raw.startsWith('+') || (countryCode && raw.startsWith(countryCode))) && codeDigits && allDigits.startsWith(codeDigits) && allDigits.length > codeDigits.length) {
-    return allDigits.slice(codeDigits.length);
+  if (raw.startsWith('+') || (countryCode && raw.startsWith(countryCode))) {
+    const afterCode = raw.replace(/^\+/, '').replace(new RegExp('^' + codeDigits), '');
+    return afterCode.replace(/\D/g, '');
   }
+  const allDigits = raw.replace(/\D/g, '');
   if (codeDigits && allDigits.startsWith(codeDigits) && allDigits.length > 10) {
     return allDigits.slice(codeDigits.length);
   }
   return allDigits;
-};
-
-const canonicalOtpPhone = (phone, countryCode = '') => {
-  const raw = String(phone || '').trim();
-  const digits = raw.replace(/\D/g, '');
-  const dial = String(countryCode || '').replace(/\D/g, '');
-  if (!digits) return '';
-  if (raw.startsWith('+')) return `+${digits}`;
-  if (dial) {
-    if (digits.startsWith(dial) && digits.length - dial.length >= 7 && digits.length - dial.length <= 15) {
-      return `+${digits}`;
-    }
-    return `+${dial}${digits}`;
-  }
-  return digits;
-};
-
-const formatDisplayPhone = (phone, countryCode = '') => {
-  const raw = String(phone || '').trim();
-  const localDigits = extractLocalPhoneDigits(raw, countryCode);
-  const dial = String(countryCode || '').trim();
-  if (dial) {
-    const cleanDial = dial.startsWith('+') ? dial : `+${dial.replace(/\D/g, '')}`;
-    return `${cleanDial} ${localDigits}`;
-  }
-  return raw;
-};
-
-const hashRegistrationOtp = (email, canonicalPhone, otp) => {
-  const msg = `reg-otp:${String(email || '').trim().toLowerCase()}:${canonicalPhone}:${String(otp || '').trim()}`;
-  return crypto.createHmac('sha256', AUTH_SECRET).update(msg).digest('hex');
-};
-
-const deliverRegistrationSms = async (canonicalPhone, otp) => {
-  const smsText = `Your TravelSphere verification OTP is ${otp}. Valid for 10 minutes.`;
-  const twilioSid = String(process.env.TWILIO_ACCOUNT_SID || '').trim();
-  const twilioToken = String(process.env.TWILIO_AUTH_TOKEN || '').trim();
-  const twilioFrom = String(process.env.TWILIO_FROM_NUMBER || '').trim();
-
-  if (twilioSid && twilioToken && twilioFrom) {
-    const url = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(twilioSid)}/Messages.json`;
-    const body = new URLSearchParams({ To: canonicalPhone, From: twilioFrom, Body: smsText });
-    const creds = Buffer.from(`${twilioSid}:${twilioToken}`).toString('base64');
-    const resp = await fetch(url, {
-      method: 'POST',
-      headers: { Authorization: `Basic ${creds}`, 'Content-Type': 'application/x-www-form-urlencoded' },
-      body
-    });
-    if (!resp.ok) throw new Error('Twilio SMS request failed.');
-    return { deliveryMode: 'sms', demoOtp: null };
-  }
-
-  const fast2smsKey = String(process.env.FAST2SMS_API_KEY || '').trim();
-  if (fast2smsKey) {
-    const digitsOnly = canonicalPhone.replace(/\D/g, '');
-    const targetNumber = digitsOnly.length > 10 ? digitsOnly.slice(-10) : digitsOnly;
-    const resp = await fetch('https://www.fast2sms.com/dev/bulkV2', {
-      method: 'POST',
-      headers: { authorization: fast2smsKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        route: String(process.env.FAST2SMS_ROUTE || 'q').trim() || 'q',
-        message: smsText,
-        language: 'english',
-        flash: 0,
-        numbers: targetNumber
-      })
-    });
-    if (!resp.ok) throw new Error('Fast2SMS request failed.');
-    return { deliveryMode: 'sms', demoOtp: null };
-  }
-
-  const webhookUrl = String(process.env.SMS_WEBHOOK_URL || '').trim();
-  if (/^https?:\/\//i.test(webhookUrl)) {
-    const headers = { 'Content-Type': 'application/json' };
-    const webhookToken = String(process.env.SMS_WEBHOOK_TOKEN || '').trim();
-    if (webhookToken) headers.Authorization = `Bearer ${webhookToken}`;
-    const resp = await fetch(webhookUrl, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ phone: canonicalPhone, otp, purpose: 'registration', message: smsText })
-    });
-    if (!resp.ok) throw new Error('SMS webhook request failed.');
-    return { deliveryMode: 'sms', demoOtp: null };
-  }
-
-  return { deliveryMode: 'demo', demoOtp: otp };
-};
-
-const validateRegistrationPayload = (req, res) => {
-  const fullName = cleanText(req.body?.fullName, 100);
-  const email = cleanText(req.body?.email, 254).toLowerCase();
-  const phone = cleanText(req.body?.phone, 40);
-  const country = cleanText(req.body?.country, 80);
-  const countryCode = cleanText(req.body?.countryCode, 10) || '+91';
-  const password = typeof req.body?.password === 'string' ? req.body.password : '';
-  const requestedRole = cleanText(req.body?.role, 32).toUpperCase() || 'CUSTOMER';
-
-  if (requestedRole !== 'CUSTOMER' && !adminKeyMatches(req)) {
-    safeError(res, 403, 'Public registration is restricted to traveler accounts.');
-    return null;
-  }
-  if (!/^[A-Za-z\s]{2,100}$/.test(fullName)) {
-    safeError(res, 400, 'Full Name must accept only alphabetic characters and spaces (no numbers or special characters).');
-    return null;
-  }
-  if (!validEmail(email) || password.length < 8 || password.length > 128) {
-    safeError(res, 400, 'Please provide a valid email and a strong password.');
-    return null;
-  }
-  if (!phone) {
-    safeError(res, 400, 'Mobile Number is required.');
-    return null;
-  }
-  const localDigits = extractLocalPhoneDigits(phone, countryCode);
-  if (localDigits.length < 7 || localDigits.length > 15) {
-    safeError(res, 400, 'Please enter a mobile number with 7 to 15 digits.');
-    return null;
-  }
-  return {
-    fullName,
-    email,
-    phone,
-    country,
-    countryCode,
-    password,
-    requestedRole,
-    canonicalPhone: canonicalOtpPhone(phone, countryCode),
-    formattedPhone: formatDisplayPhone(phone, countryCode)
-  };
 };
 
 const safeError = (res, status, message) => res.status(status).json({ success: false, message });
@@ -432,130 +295,42 @@ app.get('/api/packages/:id', async (req, res) => {
 });
 
 // ---------------- AUTHENTICATION & ACCOUNT SECURITY ----------------
-app.post('/api/auth/register/send-otp', rateLimit(15 * 60_000, 15, 'register_otp'), async (req, res) => {
+app.post('/api/auth/register', rateLimit(15 * 60_000, 8, 'register'), async (req, res) => {
   try {
-    const payload = validateRegistrationPayload(req, res);
-    if (!payload) return;
+    const fullName = cleanText(req.body?.fullName, 100);
+    const email = cleanText(req.body?.email, 254).toLowerCase();
+    const phone = cleanText(req.body?.phone, 40);
+    const country = cleanText(req.body?.country, 80);
+    const countryCode = cleanText(req.body?.countryCode, 10) || '+91';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const requestedRole = cleanText(req.body?.role, 32).toUpperCase() || 'CUSTOMER';
 
-    if (await findUserByEmail(payload.email)) {
-      return safeError(res, 409, 'An account with this email address already exists. Please log in instead.');
+    // Public registration cannot elevate to ADMIN or staff privileges without an admin key
+    if (requestedRole !== 'CUSTOMER' && !adminKeyMatches(req)) {
+      return safeError(res, 403, 'Public registration is restricted to traveler accounts.');
     }
 
-    const nowSec = Math.floor(Date.now() / 1000);
-    const latest = await findLatestActiveRegistrationOtp(payload.email);
-    if (latest) {
-      const issuedAt = Number(latest.expires_at) - OTP_TTL_SECONDS;
-      const cooldownUntil = issuedAt + OTP_RESEND_COOLDOWN_SECONDS;
-      if (nowSec < cooldownUntil) {
-        const retryAfterSeconds = Math.max(1, cooldownUntil - nowSec);
-        return res.status(429).json({
-          success: false,
-          message: `Please wait ${retryAfterSeconds}s before requesting a new OTP.`,
-          retryAfterSeconds
-        });
-      }
+    if (!/^[A-Za-z\s]{2,100}$/.test(fullName)) {
+      return safeError(res, 400, 'Full Name must accept only alphabetic characters and spaces (no numbers or special characters).');
     }
 
-    const otp = String(crypto.randomInt(100000, 1000000));
-    const codeHash = hashRegistrationOtp(payload.email, payload.canonicalPhone, otp);
-    const expiresAt = nowSec + OTP_TTL_SECONDS;
-    const { otpId } = await createRegistrationOtp({
-      email: payload.email,
-      phone: payload.canonicalPhone,
-      codeHash,
-      expiresAt,
-      maxAttempts: OTP_MAX_ATTEMPTS
-    });
-
-    let delivery;
-    try {
-      delivery = await deliverRegistrationSms(payload.canonicalPhone, otp);
-    } catch {
-      await expireRegistrationOtp(otpId);
-      return safeError(res, 502, 'Unable to send OTP SMS right now. Please check your mobile number or try again shortly.');
+    if (!validEmail(email) || password.length < 8 || password.length > 128) {
+      return safeError(res, 400, 'Please provide a valid email and a strong password.');
     }
 
-    const body = {
-      success: true,
-      deliveryMode: delivery.deliveryMode,
-      phone: payload.formattedPhone,
-      expiresInSeconds: OTP_TTL_SECONDS,
-      resendCooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
-      message: delivery.deliveryMode === 'sms'
-        ? `Verification OTP sent to ${payload.formattedPhone}.`
-        : `Demo OTP generated for ${payload.formattedPhone}. Enter the 6-digit code below to register.`
-    };
-    if (delivery.demoOtp !== null) body.demoOtp = delivery.demoOtp;
-    return res.status(200).json(body);
-  } catch (error) {
-    console.error('Send OTP failed:', error.message);
-    if (isDbUnavailableError(error)) {
-      return safeError(res, 503, 'Database service is temporarily unavailable. Please try again later.');
+    if (!phone) {
+      return safeError(res, 400, 'Mobile Number is required.');
     }
-    return safeError(res, 500, 'Unable to send verification OTP right now.');
-  }
-});
-
-app.post('/api/auth/register', rateLimit(15 * 60_000, 15, 'register'), async (req, res) => {
-  try {
-    const payload = validateRegistrationPayload(req, res);
-    if (!payload) return;
-
-    const otp = String(req.body?.otp || '').replace(/\D/g, '');
-    if (!/^\d{6}$/.test(otp)) {
-      return safeError(res, 400, 'Enter the 6-digit OTP sent to your mobile number.');
+    const localDigits = extractLocalPhoneDigits(phone, countryCode);
+    if (localDigits.length < 7 || localDigits.length > 15) {
+      return safeError(res, 400, 'Please enter a mobile number with 7 to 15 digits.');
     }
 
-    if (await findUserByEmail(payload.email)) {
-      return safeError(res, 409, 'An account with this email address already exists. Please log in instead.');
-    }
-
-    const nowSec = Math.floor(Date.now() / 1000);
-    const otpRow = await findLatestActiveRegistrationOtp(payload.email, payload.canonicalPhone);
-    if (!otpRow) {
-      return safeError(res, 400, 'Please request a verification OTP for this mobile number first.');
-    }
-
-    if (nowSec >= Number(otpRow.expires_at)) {
-      await expireRegistrationOtp(otpRow.otp_id);
-      return safeError(res, 400, 'Your OTP has expired. Please request a new code.');
-    }
-
-    const attemptsCount = Number(otpRow.attempts || 0);
-    const maxAttempts = Number(otpRow.max_attempts || OTP_MAX_ATTEMPTS);
-    if (attemptsCount >= maxAttempts) {
-      await expireRegistrationOtp(otpRow.otp_id);
-      return safeError(res, 429, 'Too many incorrect OTP attempts. Please request a new OTP.');
-    }
-
-    const expectedHash = hashRegistrationOtp(payload.email, payload.canonicalPhone, otp);
-    const a = Buffer.from(String(otpRow.code_hash || ''));
-    const b = Buffer.from(expectedHash);
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-      const nextAttempts = attemptsCount + 1;
-      const exhausted = nextAttempts >= maxAttempts;
-      await recordFailedRegistrationOtpAttempt(otpRow.otp_id, nextAttempts, exhausted);
-      if (exhausted) {
-        return safeError(res, 429, 'Too many incorrect OTP attempts. Please request a new OTP.');
-      }
-      return safeError(res, 400, `Invalid OTP code. ${maxAttempts - nextAttempts} attempt(s) remaining.`);
-    }
-
-    const consumed = await consumeRegistrationOtp(otpRow.otp_id);
-    if (!consumed) {
-      return safeError(res, 400, 'This OTP has already been used. Please request a new code.');
-    }
-
-    const assignedRole = adminKeyMatches(req) ? payload.requestedRole : 'CUSTOMER';
-    const newUser = await createUser({
-      name: payload.fullName,
-      email: payload.email,
-      password: payload.password,
-      phone: payload.formattedPhone,
-      country: payload.country,
-      role: assignedRole
-    });
-    return res.status(201).json({ success: true, message: 'Account created successfully!', user: newUser });
+    if (await findUserByEmail(email)) return safeError(res, 409, 'An account with this email address already exists. Please log in instead.');
+    const fullPhone = `${countryCode} ${localDigits}`;
+    const assignedRole = adminKeyMatches(req) ? requestedRole : 'CUSTOMER';
+    const newUser = await createUser({ name: fullName, email, password, phone: fullPhone, country, role: assignedRole });
+    return res.status(201).json({ success: true, message: 'Account created successfully! You can now log in.', user: newUser });
   } catch (error) {
     console.error('Registration failed:', error.message);
     if (isDbUnavailableError(error)) {

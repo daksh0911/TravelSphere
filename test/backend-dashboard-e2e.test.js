@@ -146,7 +146,6 @@ const createStatefulMysqlState = () => {
     ],
     support_tickets: [],
     password_resets: [],
-    registration_otps: [],
     hotels: [{ hotel_id: 1, name: 'Aman Kyoto', address: 'Kyoto', price_per_night: 420, star_rating: 5 }],
     vehicles: [],
     tour_guides: [{ guide_id: 1, name: 'Marco Rossi', location: 'Swiss Alps', price_per_day: 380, is_active: 1 }],
@@ -244,51 +243,6 @@ const createSqlExecutor = (state) => {
       const [e1, e2, codeHash] = params;
       const found = state.password_resets.filter(r => (r.email === e1 || r.email === e2) && r.code_hash === codeHash && r.used === 0);
       return [found.slice(-1)];
-    }
-
-    // Registration OTPs
-    if (upper.startsWith('UPDATE REGISTRATION_OTPS SET USED = 1 WHERE LOWER')) {
-      const email = String(params[0] || '').trim().toLowerCase();
-      let affectedRows = 0;
-      state.registration_otps.forEach(r => {
-        if (r.email === email && r.used === 0) { r.used = 1; affectedRows += 1; }
-      });
-      return [{ affectedRows }];
-    }
-    if (upper.startsWith('UPDATE REGISTRATION_OTPS SET USED = 1 WHERE OTP_ID')) {
-      const oid = Number(params[0]);
-      let affectedRows = 0;
-      state.registration_otps.forEach(r => {
-        if (r.otp_id === oid && (!upper.includes('AND USED = 0') || r.used === 0)) { r.used = 1; affectedRows = 1; }
-      });
-      return [{ affectedRows }];
-    }
-    if (upper.startsWith('UPDATE REGISTRATION_OTPS SET ATTEMPTS')) {
-      const [attempts, exhausted, oid] = params;
-      const row = state.registration_otps.find(r => r.otp_id === Number(oid));
-      if (row) { row.attempts = Number(attempts); row.used = Number(exhausted); }
-      return [{ affectedRows: row ? 1 : 0 }];
-    }
-    if (upper.startsWith('INSERT INTO REGISTRATION_OTPS')) {
-      const id = ++state.nextId;
-      state.registration_otps.push({
-        otp_id: id,
-        email: String(params[0] || '').trim().toLowerCase(),
-        phone: String(params[1] || ''),
-        code_hash: String(params[2] || ''),
-        expires_at: Number(params[3]),
-        attempts: 0,
-        max_attempts: Number(params[4] || 5),
-        used: 0
-      });
-      return [{ insertId: id, affectedRows: 1 }];
-    }
-    if (upper.includes('FROM REGISTRATION_OTPS')) {
-      const email = String(params[0] || '').trim().toLowerCase();
-      const matches = upper.includes('AND PHONE = ?')
-        ? state.registration_otps.filter(r => r.email === email && r.phone === String(params[1]) && r.used === 0)
-        : state.registration_otps.filter(r => r.email === email && r.used === 0);
-      return [matches.slice(-1)];
     }
 
     // Packages & Coupons
@@ -606,48 +560,6 @@ test('Customer Dashboard E2E Backend API, Transactions, CRUD & Security Suite', 
     assert.equal(elevatedReg.status, 403);
     assert.equal(state.users.some(user => user.email === 'sarah@example.com'), false);
 
-    const regWithoutOtp = await requestJson(baseUrl, '/api/auth/register', {
-      method: 'POST',
-      body: {
-        fullName: 'Sarah Connor',
-        email: 'sarah@example.com',
-        password: 'Password@123',
-        role: 'CUSTOMER',
-        phone: '9876543219',
-        countryCode: '+91'
-      }
-    });
-    assert.equal(regWithoutOtp.status, 400);
-
-    const otpReq = await requestJson(baseUrl, '/api/auth/register/send-otp', {
-      method: 'POST',
-      body: {
-        fullName: 'Sarah Connor',
-        email: 'sarah@example.com',
-        password: 'Password@123',
-        role: 'CUSTOMER',
-        phone: '9876543219',
-        countryCode: '+91'
-      }
-    });
-    assert.equal(otpReq.status, 200);
-    assert.match(otpReq.json.demoOtp, /^\d{6}$/);
-
-    const badOtp = otpReq.json.demoOtp === '000000' ? '999999' : '000000';
-    const regBadOtp = await requestJson(baseUrl, '/api/auth/register', {
-      method: 'POST',
-      body: {
-        fullName: 'Sarah Connor',
-        email: 'sarah@example.com',
-        password: 'Password@123',
-        role: 'CUSTOMER',
-        phone: '9876543219',
-        countryCode: '+91',
-        otp: badOtp
-      }
-    });
-    assert.equal(regBadOtp.status, 400);
-
     const reg = await requestJson(baseUrl, '/api/auth/register', {
       method: 'POST',
       body: {
@@ -656,8 +568,7 @@ test('Customer Dashboard E2E Backend API, Transactions, CRUD & Security Suite', 
         password: 'Password@123',
         role: 'CUSTOMER',
         phone: '9876543219',
-        countryCode: '+91',
-        otp: otpReq.json.demoOtp
+        countryCode: '+91'
       }
     });
     assert.equal(reg.status, 201);

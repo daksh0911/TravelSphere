@@ -111,54 +111,6 @@ class FakeCursor:
             matches = [pr for pr in self.state.get("password_resets", []) if pr["email"].strip().lower() == email and pr["used"] == 0]
             self._rows = [matches[-1]] if matches else []
             return
-        if upper.startswith("UPDATE REGISTRATION_OTPS SET USED = 1 WHERE LOWER"):
-            email = str(params[0]).strip().lower()
-            for r in self.state.setdefault("registration_otps", []):
-                if r["email"].strip().lower() == email and r["used"] == 0:
-                    r["used"] = 1
-                    self.rowcount += 1
-            return
-        if upper.startswith("UPDATE REGISTRATION_OTPS SET USED = 1 WHERE OTP_ID"):
-            oid = int(params[0])
-            for r in self.state.setdefault("registration_otps", []):
-                if r["otp_id"] == oid and (len(params) == 1 or r["used"] == 0):
-                    r["used"] = 1
-                    self.rowcount = 1
-            return
-        if upper.startswith("UPDATE REGISTRATION_OTPS SET ATTEMPTS"):
-            attempts, exhausted, oid = int(params[0]), int(params[1]), int(params[2])
-            for r in self.state.setdefault("registration_otps", []):
-                if r["otp_id"] == oid:
-                    r["attempts"] = attempts
-                    r["used"] = exhausted
-                    self.rowcount = 1
-            return
-        if upper.startswith("INSERT INTO REGISTRATION_OTPS"):
-            otps = self.state.setdefault("registration_otps", [])
-            oid = len(otps) + 1
-            otps.append({
-                "otp_id": oid,
-                "email": str(params[0]).strip().lower(),
-                "phone": str(params[1]),
-                "code_hash": str(params[2]),
-                "expires_at": int(params[3]),
-                "attempts": 0,
-                "max_attempts": int(params[4]),
-                "used": 0,
-            })
-            self.lastrowid = oid
-            self.rowcount = 1
-            return
-        if "FROM REGISTRATION_OTPS" in upper:
-            otps = self.state.setdefault("registration_otps", [])
-            email = str(params[0]).strip().lower()
-            if "AND PHONE =" in upper:
-                phone = str(params[1])
-                matches = [r for r in otps if r["email"] == email and r["phone"] == phone and r["used"] == 0]
-            else:
-                matches = [r for r in otps if r["email"] == email and r["used"] == 0]
-            self._rows = [dict(matches[-1])] if matches else []
-            return
         if "FROM PACKAGES WHERE PACKAGE_ID" in upper:
             pid = int(params[0])
             self._rows = [p for p in self.state["packages"] if p["package_id"] == pid]
@@ -428,7 +380,6 @@ class FlaskRuntimeTestCase(unittest.TestCase):
             "notifications": [{"notification_id": 1, "user_id": 10, "title": "Hi", "is_read": 0}],
             "support_tickets": [],
             "password_resets": [],
-            "registration_otps": [],
             "tour_guides": [{"guide_id": 1, "user_id": 30, "name": "Marco Rossi"}],
             "guide_date_availability": [],
             "vehicles": [{"vehicle_id": 5, "model": "Range Rover Sport", "capacity": 7, "available_seats": 7, "is_active": 1}],
@@ -618,85 +569,6 @@ class FlaskRuntimeTestCase(unittest.TestCase):
             self.assertEqual(r_rem.status_code, 201)
             notifs = self.client.get("/api/notifications", headers=cust_hdr).get_json()["notifications"]
             self.assertTrue(any("101" in n["title"] for n in notifs))
-
-    def test_registration_otp_send_verify_limits_and_sms_gating(self):
-        with patch.object(flask_app, "get_db_connection", side_effect=lambda: FakeConn(self.state)):
-            base_payload = {
-                "fullName": "Alex Traveler",
-                "email": "alex.otp@example.test",
-                "password": "Password@123",
-                "country": "India",
-                "countryCode": "+91",
-                "phone": "+91 1234567890",
-                "role": "CUSTOMER",
-            }
-            # 1. Registration without OTP rejected
-            no_otp = self.client.post("/api/auth/register", json=base_payload)
-            self.assertEqual(no_otp.status_code, 400)
-
-            # 2. Duplicate email rejected before issuing OTP
-            dup_otp = self.client.post("/api/auth/register/send-otp", json={
-                **base_payload, "email": "customer@travelsphere.org"
-            })
-            self.assertEqual(dup_otp.status_code, 409)
-
-            with patch.dict(os.environ, {}, clear=True):
-                failed = self.client.post("/api/auth/register/send-otp", json=base_payload)
-            self.assertEqual(failed.status_code, 502)
-            self.assertNotIn("demoOtp", failed.get_json())
-            self.assertEqual(self.state["registration_otps"][-1]["used"], 1)
-            with patch.object(flask_app, "_deliver_registration_sms", return_value=('sms', None)), patch.object(flask_app.secrets, "randbelow", return_value=234567):
-                send_res = self.client.post("/api/auth/register/send-otp", json=base_payload)
-            self.assertEqual(send_res.status_code, 200)
-            self.assertNotIn("demoOtp", send_res.get_json())
-            self.assertNotIn("334567", send_res.get_data(as_text=True))
-            demo_otp = "334567"
-
-            # 4. Resend cooldown enforced
-            rapid_resend = self.client.post("/api/auth/register/send-otp", json=base_payload)
-            self.assertEqual(rapid_resend.status_code, 429)
-
-            # 5. Mismatched phone rejected even with same email & OTP
-            bad_phone = self.client.post("/api/auth/register", json={
-                **base_payload, "phone": "+91 9999999999", "otp": demo_otp
-            })
-            self.assertEqual(bad_phone.status_code, 400)
-
-            # 6. Wrong OTP increments attempts and locks after max attempts (5)
-            wrong_otp = "000000" if demo_otp != "000000" else "999999"
-            for i in range(4):
-                r_bad = self.client.post("/api/auth/register", json={**base_payload, "otp": wrong_otp})
-                self.assertEqual(r_bad.status_code, 400, f"Attempt {i + 1} should fail cleanly")
-            r_locked = self.client.post("/api/auth/register", json={**base_payload, "otp": wrong_otp})
-            self.assertEqual(r_locked.status_code, 429)
-            r_after_lock = self.client.post("/api/auth/register", json={**base_payload, "otp": demo_otp})
-            self.assertEqual(r_after_lock.status_code, 400)
-
-            # 7. Simulate expired cooldown and SMS provider configured -> no demoOtp returned
-            self.state["registration_otps"].clear()
-            class FakeResp:
-                status = 201
-                def __enter__(self): return self
-                def __exit__(self, *args): return False
-
-            with patch.dict(os.environ, {
-                "TWILIO_ACCOUNT_SID": "AC_test",
-                "TWILIO_AUTH_TOKEN": "tok_test",
-                "TWILIO_FROM_NUMBER": "+15005550006",
-            }), patch.object(flask_app.urllib.request, "urlopen", return_value=FakeResp()) as mock_open, \
-                 patch.object(flask_app.secrets, "randbelow", return_value=234567):
-                sms_res = self.client.post("/api/auth/register/send-otp", json=base_payload)
-                self.assertEqual(sms_res.status_code, 200)
-                sms_json = sms_res.get_json()
-                self.assertEqual(sms_json["deliveryMode"], "sms")
-                self.assertNotIn("demoOtp", sms_json)
-                self.assertEqual(mock_open.call_count, 1)
-
-            # 8. Register with verified OTP (234567 + 100000 = 334567) succeeds and saves formatted phone
-            reg_ok = self.client.post("/api/auth/register", json={**base_payload, "otp": "334567"})
-            self.assertEqual(reg_ok.status_code, 201)
-            self.assertEqual(reg_ok.get_json()["user"]["phone"], "+91 1234567890")
-            self.assertEqual(self.state["registration_otps"][-1]["used"], 1)
 
 
 if __name__ == "__main__":

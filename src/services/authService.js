@@ -47,27 +47,6 @@ const getDevDemoPasswords = (email) => {
   return [`${prefix}_ps2027`];
 };
 
-export const sendRegistrationOtp = async (userData) => {
-  const cleanEmail = (userData.email || '').trim().toLowerCase();
-  if (BUILT_IN_DEMO_ACCOUNTS[cleanEmail]) {
-    throw new Error('An account with this email address already exists. Please log in instead.');
-  }
-  const userRole = (userData.role || 'CUSTOMER').toUpperCase();
-  try {
-    const response = await api.post('/auth/register/send-otp', { ...userData, role: userRole });
-    return response.data;
-  } catch (error) {
-    const apiMsg = error.response?.data?.message;
-    const retryAfterSeconds = error.response?.data?.retryAfterSeconds;
-    const err = new Error(
-      apiMsg || 'Unable to send OTP right now. Please check your connection and try again.',
-      { cause: error }
-    );
-    if (retryAfterSeconds) err.retryAfterSeconds = retryAfterSeconds;
-    throw err;
-  }
-};
-
 export const registerUser = async (userData) => {
   const cleanEmail = (userData.email || '').trim().toLowerCase();
 
