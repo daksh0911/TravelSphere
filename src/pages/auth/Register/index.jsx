@@ -41,7 +41,7 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState({});
   const [otpStep, setOtpStep] = useState(false);
   const [otpCode, setOtpCode] = useState('');
-  const [otpMeta, setOtpMeta] = useState({ phone: '', deliveryMode: 'sms', demoOtp: '', expiresInSeconds: 600 });
+  const [otpMeta, setOtpMeta] = useState({ phone: '', deliveryMode: 'sms', expiresInSeconds: 600 });
   const [resendCooldown, setResendCooldown] = useState(0);
 
   useEffect(() => {
@@ -523,26 +523,6 @@ export default function RegisterPage() {
                     <ArrowLeft size={14} /> Change details
                   </button>
                 </div>
-
-                {otpMeta.deliveryMode === 'demo' && otpMeta.demoOtp && (
-                  <div className="register-demo-otp-box" role="status">
-                    <div>
-                      <span className="demo-otp-badge">Demo OTP Preview</span>
-                      <p>SMS gateway not configured — enter this code to verify your account:</p>
-                      <strong className="demo-otp-code">{otpMeta.demoOtp}</strong>
-                    </div>
-                    <button
-                      type="button"
-                      className="demo-otp-fill-btn"
-                      onClick={() => {
-                        setOtpCode(otpMeta.demoOtp);
-                        if (errors.otp) setErrors({});
-                      }}
-                    >
-                      Fill Code
-                    </button>
-                  </div>
-                )}
 
                 <label className={`register-field ${errors.otp ? 'error-field' : ''}`}>
                   <span>6-Digit Verification OTP</span>

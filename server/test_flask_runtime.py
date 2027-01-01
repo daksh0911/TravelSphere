@@ -640,13 +640,17 @@ class FlaskRuntimeTestCase(unittest.TestCase):
             })
             self.assertEqual(dup_otp.status_code, 409)
 
-            # 3. Demo OTP issued when no SMS provider env is set
-            send_res = self.client.post("/api/auth/register/send-otp", json=base_payload)
+            with patch.dict(os.environ, {}, clear=True):
+                failed = self.client.post("/api/auth/register/send-otp", json=base_payload)
+            self.assertEqual(failed.status_code, 502)
+            self.assertNotIn("demoOtp", failed.get_json())
+            self.assertEqual(self.state["registration_otps"][-1]["used"], 1)
+            with patch.object(flask_app, "_deliver_registration_sms", return_value=('sms', None)), patch.object(flask_app.secrets, "randbelow", return_value=234567):
+                send_res = self.client.post("/api/auth/register/send-otp", json=base_payload)
             self.assertEqual(send_res.status_code, 200)
-            send_json = send_res.get_json()
-            self.assertEqual(send_json["deliveryMode"], "demo")
-            self.assertRegex(send_json["demoOtp"], r"^\d{6}$")
-            demo_otp = send_json["demoOtp"]
+            self.assertNotIn("demoOtp", send_res.get_json())
+            self.assertNotIn("334567", send_res.get_data(as_text=True))
+            demo_otp = "334567"
 
             # 4. Resend cooldown enforced
             rapid_resend = self.client.post("/api/auth/register/send-otp", json=base_payload)

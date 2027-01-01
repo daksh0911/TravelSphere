@@ -545,7 +545,7 @@ def _ensure_registration_otps_table(cursor):
 
 
 def _deliver_registration_sms(canonical_phone: str, otp: str):
-    """Send SMS OTP when a gateway is configured; otherwise return ('demo', otp)."""
+    """Send SMS OTP when a gateway is configured; fail if delivery is unavailable."""
     sms_text = f"Your TravelSphere verification OTP is {otp}. Valid for 10 minutes."
 
     twilio_sid = os.environ.get('TWILIO_ACCOUNT_SID', '').strip()
@@ -616,7 +616,7 @@ def _deliver_registration_sms(canonical_phone: str, otp: str):
                 raise RuntimeError('SMS webhook request failed.')
         return ('sms', None)
 
-    return ('demo', otp)
+    raise RuntimeError('SMS delivery is not configured.')
 
 
 def _validate_registration_payload(data: dict):
@@ -710,7 +710,7 @@ def send_register_otp():
             otp_id = cursor.lastrowid
 
             try:
-                delivery_mode, demo_otp = _deliver_registration_sms(canonical_phone, otp)
+                _deliver_registration_sms(canonical_phone, otp)
             except Exception:
                 cursor.execute("UPDATE registration_otps SET used = 1 WHERE otp_id = %s", (otp_id,))
                 return jsonify({
@@ -720,18 +720,12 @@ def send_register_otp():
 
         response_body = {
             'success': True,
-            'deliveryMode': delivery_mode,
+            'deliveryMode': 'sms',
             'phone': formatted_phone,
             'expiresInSeconds': OTP_TTL_SECONDS,
             'resendCooldownSeconds': OTP_RESEND_COOLDOWN_SECONDS,
-            'message': (
-                f'Verification OTP sent to {formatted_phone}.'
-                if delivery_mode == 'sms'
-                else f'Demo OTP generated for {formatted_phone}. Enter the 6-digit code below to register.'
-            )
+            'message': f'Verification OTP sent to {formatted_phone}.'
         }
-        if demo_otp is not None:
-            response_body['demoOtp'] = demo_otp
         return jsonify(response_body), 200
     except Exception:
         return jsonify({'success': False, 'message': 'Request could not be processed.'}), 500
